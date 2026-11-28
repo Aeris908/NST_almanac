@@ -18,7 +18,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from db import edit  # noqa: E402
+from db import build_db, edit  # noqa: E402
 
 LIVE_DB = ROOT / "data" / "nst.db"
 # `updated_at` правка меняет всегда (журнал его пишется), поэтому в сверку «до ↔ после отката»
@@ -29,7 +29,8 @@ VOLATILE = {"updated_at"}
 # заново, и номера строк заведомо новые. Возврат id покрывает отдельный тест на слияние игроков.
 RESYNCED = {"side_players"}
 FINGERPRINT_TABLES = ("tournaments", "stages", "players", "player_aliases", "tournament_docs",
-                      "matches", "match_sides", "side_players", "match_links")
+                      "matches", "match_sides", "side_players", "match_links",
+                      "wiki_articles", "wiki_revisions")
 
 
 @pytest.fixture(scope="session")
@@ -43,6 +44,12 @@ def source_db():
 def db_path(tmp_path, source_db):
     target = tmp_path / "nst.db"
     shutil.copy(source_db, target)
+    con = build_db.open_db(target)
+    # Вики-тесты начинают с пустого раздела; живая база остаётся нетронутой.
+    con.execute("delete from wiki_revisions")
+    con.execute("delete from wiki_articles")
+    con.commit()
+    con.close()
     return target
 
 

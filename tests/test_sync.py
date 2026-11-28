@@ -70,6 +70,30 @@ def test_pull_preserves_complete_snapshot_or_rolls_back(db_path, tmp_path, monke
         assert contents(db_path) == expected
 
 
+@pytest.mark.parametrize("damage", ["missing_table", "missing_column"])
+def test_push_checks_local_schema_before_touching_postgres(db_path, tmp_path, monkeypatch, damage):
+    stale = tmp_path / "stale.db"
+    shutil.copy(db_path, stale)
+    con = store.connect(stale)
+    if damage == "missing_table":
+        con.execute("DROP TABLE wiki_revisions")
+        con.execute("DROP TABLE wiki_articles")
+    else:
+        con.execute("ALTER TABLE wiki_revisions DROP COLUMN body_text")
+    con.commit()
+    con.close()
+    touched = []
+
+    def forbidden_connection(_):
+        touched.append(True)
+        raise AssertionError("Postgres затронут до проверки локальной схемы")
+
+    monkeypatch.setattr(sync.psycopg, "connect", forbidden_connection)
+    with pytest.raises(ValueError, match="wiki_"):
+        sync.push(stale, "postgresql://test")
+    assert touched == []
+
+
 def test_push_does_not_commit_truncate_before_copy_finishes(db_path, monkeypatch):
     class BrokenDestination:
         commits = 0

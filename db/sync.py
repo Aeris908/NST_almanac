@@ -36,6 +36,8 @@ TABLES_ORDER = (
     "incoming",
     "corrections",
     "publish_requests",
+    "wiki_articles",
+    "wiki_revisions",
 )
 
 IDENTITY_TABLES = (
@@ -53,6 +55,8 @@ IDENTITY_TABLES = (
     "incoming",
     "corrections",
     "publish_requests",
+    "wiki_articles",
+    "wiki_revisions",
 )
 
 
@@ -76,60 +80,88 @@ def init_pg(pg_con):
     print("OK: схема Postgres успешно применена")
 
 
+def _expected_columns():
+    reference = store.connect(":memory:")
+    try:
+        reference.executescript((ROOT / "db" / "schema.sql").read_text(encoding="utf-8"))
+        return {table: [row[1] for row in reference.execute(f"PRAGMA table_info({table})")]
+                for table in TABLES_ORDER}
+    finally:
+        reference.close()
+
+
+def _check_local_schema(con):
+    expected = _expected_columns()
+    problems = []
+    for table, columns in expected.items():
+        actual = [row[1] for row in con.execute(f"PRAGMA table_info({table})")]
+        if not actual:
+            problems.append(f"нет таблицы {table}")
+        elif actual != columns:
+            missing = [column for column in columns if column not in actual]
+            extra = [column for column in actual if column not in columns]
+            if missing:
+                problems.append(f"{table}: нет колонок {', '.join(missing)}")
+            if extra:
+                problems.append(f"{table}: лишние колонки {', '.join(extra)}")
+            if not missing and not extra:
+                problems.append(f"{table}: несовпадает порядок колонок")
+    if problems:
+        raise ValueError("Локальная схема не совпадает с db/schema.sql: " + "; ".join(problems))
+    return expected
+
+
 def push(sqlite_path=None, pg_url=None):
     """Переносит весь срез данных из SQLite в Postgres."""
     url = get_pg_url(pg_url)
     target = Path(sqlite_path or store.DB_PATH)
     if not target.is_file():
         raise FileNotFoundError(f"Нет локальной базы: {target}")
-    with contextlib.closing(store.connect(target)) as sqlite_con, psycopg.connect(url) as pg_con:
+    with contextlib.closing(store.connect(target)) as sqlite_con:
+        expected = _check_local_schema(sqlite_con)
         sqlite_con.execute("BEGIN")  # все таблицы читаются из одного среза
-        # 1. Очистка таблиц в Postgres в безопасном режиме
-        with pg_con.cursor() as cur:
-            # Снимаем циклические внешние ключи на время массовой заливки
-            cur.execute("ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_duplicate_of_fkey;")
-            cur.execute("ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_hidden_by_fkey;")
-            tables_list = ", ".join(f'"{t}"' for t in TABLES_ORDER)
-            cur.execute(f"TRUNCATE TABLE {tables_list} CASCADE;")
-        # 2. Перенос данных по каждой таблице
-        total_rows = 0
-        for table in TABLES_ORDER:
-            # Читаем колонки и данные из SQLite
-            s_cur = sqlite_con.execute(f"PRAGMA table_info({table})")
-            columns = [row[1] for row in s_cur.fetchall()]
-            if not columns:
-                continue
+        with psycopg.connect(url) as pg_con:
+            # 1. Очистка таблиц в Postgres в безопасном режиме
+            with pg_con.cursor() as cur:
+                # Снимаем циклические внешние ключи на время массовой заливки
+                cur.execute("ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_duplicate_of_fkey;")
+                cur.execute("ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_hidden_by_fkey;")
+                tables_list = ", ".join(f'"{t}"' for t in TABLES_ORDER)
+                cur.execute(f"TRUNCATE TABLE {tables_list} CASCADE;")
+            # 2. Перенос данных по каждой таблице
+            total_rows = 0
+            for table in TABLES_ORDER:
+                columns = expected[table]
+                cols_sql = ", ".join(f'"{c}"' for c in columns)
+                placeholders = ", ".join(["%s"] * len(columns))
+                insert_sql = f'INSERT INTO "{table}" ({cols_sql}) VALUES ({placeholders})'
 
-            cols_sql = ", ".join(f'"{c}"' for c in columns)
-            placeholders = ", ".join(["%s"] * len(columns))
-            insert_sql = f'INSERT INTO "{table}" ({cols_sql}) VALUES ({placeholders})'
+                rows = sqlite_con.execute(f"SELECT {cols_sql} FROM {table}").fetchall()
+                if rows:
+                    with pg_con.cursor() as cur:
+                        cur.executemany(insert_sql, rows)
+                    total_rows += len(rows)
+                print(f"  {table:18s}: {len(rows):5d} строк перенесено")
 
-            rows = sqlite_con.execute(f"SELECT {cols_sql} FROM {table}").fetchall()
-            if rows:
-                with pg_con.cursor() as cur:
-                    cur.executemany(insert_sql, rows)
-                total_rows += len(rows)
-            print(f"  {table:18s}: {len(rows):5d} строк перенесено")
-
-        # 3. Восстановление циклических внешних ключей и последовательностей
-        with pg_con.cursor() as cur:
-            cur.execute("""
-                ALTER TABLE matches
-                ADD CONSTRAINT matches_duplicate_of_fkey FOREIGN KEY (duplicate_of) REFERENCES matches(id);
-            """)
-            cur.execute("""
-                ALTER TABLE matches
-                ADD CONSTRAINT matches_hidden_by_fkey FOREIGN KEY (hidden_by) REFERENCES matches(id);
-            """)
-            for table in IDENTITY_TABLES:
-                cur.execute(f"""
-                    SELECT setval(
-                        pg_get_serial_sequence('{table}', 'id'),
-                        COALESCE((SELECT MAX(id) FROM "{table}"), 1),
-                        (SELECT MAX(id) IS NOT NULL FROM "{table}")
-                    );
+            # 3. Восстановление циклических внешних ключей и последовательностей
+            with pg_con.cursor() as cur:
+                cur.execute("""
+                    ALTER TABLE matches
+                    ADD CONSTRAINT matches_duplicate_of_fkey FOREIGN KEY (duplicate_of) REFERENCES matches(id);
                 """)
-        pg_con.commit()
+                cur.execute("""
+                    ALTER TABLE matches
+                    ADD CONSTRAINT matches_hidden_by_fkey FOREIGN KEY (hidden_by) REFERENCES matches(id);
+                """)
+                for table in IDENTITY_TABLES:
+                    cur.execute(f"""
+                        SELECT setval(
+                            pg_get_serial_sequence('{table}', 'id'),
+                            COALESCE((SELECT MAX(id) FROM "{table}"), 1),
+                            (SELECT MAX(id) IS NOT NULL FROM "{table}")
+                        );
+                    """)
+            pg_con.commit()
 
     print(f"OK: push завершён успешно, всего перенесено строк: {total_rows}")
 

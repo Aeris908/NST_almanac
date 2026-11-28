@@ -90,8 +90,42 @@ def test_parameters_keep_their_numbers_and_can_repeat():
     """`?8` в фильтре поиска встречается дважды: именованный стиль это переживает, `%s` — нет."""
     values = ("сезон", "турнир", "тур", "ник", 0, "%с%", "%т%", "%1/2%", "%ник%")
     sql, named = pg.bind("select ?1, ?8, ?8, fold(x) from t where y = ?2", values)
-    assert sql == "select %(p1)s, %(p8)s, %(p8)s, lower(x) from t where y = %(p2)s"
+    assert sql == (
+        "select %(p1)s, %(p8)s, %(p8)s, "
+        "lower(trim(regexp_replace(coalesce(x, ''), '[[:space:]]+', ' ', 'g'))) "
+        "from t where y = %(p2)s"
+    )
     assert named == {f"p{number}": value for number, value in enumerate(values, start=1)}
+
+
+def test_fold_translation_collapses_whitespace_like_sqlite():
+    """Кириллица и повторные пробелы: PG-контракт повторяет семантику SQLite без live-базы."""
+    assert store.fold("  Дворовая\t \nЛига  ") == "дворовая лига"
+    assert store.fold(None) == ""
+    assert pg.translate("select fold(x)") == (
+        "select lower(trim(regexp_replace(coalesce(x, ''), '[[:space:]]+', ' ', 'g')))"
+    )
+    sql, named = pg.bind("select fold(?)", ("Дворовая   Лига",))
+    assert sql == (
+        "select lower(trim(regexp_replace(coalesce(%(p1)s, ''), '[[:space:]]+', ' ', 'g')))"
+    )
+    assert named == {"p1": "Дворовая   Лига"}
+
+
+def test_wiki_search_translates_instr_and_fold_for_postgres():
+    sql, named = pg.bind(
+        "select * from wiki_articles where instr(fold(title), fold(?)) > 0 "
+        "or instr(fold(body_text), fold(?)) > 0",
+        ("Чай", "Чай"),
+    )
+
+    def folded(value):
+        return f"lower(trim(regexp_replace(coalesce({value}, ''), '[[:space:]]+', ' ', 'g')))"
+
+    assert f"strpos({folded('title')}, {folded('%(p1)s')}) > 0" in sql
+    assert f"strpos({folded('body_text')}, {folded('%(p2)s')}) > 0" in sql
+    assert "instr(" not in sql and "fold(" not in sql
+    assert named == {"p1": "Чай", "p2": "Чай"}
 
 
 def test_plain_question_marks_are_numbered_in_order():

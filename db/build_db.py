@@ -108,13 +108,22 @@ def apply_schema(con):
 def open_db(path, rebuild=False):
     if rebuild and path.exists():
         con = store.connect(path)
-        # Отменённая правка — уже не правка: её откат вернул строке состояние носителя, и терять
-        # при пересборке нечего. Живая запись журнала, наоборот, блокирует пересоздание файла.
-        live = con.execute("select count(*) from corrections where reverted_at is null").fetchone()[0]
-        con.close()
+        try:
+            # Отменённая правка — уже не правка: её откат вернул строке состояние носителя, и терять
+            # при пересборке нечего. Живая запись журнала, наоборот, блокирует пересоздание файла.
+            live = con.execute("select count(*) from corrections where reverted_at is null").fetchone()[0]
+            tables = {row[0] for row in con.execute(
+                "select name from sqlite_master where type = 'table' and name like 'wiki_%'")}
+            wiki_counts = {table: con.execute(f"select count(*) from {table}").fetchone()[0]
+                           for table in ("wiki_articles", "wiki_revisions") if table in tables}
+        finally:
+            con.close()
         if live:
             sys.exit(f"В базе {live} действующих записей журнала правок — пересоздание уничтожит их. "
                      f"Отмените их (`python db/edit.py undo last`) либо сделайте резервную копию файла.")
+        if any(wiki_counts.values()):
+            sys.exit("В базе есть статьи вики и их ревизии — пересоздание уничтожит их. "
+                     "Соберите срез без --rebuild либо сделайте резервную копию файла.")
         path.unlink()
     con = store.connect(path)
     apply_schema(con)

@@ -53,7 +53,14 @@ def translate(statement):
     sql = re.sub(r"\bjson_object\b", "json_build_object", sql, flags=re.IGNORECASE)
     sql = re.sub(r"\bjson_group_array\b", "json_agg", sql, flags=re.IGNORECASE)
     sql = re.sub(r"\blast_insert_rowid\(\)", "lastval()", sql, flags=re.IGNORECASE)
-    return re.sub(r"\bfold\(", "lower(", sql, flags=re.IGNORECASE)
+    # SQLite `fold()` сворачивает whitespace и превращает NULL в пустую строку. После `bind()`
+    # аргумент может быть уже именованным параметром `%(pN)s`, поэтому покрываем обе формы.
+    sql = re.sub(
+        r"\bfold\(\s*([\w.]+|%\(p\d+\)s|\?)\s*\)",
+        r"lower(trim(regexp_replace(coalesce(\1, ''), '[[:space:]]+', ' ', 'g')))",
+        sql, flags=re.IGNORECASE,
+    )
+    return re.sub(r"\binstr(?=\s*\()", "strpos", sql, flags=re.IGNORECASE)
 
 
 def schema():

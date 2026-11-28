@@ -221,6 +221,55 @@ create table if not exists publish_requests (
     detail           TEXT NOT NULL DEFAULT ''  -- почему сборка провалилась (хвост её вывода)
 );
 
+-- Вики: исходник ВК не переписывается редактором, а HTML и поисковый текст принадлежат текущей
+-- ревизии. Старые метаданные истории лежат отдельно в legacy_metadata: восстановить по ним текст
+-- нельзя, потому что источник хранил только длину, дату и имя редактора.
+CREATE TABLE IF NOT EXISTS wiki_articles (
+    id               INTEGER PRIMARY KEY,
+    legacy_id        INTEGER UNIQUE,
+    slug             TEXT NOT NULL UNIQUE,
+    title            TEXT NOT NULL,
+    source_format    TEXT NOT NULL DEFAULT 'html'
+        CHECK (source_format IN ('vk', 'html')),
+    legacy_source    TEXT NOT NULL DEFAULT '',
+    legacy_metadata  TEXT NOT NULL DEFAULT '{}',
+    body_html        TEXT NOT NULL DEFAULT '',
+    body_text        TEXT NOT NULL DEFAULT '',
+    media_json       TEXT NOT NULL DEFAULT '{}',
+    view_url         TEXT,
+    status           TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'published')),
+    created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    published_at     TEXT,
+    editor_name      TEXT NOT NULL DEFAULT '',
+    revision         INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+    deleted_at       TEXT,
+    deleted_by       TEXT,
+    CHECK ((deleted_at IS NULL) = (deleted_by IS NULL))
+);
+CREATE INDEX IF NOT EXISTS wiki_articles_status_updated
+    ON wiki_articles(status, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS wiki_revisions (
+    id               INTEGER PRIMARY KEY,
+    article_id       INTEGER NOT NULL REFERENCES wiki_articles(id) ON DELETE CASCADE,
+    revision         INTEGER NOT NULL CHECK (revision >= 1),
+    title            TEXT NOT NULL,
+    body_html        TEXT NOT NULL DEFAULT '',
+    body_text        TEXT NOT NULL DEFAULT '',
+    source_format    TEXT NOT NULL DEFAULT 'html'
+        CHECK (source_format IN ('vk', 'html')),
+    media_json       TEXT NOT NULL DEFAULT '{}',
+    editor_name      TEXT NOT NULL DEFAULT '',
+    created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    published_at     TEXT,
+    note             TEXT NOT NULL DEFAULT '',
+    UNIQUE (article_id, revision)
+);
+CREATE INDEX IF NOT EXISTS wiki_revisions_article_revision
+    ON wiki_revisions(article_id, revision DESC);
+
 -- === views ===
 -- Плоский вид «как в текущем пуле Python», чтобы сборку можно было переключить
 -- на базу и сверить вывод страницы байт-в-байт. Только матчи, где в каждой стороне

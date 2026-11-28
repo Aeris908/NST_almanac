@@ -5,6 +5,7 @@
 с тем, что лежит в таблицах. Запуск: `python db/validate.py` (ненулевой код выхода = проблемы).
 """
 
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -118,6 +119,50 @@ CHECKS = [
 # не бывает, а «документ без игр» — норма (лидер-рейтинг, чемпионаты без плей-офф).
 MIN_DOCS = {"special": 1, "team": 1}
 
+WIKI_CHECKS = [
+    ("ревизия статьи не совпадает с текущим снимком", """
+        select a.id from wiki_articles a
+        left join wiki_revisions r on r.article_id = a.id and r.revision = a.revision
+        where r.id is null or a.title <> r.title or a.body_html <> r.body_html
+           or a.body_text <> r.body_text or a.source_format <> r.source_format
+           or a.media_json <> r.media_json"""),
+    ("опубликованная статья без опубликованной ревизии", """
+        select a.id from wiki_articles a
+        left join wiki_revisions r on r.article_id = a.id and r.revision = a.revision
+        where a.status = 'published'
+          and (a.published_at is null or r.published_at is null or a.published_at <> r.published_at)"""),
+    ("неизвестный формат исходника статьи", """
+        select id from wiki_articles where source_format not in ('vk', 'html')"""),
+    ("неизвестный статус статьи", """
+        select id from wiki_articles where status not in ('draft', 'published')"""),
+]
+
+
+def wiki_problems(con):
+    """Инварианты вики; до миграции таблиц возвращает пустой список, как и остальные читатели."""
+    tables = {row[0] for row in con.execute(
+        "select name from sqlite_master where type = 'table' and name like 'wiki_%'")}
+    if not {"wiki_articles", "wiki_revisions"} <= tables:
+        return []
+    problems = []
+    for name, sql in WIKI_CHECKS:
+        bad = [row[0] for row in con.execute(sql).fetchall()]
+        if bad:
+            problems.append((name, bad[:8]))
+    unsafe = [row[0] for row in con.execute("select id, slug from wiki_articles")
+              if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", row[1] or "") or row[1] == "index"]
+    if unsafe:
+        problems.append(("небезопасный slug статьи", unsafe[:8]))
+    metadata = [row[0] for row in con.execute("select id, legacy_metadata from wiki_articles")
+                if not isinstance(store.parse_json(row[1]), dict)]
+    if metadata:
+        problems.append(("неисправные метаданные статьи", metadata[:8]))
+    media = [row[0] for row in con.execute("select id, media_json from wiki_articles")
+             if not isinstance(store.parse_json(row[1]), dict)]
+    if media:
+        problems.append(("неисправный список медиа статьи", media[:8]))
+    return problems
+
 
 def doc_counts(con):
     return dict(con.execute("select kind, count(*) from tournament_docs group by kind"))
@@ -143,6 +188,7 @@ def run(path=DB_PATH):
             continue
         if bad:
             problems.append((name, [row[0] for row in bad[:8]]))
+    problems.extend(wiki_problems(con))
 
     from db.catalog import catalog_from_db
     from db.pool import pool_from_db
@@ -193,7 +239,7 @@ def run(path=DB_PATH):
         for name, ids in problems:
             print(f"  ✗ {name}: {', '.join(str(i) for i in ids) if ids else '—'}")
         return 1
-    print(f"OK: все {len(CHECKS)} инвариантов выполнены")
+    print(f"OK: инварианты матчей ({len(CHECKS)}) и вики ({len(WIKI_CHECKS) + 3}) выполнены")
     return 0
 
 
