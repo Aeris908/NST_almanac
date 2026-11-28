@@ -40,10 +40,16 @@ def group_thousands(number):
 
 def render(name, values):
     """Substitute ``@@TOKEN@@`` markers; refuse to ship a page with an unfilled marker."""
-    html = load_template(name)
-    for key, value in values.items():
-        html = html.replace(f"@@{key}@@", str(value))
-    leftover = sorted(set(TOKEN_PATTERN.findall(html)))
-    if leftover:
-        raise KeyError(f"{name}: маркеры без значений: {', '.join(leftover)}")
-    return html
+    missing = []
+
+    def substitute(match):
+        key = match.group(1)
+        if key not in values:
+            missing.append(key)
+            return match.group(0)
+        return str(values[key])
+
+    rendered = TOKEN_PATTERN.sub(substitute, load_template(name))
+    if missing:
+        raise KeyError(f"{name}: маркеры без значений: {', '.join(sorted(set(missing)))}")
+    return rendered
