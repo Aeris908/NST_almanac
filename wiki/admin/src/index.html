@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="nst-editor-api" content="">
+  <meta name="color-scheme" content="dark">
+  <title>Вики NST — редактор</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wiki-app" id="wiki-app" aria-busy="false">
+    <header class="topbar">
+      <a class="brand" href="../../index.html" aria-label="На главную NST">
+        <span class="brand-mark">NST</span>
+        <span class="brand-copy"><strong>Альманах / Вики</strong><small>Редактор лороведа</small></span>
+      </a>
+      <div class="topbar-actions">
+        <form class="login-form" id="login-form">
+          <label for="editor-token">Токен редактора</label>
+          <div class="login-row">
+            <input id="editor-token" type="password" autocomplete="current-password" placeholder="Общий токен" required>
+            <button class="button button-primary" type="submit">Войти</button>
+          </div>
+        </form>
+        <div class="session" id="session-actions" hidden>
+          <span class="session-name">Лоровед</span>
+          <button class="button button-quiet" id="logout-button" type="button">Выйти</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+    <main class="workspace">
+      <aside class="catalog" id="catalog" aria-label="Каталог статей">
+        <div class="catalog-heading">
+          <div>
+            <p class="eyebrow">Архив знаний</p>
+            <h1>Статьи вики</h1>
+          </div>
+          <button class="button button-primary" id="new-article" type="button">Новая статья</button>
+        </div>
+        <div class="catalog-tools">
+          <label class="search-field">
+            <span>Поиск</span>
+            <input id="search-input" type="search" placeholder="Название или текст" autocomplete="off">
+          </label>
+          <label class="filter-field">
+            <span>Состояние</span>
+            <select id="status-filter">
+              <option value="">Все статьи</option>
+              <option value="draft">Черновики</option>
+              <option value="published">Опубликованные</option>
+              <option value="deleted">В корзине</option>
+            </select>
+          </label>
+        </div>
+        <div class="list-summary" id="list-summary" role="status">Войдите, чтобы открыть архив.</div>
+        <ul class="article-list" id="article-list"></ul>
+        <nav class="pager" aria-label="Страницы каталога">
+          <button class="button button-quiet" id="previous-page" type="button" disabled>Назад</button>
+          <span id="page-label">0 / 0</span>
+          <button class="button button-quiet" id="next-page" type="button" disabled>Далее</button>
+        </nav>
+      </aside>
+
+      <section class="editor-pane" id="editor-pane" aria-label="Редактор статьи" hidden>
+        <button class="button button-quiet mobile-back" id="back-to-list" type="button">← К списку</button>
+        <header class="document-header">
+          <div class="document-title">
+            <p class="eyebrow" id="document-kind">Рабочий лист</p>
+            <label class="sr-only" for="article-title">Название статьи</label>
+            <input id="article-title" type="text" placeholder="Название статьи" autocomplete="off">
+            <div class="document-meta">
+              <label for="article-slug">Адрес</label>
+              <span>/wiki/</span>
+              <input id="article-slug" type="text" placeholder="создастся автоматически" autocomplete="off">
+              <span>.html</span>
+            </div>
+          </div>
+          <div class="revision-card" aria-label="Состояние статьи">
+            <span class="status-badge" id="article-status">Черновик</span>
+            <strong id="article-revision">r.001</strong>
+            <small id="revision-caption">новая ревизия</small>
+          </div>
+        </header>
+
+        <div class="editor-messages">
+          <div class="dirty-state" id="dirty-state">Изменений нет</div>
+          <div class="conflict" id="conflict" role="alert" hidden></div>
+        </div>
+
+        <div class="editor-body">
+          <div class="writing-column">
+            <div class="toolbar" id="toolbar" role="toolbar" aria-label="Форматирование текста">
+              <div class="toolbar-group">
+                <button type="button" data-command="undo" title="Отменить" aria-label="Отменить">↶</button>
+                <button type="button" data-command="redo" title="Повторить" aria-label="Повторить">↷</button>
+              </div>
+              <div class="toolbar-group">
+                <label class="sr-only" for="heading-select">Уровень заголовка</label>
+                <select id="heading-select" data-command="heading">
+                  <option value="paragraph">Обычный текст</option>
+                  <option value="2">H2</option>
+                  <option value="3">H3</option>
+                  <option value="4">H4</option>
+                  <option value="5">H5</option>
+                  <option value="6">H6</option>
+                </select>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" data-command="bold" title="Жирный" aria-label="Жирный"><strong>Ж</strong></button>
+                <button type="button" data-command="italic" title="Курсив" aria-label="Курсив"><em>К</em></button>
+                <button type="button" data-command="underline" title="Подчёркнутый" aria-label="Подчёркнутый"><u>Ч</u></button>
+                <button type="button" data-command="strike" title="Зачёркнутый" aria-label="Зачёркнутый"><s>З</s></button>
+                <button type="button" data-command="subscript" title="Нижний индекс" aria-label="Нижний индекс">x₂</button>
+                <button type="button" data-command="superscript" title="Верхний индекс" aria-label="Верхний индекс">x²</button>
+              </div>
+              <div class="toolbar-group">
+                <label class="color-field" title="Цвет текста"><span class="sr-only">Цвет текста</span><input id="text-color" type="color" value="#152033"></label>
+                <button type="button" data-command="unsetColor" title="Убрать цвет" aria-label="Убрать цвет">Цвет ×</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" data-command="setTextAlign:left" title="По левому краю" aria-label="По левому краю">←</button>
+                <button type="button" data-command="setTextAlign:center" title="По центру" aria-label="По центру">↔</button>
+                <button type="button" data-command="setTextAlign:right" title="По правому краю" aria-label="По правому краю">→</button>
+                <button type="button" data-command="setTextAlign:justify" title="По ширине" aria-label="По ширине">☰</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" data-command="bulletList" title="Маркированный список" aria-label="Маркированный список">• Список</button>
+                <button type="button" data-command="orderedList" title="Нумерованный список" aria-label="Нумерованный список">1. Список</button>
+                <button type="button" data-command="blockquote" title="Цитата" aria-label="Цитата">Цитата</button>
+                <button type="button" data-command="horizontalRule" title="Разделитель" aria-label="Разделитель">Линия</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" data-command="link" title="Добавить ссылку" aria-label="Добавить ссылку">Ссылка</button>
+                <button type="button" data-command="image" title="Изображение по ссылке" aria-label="Изображение по ссылке">Фото</button>
+                <button type="button" data-command="video" title="Видео по ссылке" aria-label="Видео по ссылке">Видео</button>
+                <button type="button" data-command="insertHider" title="Скрытый блок" aria-label="Скрытый блок">Скрытый блок</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" data-command="insertTable" title="Вставить таблицу" aria-label="Вставить таблицу">Таблица</button>
+                <button type="button" data-command="addRowAfter" title="Добавить строку" aria-label="Добавить строку">+ Строка</button>
+                <button type="button" data-command="addColumnAfter" title="Добавить столбец" aria-label="Добавить столбец">+ Столбец</button>
+                <button type="button" data-command="deleteRow" title="Удалить строку" aria-label="Удалить строку">− Строка</button>
+                <button type="button" data-command="deleteColumn" title="Удалить столбец" aria-label="Удалить столбец">− Столбец</button>
+                <button type="button" data-command="deleteTable" title="Удалить таблицу" aria-label="Удалить таблицу">Убрать таблицу</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" data-command="clear" title="Убрать форматирование" aria-label="Убрать форматирование">Очистить</button>
+              </div>
+            </div>
+
+            <div class="paper-shell">
+              <div id="editor-surface" class="editor-surface"></div>
+            </div>
+            <div class="document-stats" id="document-stats">0 слов · 0 символов</div>
+
+            <label class="note-field" for="change-note">
+              <span>Заметка к ревизии <small>необязательно</small></span>
+              <input id="change-note" type="text" placeholder="Что изменилось и откуда взялась правка">
+            </label>
+          </div>
+        </div>
+
+        <footer class="editor-actions">
+          <div class="editor-actions-primary">
+            <button class="button button-primary" id="create-button" type="button" hidden>Создать черновик</button>
+            <button class="button button-primary" id="save-button" type="button">Сохранить</button>
+            <button class="button button-gold" id="publish-button" type="button" disabled>Опубликовать</button>
+          </div>
+          <div class="editor-actions-secondary">
+            <button class="button button-quiet" id="preview-button" type="button">Предпросмотр</button>
+            <button class="button button-quiet" id="history-button" type="button" disabled>История</button>
+            <button class="button button-quiet" id="source-button" type="button" disabled>Исходник VK</button>
+            <button class="button button-danger" id="delete-button" type="button" hidden>Удалить</button>
+            <button class="button button-gold" id="recover-button" type="button" hidden>Восстановить</button>
+            <a class="button button-quiet" id="public-link" target="_blank" rel="noopener noreferrer" hidden>Открыть статью</a>
+          </div>
+        </footer>
+      </section>
+
+      <section class="empty-state" id="empty-state">
+        <div class="empty-card">
+          <p class="eyebrow">Вики сообщества</p>
+          <h2>Выберите статью</h2>
+          <p>Откройте её из каталога или создайте новый черновик. Исходная VK-разметка сохранится отдельно от редактируемого текста.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="dialog media-dialog" id="media-dialog" aria-labelledby="media-title">
+    <form id="media-form">
+      <header class="dialog-header">
+        <div><p class="eyebrow">Вставить в статью</p><h2 id="media-title">Ссылка</h2></div>
+        <button class="icon-button" type="button" data-close="media-dialog" aria-label="Закрыть">×</button>
+      </header>
+      <label for="media-url">Адрес</label>
+      <input id="media-url" type="text" inputmode="url" placeholder="https://…" required>
+      <label class="image-alt-field" id="image-alt-field" for="image-alt" hidden>Описание изображения</label>
+      <input class="image-alt-field" id="image-alt" type="text" placeholder="Что видно на изображении" hidden>
+      <p class="dialog-hint" id="media-hint"></p>
+      <p class="dialog-error" id="media-error" role="alert" hidden></p>
+      <footer class="dialog-actions">
+        <button class="button button-quiet" type="button" data-close="media-dialog">Отмена</button>
+        <button class="button button-primary" type="submit">Вставить</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="dialog preview-dialog" id="preview-dialog" aria-labelledby="preview-title">
+    <header class="dialog-header">
+      <div><p class="eyebrow">Без сохранения</p><h2 id="preview-title">Предпросмотр</h2></div>
+      <button class="icon-button" type="button" data-close="preview-dialog" aria-label="Закрыть">×</button>
+    </header>
+    <iframe id="preview-frame" title="Предпросмотр статьи" sandbox="allow-popups" referrerpolicy="no-referrer"></iframe>
+  </dialog>
+
+  <dialog class="dialog history-dialog" id="history-dialog" aria-labelledby="history-title">
+    <header class="dialog-header">
+      <div><p class="eyebrow">Полные снимки текста</p><h2 id="history-title">История ревизий</h2></div>
+      <button class="icon-button" type="button" data-close="history-dialog" aria-label="Закрыть">×</button>
+    </header>
+    <div class="history-layout">
+      <ol class="revision-list" id="revision-list"></ol>
+      <div class="history-preview">
+        <iframe id="history-preview" title="Предпросмотр ревизии" sandbox="allow-popups" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </div>
+    <footer class="dialog-actions">
+      <p class="dialog-hint" id="history-hint">Выберите ревизию для просмотра.</p>
+      <button class="button button-quiet" type="button" data-close="history-dialog">Закрыть</button>
+      <button class="button button-gold" id="restore-button" type="button" disabled>Восстановить</button>
+    </footer>
+  </dialog>
+
+  <dialog class="dialog source-dialog" id="source-dialog" aria-labelledby="source-title">
+    <header class="dialog-header">
+      <div><p class="eyebrow">Неизменяемая копия</p><h2 id="source-title">Исходная разметка</h2></div>
+      <button class="icon-button" type="button" data-close="source-dialog" aria-label="Закрыть">×</button>
+    </header>
+    <p class="dialog-hint">Этот текст перенесён из wiki-pages и не меняется при WYSIWYG-правках.</p>
+    <label for="legacy-source">Исходник</label>
+    <textarea id="legacy-source" readonly spellcheck="false"></textarea>
+    <details class="legacy-details">
+      <summary>Метаданные переноса</summary>
+      <pre id="legacy-metadata"></pre>
+    </details>
+    <footer class="dialog-actions">
+      <button class="button button-quiet" type="button" id="copy-source">Копировать исходник</button>
+      <button class="button button-primary" type="button" data-close="source-dialog">Готово</button>
+    </footer>
+  </dialog>
+
+  <noscript><p class="noscript">Для редактора нужен JavaScript. Публичная вики работает без него.</p></noscript>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
