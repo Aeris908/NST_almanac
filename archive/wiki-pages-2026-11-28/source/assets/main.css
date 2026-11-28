@@ -1,0 +1,320 @@
+:root {
+  --bg: #f3efe6;
+  --ink: #1c1915;
+  --muted: #6f675c;
+  --line: #e3dace;
+  --card: #fffdf9;
+  --accent: #9a3412;
+  --shadow: 0 1px 0 rgba(28, 25, 21, 0.04);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Segoe UI", Candara, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 480px at 10% -10%, #efe4d2 0%, transparent 55%),
+    var(--bg);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+a { color: var(--accent); }
+
+.shell {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 20px 72px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.tools {
+  margin-top: 18px;
+}
+
+.search {
+  width: min(420px, 100%);
+  border: 1px solid #d9d0c3;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font: inherit;
+  outline: none;
+}
+
+.search:focus {
+  border-color: #c2410c;
+  box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.15);
+}
+
+.sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sort {
+  border: 1px solid #d9d0c3;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sort[aria-pressed="true"] {
+  border-color: #c2410c;
+  color: var(--accent);
+  background: #fff8f3;
+}
+
+.count {
+  margin: 10px 2px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 2.6rem 18px minmax(0, 1fr);
+  grid-template-areas:
+    "num chev title"
+    "num chev meta";
+  column-gap: 12px;
+  row-gap: 3px;
+  padding: 14px 16px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.item:hover { background: #fff8f3; }
+.item.router-link-active { border-color: #efd3c4; }
+
+.item-num {
+  grid-area: num;
+  align-self: start;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.chevron {
+  grid-area: chev;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.item-title {
+  grid-area: title;
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.item-meta {
+  grid-area: meta;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.back {
+  display: inline-flex;
+  margin-bottom: 14px;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.article-card,
+.history {
+  margin-top: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 20px 20px;
+}
+
+.meta {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.wiki {
+  margin-top: 16px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.wiki img { max-width: 100%; height: auto; vertical-align: middle; }
+.wiki img[style*="text-align: center"] { display: block; margin-left: auto; margin-right: auto; }
+.wiki img[style*="text-align: right"] { display: block; margin-left: auto; margin-right: 0; }
+.wiki img[style*="text-align: left"] { display: block; margin-left: 0; margin-right: auto; }
+.wiki-video {
+  display: inline-block;
+  max-width: 100%;
+  border: 0;
+  background: #111;
+  vertical-align: middle;
+}
+.wiki p { margin: 0.6em 0; }
+.wiki h2,
+.wiki h3,
+.wiki h4,
+.wiki h5,
+.wiki h6 {
+  font-family: var(--serif);
+  line-height: 1.25;
+  margin: 1.15em 0 0.4em;
+}
+.wiki h2 { font-size: 28px; }
+.wiki h3 { font-size: 22px; }
+.wiki h4 { font-size: 18px; }
+.wiki h5,
+.wiki h6 { font-size: 16px; }
+.wiki ul,
+.wiki ol { margin: 0.35em 0; padding-left: 1.5em; }
+.wiki li { margin: 0.12em 0; }
+.wiki s { text-decoration: line-through; }
+.wiki blockquote {
+  margin: 0.8em 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+}
+.wiki pre {
+  overflow: auto;
+  padding: 10px 12px;
+  background: #f6f1e8;
+  border-radius: 8px;
+}
+.wiki table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.8em 0;
+  font-size: 14px;
+}
+.wiki th,
+.wiki td {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  vertical-align: top;
+}
+.wiki th p,
+.wiki td p { margin: 0.2em 0; }
+.wiki-html .table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 0.8em 0;
+}
+.wiki-html .table-scroll table { margin: 0; }
+.hider {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.hider summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  background: #f6f1e8;
+  color: var(--accent);
+  font-weight: 650;
+  text-align: center;
+}
+
+.hider summary::-webkit-details-marker { display: none; }
+.hider summary::marker { content: ""; }
+
+.hider summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.hider[open] summary::before { transform: rotate(90deg); }
+.hider summary .wk-center { display: inline; }
+
+.hider:not([open]) > .hider-body { display: none; }
+.hider-body { padding: 4px 12px 14px; }
+
+.wk-center { text-align: center; }
+.wk-right { text-align: right; }
+.wk-left { text-align: left; }
+.empty { color: var(--muted); }
+
+.history h2 {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 26px;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.history-list li:first-child { border-top: 0; }
+.status { color: var(--muted); }
+
+@media (max-width: 680px) {
+  h1 { font-size: 32px; }
+  .item-title { font-size: 18px; }
+}

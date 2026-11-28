@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Страницы вики</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <p class="eyebrow">VK Wiki</p>
+        <h1>Страницы</h1>
+      </div>
+      <div class="tools">
+        <label class="search">
+          <span class="sr-only">Поиск по заголовку</span>
+          <input id="search" type="search" placeholder="Найти статью" autocomplete="off">
+        </label>
+        <p class="count" id="count" aria-live="polite">Загрузка…</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <p id="status" class="status" hidden></p>
+    <ul id="list" class="list"></ul>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

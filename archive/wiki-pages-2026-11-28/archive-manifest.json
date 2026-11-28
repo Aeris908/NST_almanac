@@ -1,0 +1,268 @@
+{
+  "archived_at": "2026-11-28",
+  "source": "https://gitlab.com/rukioruk/wiki-pages",
+  "source_commit": "be73d32cdf819dee03343d1f7b17afdbafe82d34",
+  "public_data_source": "https://nekketsu.site/api",
+  "articles": 749,
+  "empty_sources": 139,
+  "legacy_history_items": 20097,
+  "license": "No LICENSE file in source repository; archived for preservation, not relicensed.",
+  "files": {
+    "export/articles.jsonl": {
+      "size": 5963658,
+      "sha256": "707ea62172335806c5197d3b8fae72a55c60c0c4ac518baa35d0c2dd0f2a174f"
+    },
+    "export/index.json": {
+      "size": 102455,
+      "sha256": "680a63718e987cd90344965fb59db0205fa49277842d1aa9c568a961eb922d1b"
+    },
+    "export/manifest.json": {
+      "size": 424,
+      "sha256": "4e65bd75460b3b228efd2d5c6c0b487d9044d5db5aae4d24f38c4026e0444a9e"
+    },
+    "source/.gitignore": {
+      "size": 43,
+      "sha256": "c7e5ab0f79b9fe9f126e44af19d6a435a13306e79f0bb693b684419525dfa3e9"
+    },
+    "source/admin/dist/assets/index-Brxbt5kn.css": {
+      "size": 4443,
+      "sha256": "4cd8141012f58246ebcdecc42c795909c805ce619678d7a73c299ebc1f506f43"
+    },
+    "source/admin/dist/assets/index-CNn3P8hj.js": {
+      "size": 555512,
+      "sha256": "65e668c3741de461b448bb965e17ce50c6841c9d86ed252b8d05a9b7c8bacb7d"
+    },
+    "source/admin/dist/index.html": {
+      "size": 427,
+      "sha256": "1bf8d4fe9c5f85f1020baa31788b4fface7593ad88b57501dff48903ab0d9983"
+    },
+    "source/admin/index.html": {
+      "size": 316,
+      "sha256": "f3042c611854bbdeb6a4d1fb189c1aa736e08d6a3690fd428b3140cb2e99c7f4"
+    },
+    "source/admin/src/api.ts": {
+      "size": 928,
+      "sha256": "6343bf5f8596b0ee751eea0a7b8d55cc18ddd1d102aa5d0d49317f3f2f408b2f"
+    },
+    "source/admin/src/App.vue": {
+      "size": 1019,
+      "sha256": "6e4fa3cd51fac72546e89b0e98c4743b467d4efcf5fc829ac6f72df5bfd312c9"
+    },
+    "source/admin/src/components/RichText.vue": {
+      "size": 8146,
+      "sha256": "e4f49ac440c95b4140bec1a3879ba6cf0482500df5b8f442672d6d8f6cd3918b"
+    },
+    "source/admin/src/main.ts": {
+      "size": 243,
+      "sha256": "db8b0d2d78a52a7e3e4a8b1c1a15af4dde9e9209f734be43b497d608503e0ab2"
+    },
+    "source/admin/src/router.ts": {
+      "size": 1086,
+      "sha256": "5eb166d9f02d5d8a295e785ef16ed7fc0424dff9f495bd11bdf767dabcfe5df7"
+    },
+    "source/admin/src/session.ts": {
+      "size": 1010,
+      "sha256": "198e6b124101f66d6119816ed6b4acdeebf2b2571991afd80961c584421d1e63"
+    },
+    "source/admin/src/style.css": {
+      "size": 5742,
+      "sha256": "73b4bb795ed1fbcecfad94f2fa7476c545ef6e3bad99cfb2d5c612dc1278001d"
+    },
+    "source/admin/src/views/Articles.vue": {
+      "size": 2276,
+      "sha256": "8504372e1b7e029aba87b62d3ba9db2f9f19568e1185daa14e5cfdd567006ff9"
+    },
+    "source/admin/src/views/Edit.vue": {
+      "size": 4385,
+      "sha256": "164a2642da5fd9563ded50f7dfdcf9153f3b89c02533d9c6300adf07d7cbaeb3"
+    },
+    "source/admin/src/views/Login.vue": {
+      "size": 1312,
+      "sha256": "11609b58c6e73ff6b2184b977f8790f105395f6105ed911eb657a37246f31967"
+    },
+    "source/admin/src/views/Register.vue": {
+      "size": 1591,
+      "sha256": "c96025a9304760ee079e1c6b019177662f1ecc7f69ca100054945e5e65d5fb29"
+    },
+    "source/admin/src/views/Users.vue": {
+      "size": 2222,
+      "sha256": "c96deda7edddd74603be496ab67f0c41c9cf8dd3acf423b24bc5f86bda413d2d"
+    },
+    "source/admin/src/vite-env.d.ts": {
+      "size": 205,
+      "sha256": "2d945542cd2629270c48326d944001a9e2b6ed44c6520a164d07efb9bec9bd05"
+    },
+    "source/admin/vite.config.ts": {
+      "size": 455,
+      "sha256": "5d0ae80c491d58dc63bbd38fdf448f9719897c6f902b2b1b9c1ffacf892c00e8"
+    },
+    "source/app/router.options.ts": {
+      "size": 573,
+      "sha256": "55645bf833706dcf89a28255c76efb910725a3d893ae9764fe8a1c8bf3aa4a56"
+    },
+    "source/app.vue": {
+      "size": 41,
+      "sha256": "e2145dac37c347c656cb7469f36eaca5bcedb63ed805ec211d8f168cbe3648a1"
+    },
+    "source/assets/main.css": {
+      "size": 6378,
+      "sha256": "6dd6ccbe661dbdc16cbcb6f48dc36aed9bff7e800151dd70a59ae952029fed50"
+    },
+    "source/data.json": {
+      "size": 303005,
+      "sha256": "017f6d030d7a75ca0ebd51605777aca9f128789705bac4f2989832163323a6fd"
+    },
+    "source/dataFull.json": {
+      "size": 2134,
+      "sha256": "57d936a3e26dbc351c36ad798a61452676a0b7fe0b70e01e313215a4e7d54047"
+    },
+    "source/legacy-site/app.js": {
+      "size": 7018,
+      "sha256": "2f33080a8232cbfcb0d6e9d2dcf00ae8a8f90d8072b68b6e9b0cc977ab798d3a"
+    },
+    "source/legacy-site/index.html": {
+      "size": 953,
+      "sha256": "e8f46e7e5d5c20cfcfab9a2d99d58d1fd2029d37f60f1255b3d9c24ef8eb98be"
+    },
+    "source/legacy-site/styles.css": {
+      "size": 5665,
+      "sha256": "adc26b2ef610ac2bbc6516e5890cd55eccca6f5eceac256beddacfa2e024e84e"
+    },
+    "source/nuxt.config.ts": {
+      "size": 570,
+      "sha256": "83dc2a7d5bc62b76dbac90f99a5af7d5285d95bf32d99c7ade398b5b0d97ae6d"
+    },
+    "source/package-lock.json": {
+      "size": 417740,
+      "sha256": "8c03c0e8f892fed38b9274180c7c439123cc464ffeac57f148a58475f117a35c"
+    },
+    "source/package.json": {
+      "size": 757,
+      "sha256": "e0717b0dc8f60bcc93fa5a7246df35fa9ba9d6397d0f59edc508bc17fd575907"
+    },
+    "source/pages/articles/[id].vue": {
+      "size": 4069,
+      "sha256": "ab8132d8cc13458dcfccea585d2b2eb77fdc2de5d2ce21b85d6ff67c16170f12"
+    },
+    "source/pages/articles/index.vue": {
+      "size": 1207,
+      "sha256": "e0c318e3a5e6f101510517f02190e55bea0d5048ceda42d155b5579c433c3bda"
+    },
+    "source/pages/index.vue": {
+      "size": 5248,
+      "sha256": "e00aa64e0965afe9d5f5ca64ce8dc4dcdaefecc746c94c51feb0b9b7a9c1cf93"
+    },
+    "source/README.md": {
+      "size": 2293,
+      "sha256": "0839ce2292614dad18cd8dc4af3be7222feffb25eec1ba5698b14862cc23d453"
+    },
+    "source/scripts/deploy.mjs": {
+      "size": 4229,
+      "sha256": "23e1b40b1ba4e42354b18529a14717500e9333297e4e0bf971ecdb415c5db995"
+    },
+    "source/scripts/schema.sql": {
+      "size": 1590,
+      "sha256": "e9136ac6c56c44c80bcb82f1e512c21fc02f108caab281d08b700d07a384ed3a"
+    },
+    "source/server/api/admin/articles/[id].delete.ts": {
+      "size": 529,
+      "sha256": "ccafc905d765aea0286b291805177405daf496824ee766495b949879c8dd97f3"
+    },
+    "source/server/api/admin/articles/[id].get.ts": {
+      "size": 727,
+      "sha256": "017930f96c4aa9ef60aeb71f695300dae01292f0694263c0345983b7a660539c"
+    },
+    "source/server/api/admin/articles/[id].patch.ts": {
+      "size": 1800,
+      "sha256": "5c25b49759749e3d407b222350aa26232107960779ed6c589ff086d2dbbeeee9"
+    },
+    "source/server/api/admin/articles.get.ts": {
+      "size": 271,
+      "sha256": "83e5af8b31ac222f1bbd0ae7655cf46ac084e0b6940c1bdd9080eb40eb3961ae"
+    },
+    "source/server/api/admin/articles.post.ts": {
+      "size": 1393,
+      "sha256": "3f9ff6153d3c8442c7f3f7b193fb7daf2401fd34fa6b49291cc9d30f92262458"
+    },
+    "source/server/api/admin/images.post.ts": {
+      "size": 1836,
+      "sha256": "2103be02d1270dc963aa0bc80fdb65da2f33238667f029109cc49dd9a3feb6da"
+    },
+    "source/server/api/admin/users/[id].patch.ts": {
+      "size": 1326,
+      "sha256": "973abec784f41c917127e7a4541f6823d036db2d6828af15f3b07f1016f2b07a"
+    },
+    "source/server/api/admin/users.get.ts": {
+      "size": 649,
+      "sha256": "1877d3d71450224835a583196ce316f1ce864c91c0111cefdd80917cebd721ad"
+    },
+    "source/server/api/articles/[id]/history.get.ts": {
+      "size": 496,
+      "sha256": "f6e6af3619e1fc5a4365e27ce2493a5303b93ef338fe71a7f20f7bd7b767a1a7"
+    },
+    "source/server/api/articles/[id].get.ts": {
+      "size": 891,
+      "sha256": "94bc9e4b0d50df28ff260dbdf8a29062942c6e8c1c12b074fcb4f8caac026706"
+    },
+    "source/server/api/articles.get.ts": {
+      "size": 869,
+      "sha256": "84641ebf922b955a8a205a52cc309fb8026a47c38243e96ec70542026cb00c54"
+    },
+    "source/server/api/auth/login.post.ts": {
+      "size": 272,
+      "sha256": "65efdbebc7456843c68e348e49389260c0987b7fcf10cdbd61a21cfdfb4107dd"
+    },
+    "source/server/api/auth/logout.post.ts": {
+      "size": 108,
+      "sha256": "eed4259302905e34381912f25f772b8ff59aab99d1758c9df9c7fb392d270c35"
+    },
+    "source/server/api/auth/me.get.ts": {
+      "size": 103,
+      "sha256": "bdce44e811a1e045c813385b4272dc1f72ad739b5a4444aee7df36bdd447e78f"
+    },
+    "source/server/api/auth/register.post.ts": {
+      "size": 275,
+      "sha256": "29b4e38c118ce66f828c8cc654a21a6780c6caf9420fe10fccf34425dde64af7"
+    },
+    "source/server/utils/articles.ts": {
+      "size": 1467,
+      "sha256": "cb29d29528ea82e662042126e4ce52e75610bd11f2680f69c457b5fa645cfeb0"
+    },
+    "source/server/utils/auth.ts": {
+      "size": 7641,
+      "sha256": "fcb0561b09dade1e38066f55c8e79ea147d64103a6c2c06b182ba9bc4820db99"
+    },
+    "source/server/utils/db.ts": {
+      "size": 311,
+      "sha256": "79d6883d4c94a601ad770ce9897f25641e6a6c9110477c1fffa8add62759760a"
+    },
+    "source/server/utils/photos.ts": {
+      "size": 3465,
+      "sha256": "4a5022f4fd66ea5cce1bfdda1b4376bb995254db0d87d7b423a40ef1c9d1ccfe"
+    },
+    "source/server/utils/s3.ts": {
+      "size": 1451,
+      "sha256": "0a77523dae1bc0a9063edd9e65eb8473c78b05e856fda54e6eb59a96d04e01ff"
+    },
+    "source/server/utils/videos.ts": {
+      "size": 2679,
+      "sha256": "3dba430e14d588fcad100af12393305ef3ca74aca3230c0ae153ab84500f0b3f"
+    },
+    "source/server.ps1": {
+      "size": 8251,
+      "sha256": "700fb3a0edef946382885cf96544b471ab8f1369607243b89874df76a00126a7"
+    },
+    "source/utils/listScroll.ts": {
+      "size": 239,
+      "sha256": "905c52ce2188448c4c7f432173bc019ed8910fba8a5b96b77085f8c4391cb609"
+    },
+    "source/utils/wiki.ts": {
+      "size": 13629,
+      "sha256": "f4e3e5a4acc5c7e8c3bdfeba3d2ebc0d2c8dbc8e22391530d17a4ef60936513f"
+    },
+    "wiki-pages-be73d32.bundle": {
+      "size": 350055,
+      "sha256": "5bd6310dd42732a49620462634a7983b593006c5e41a560f28e6e253a2e6aa80"
+    }
+  }
+}
