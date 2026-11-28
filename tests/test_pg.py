@@ -40,8 +40,18 @@ def test_schema_of_postgres_names_every_table_of_the_store():
     translated = pg.schema()
     named = {match.group(1) for match in CREATE_TABLE.finditer(translated)}
     assert named == set(_sqlite_tables()), f"разъехались таблицы: {named ^ set(_sqlite_tables())}"
-    views = {match.group(1) for match in re.finditer(r"create view (\w+)", translated, re.I)}
+    views = {match.group(1) for match in re.finditer(r"create(?: or replace)? view (\w+)", translated, re.I)}
     assert views == {"v_singles_pool", "v_rating_pool"}
+
+
+def test_schema_is_idempotent_for_existing_postgres():
+    translated = _instructions(pg.schema())
+    plain_tables = re.findall(r"create table (?!if not exists)\w+", translated, re.I)
+    assert not plain_tables, f"повторный init упадёт на таблицах: {plain_tables}"
+    plain_indexes = re.findall(r"create (?:unique )?index (?!if not exists)\w+", translated, re.I)
+    assert not plain_indexes, f"повторный init упадёт на индексах: {plain_indexes}"
+    assert "create or replace view v_singles_pool" in translated.lower()
+    assert "create or replace view v_rating_pool" in translated.lower()
 
 
 def test_schema_keeps_columns_and_keys_in_the_same_order():
@@ -80,8 +90,8 @@ def test_sqlite_only_syntax_does_not_survive_the_translation():
 def test_views_come_over_with_their_json_and_filters():
     """Вьюхи рейтингового пула переводятся целиком: на них держатся читатели и проверка года."""
     translated = _instructions(pg.schema()).lower()
-    assert "create view v_singles_pool" in translated
-    assert "create view v_rating_pool" in translated
+    assert "create or replace view v_singles_pool" in translated
+    assert "create or replace view v_rating_pool" in translated
     assert "(d.payload)::json ->> 'season_year'" in translated
     assert translated.count("in_rating_pool = 1") == 1
 
