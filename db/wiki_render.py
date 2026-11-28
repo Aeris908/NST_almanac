@@ -299,7 +299,7 @@ def _sanitize(source, media):
     parser = _Sanitizer(media)
     parser.feed(source)
     parser.close()
-    return "".join(parser.output)
+    return "".join(parser.output).replace("\x00", "")
 
 
 def sanitize_html(source):

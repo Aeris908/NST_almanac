@@ -19,6 +19,14 @@ def test_empty_vk_article_is_valid_and_stays_empty():
     assert result.issues == []
 
 
+def test_nul_bytes_are_removed_from_rendered_text():
+    for result in (wiki_render.render_vk("<br>\x00H0\x00"),
+                   wiki_render.render_html("<p>до\x00H0\x00после</p>")):
+        assert "\x00" not in result.body_html
+        assert "\x00" not in result.body_text
+        assert "H0" in result.body_html and "H0" in result.body_text
+
+
 def test_vk_headings_lists_and_inline_formatting_render_as_safe_html():
     result = wiki_render.render_vk("""== Заголовок ==
 '''жирный''' и ''курсив''
