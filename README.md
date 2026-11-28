@@ -1,4 +1,4 @@
-# 🏆 NST Almanac — Nekketsu Sports Tournaments Portal & Archive
+# NST Almanac — Nekketsu Sports Tournaments Portal & Archive
 
 [![Platform](https://img.shields.io/badge/Platform-Famicom%20%2F%20NES%20%2F%20Dendy-e60012.svg)](https://vk.ru/nekketsu)
 [![Community](https://img.shields.io/badge/VK-NEKKETSU%20SPORTS%20TOURNAMENTS-4680C2.svg)](https://vk.ru/nekketsu)
@@ -8,9 +8,11 @@
 
 Сайт выполнен в аутентичной 8-битной эстетике Famicom/Dendy с кинескопным CRT-эффектом, карточками игроков, интерактивными фильтрами, историей дуэлей (H2H) и **встроенным аудиоплеером**, который запоминает трек и позицию воспроизведения.
 
+Актуальные разделы документации: [данные](docs/project/05-data-model-and-sources.md), [API](docs/project/07-editor-queue-and-api.md), [сборка](docs/project/08-build-and-deployment.md), [тесты](docs/project/09-tests-and-quality.md), [эксплуатация](docs/project/10-operations-and-security.md), [решения](docs/project/11-decisions-and-glossary.md), [вики](docs/project/12-wiki.md). Состояние зафиксировано на 2026-11-28 для HEAD `1e616f022f52b778300d50dbc7c18886992ab0d6`; реализация вики находится в рабочем дереве без отдельного коммита, PostgreSQL/Vercel не синхронизированы и не задеплоены.
+
 ---
 
-## 🎮 Содержимое портала
+## Содержимое портала
 
 1. **Главный хаб (`index.html` / `deploy/index.html`)**:
    - Интерактивный 100% экранный лаунчер в стиле меню картриджа Famicom.
@@ -28,14 +30,19 @@
    - Золотой фонд цитат, локальных мемов и афоризмов игроков сообщества с 2015 года.
    - Поиск в реальном времени, фильтрация по авторам и категориям.
 
-4. **8-битный аудиоплеер (`audio-player.js`, `audio-player.css`)**:
+4. **Вики NST (`wiki/index.html` / `deploy/wiki/index.html`)**:
+   - 749 импортированных статей, безопасный рендер VK/HTML и публичный поиск;
+   - полная история ревизий, latest-published публикация, мягкое удаление и recover;
+   - отдельная WYSIWYG-админка на TipTap.
+
+5. **8-битный аудиоплеер (`audio-player.js`, `audio-player.css`)**:
    - Оформлен как ретро-магнитофон / кассетная дека внизу экрана.
    - Восстанавливает трек и позицию при переходах в пределах одного плейлиста; автоматическое продолжение зависит от разрешений браузера. При полной загрузке страницы возможна короткая пауза.
    - Умеет переключать плейлисты в зависимости от активного раздела (музыка хаба, футбольные темы, хоккей и т.д.).
 
 ---
 
-## 🚀 Быстрый запуск
+## Быстрый запуск
 
 ### Вариант 1. Без установки (просто открыть в браузере)
 Просто откройте файл `index.html` (или `deploy/index.html`) в любом современном веб-браузере (Chrome, Firefox, Edge, Opera, Safari).
@@ -51,7 +58,7 @@ python -m http.server 8000
 
 ---
 
-## 🌐 Бесплатный деплой на GitHub Pages
+## Бесплатный деплой на GitHub Pages
 
 Вы можете опубликовать этот сайт в интернете бесплатно с помощью GitHub Pages за 1 минуту:
 
@@ -67,7 +74,7 @@ python -m http.server 8000
 
 ---
 
-## 🛠️ Сборка и обновление проекта
+## Сборка и обновление проекта
 
 Вся кодовая база спроектирована так, чтобы проект можно было пересобрать в один клик.
 
@@ -78,26 +85,34 @@ python -m http.server 8000
 Дважды кликните по файлу **`build.bat`**.
 
 Скрипт автоматически:
+
 1. Просканирует аудиофайлы и обновит манифесты плейлистов.
-2. Синхронизирует единую базу матчей `data/nst.db` (рейтинговый пул из снапшота и рукописных блоков).
-3. Импортирует в базу каталог сезонов, спец- и командные турниры из файлов-носителей.
-4. Проверит целостность базы (`db/validate.py`) и остановит сборку при любом дефекте.
-5. Перегенерирует мастер-таблицу `nekketsu_master_table.json` из базы.
-6. Пересоберёт страницу футбола `soccer.html` — все матчи и турниры она читает из базы.
-7. Пересоберёт страницу цитатника `quotes.html`.
-8. Сгенерирует главную страницу `index.html`.
-9. Пересоберёт каталог игроков `players.html` и очередь лороведа `queue.html`.
-10. Скопирует готовую сборку для продакшена в папку `deploy/`.
+2. Применит схему и загрузит рейтинговый пул через `db/build_db.py`.
+3. Импортирует каталог сезонов, special и team через `db/import_stores.py`.
+4. Импортирует live/recovery JSON через `db/import_live.py`.
+5. Только при `VERCEL=1` и настроенном PostgreSQL выполнит hosted `db/sync.py pull`.
+6. Обновит очередь проверки дат рейтинга.
+7. Проверит 23 инварианта матчей и 7 инвариантов вики.
+8. Перегенерирует мастер-таблицу `nekketsu_master_table.json`.
+9. Пересоберёт страницу футбола `soccer.html`.
+10. Пересоберёт цитатник `quotes.html`.
+11. Сгенерирует главную страницу `index.html`.
+12. Пересоберёт каталог игроков `players.html`.
+13. Пересоберёт очередь лороведа `queue.html`.
+14. Сгенерирует публичную вики через `build_wiki.py`.
+15. Выполнит финальный manifest-aware `copy_to_deploy()` для страниц, assets, audio, site-data, вики и админки.
 
 ### Сборка через Python (любая ОС)
 ```bash
 python -m pip install -r requirements.txt
 python build_all.py
 python build_all.py --from-store   # те же страницы из готового data/nst.db, срез не пересобирается
+python build_wiki.py --db data/nst.db --output wiki
 ```
 
-`--from-store` пропускает три шага, которые перегенерируют базу из носителей (`db/build_db.py`,
-`db/import_stores.py`, `db/import_live.py`), и оставляет валидацию, мастер-таблицу и страницы.
+`--from-store` пропускает три шага, которые пересоздают базу из носителей (`db/build_db.py`,
+`db/import_stores.py`, `db/import_live.py`) и связанный hosted pull. Всё ещё выполняются валидация,
+мастер-таблица, пять страниц, публичная вики и manifest-aware deploy copy.
 Без базы он отказывается, а не собирает пустой сайт. Режим нужен для выката правок лороведа:
 обычный прогон пересоздаёт срез заново, и защита `manual` спасает отдельные строки, но не срез —
 пересобранная база уже не равна той, что отредактировали в панели.
@@ -118,7 +133,8 @@ SQLite подключается в `store.py`, Postgres — через адап�
 
 URL задаётся через `NST_POSTGRES_URL` в окружении или `.env` (см. `.env.example`).
 `python db/sync.py status` сравнивает количества строк; равенство количества не означает
-равенства содержимого. `python db/sync.py push` полностью заменяет серверные данные локальным
+равенства содержимого. `push`/`pull` полностью заменяют срез из 16 таблиц, включая
+`wiki_articles` и `wiki_revisions`, без merge. `python db/sync.py push` полностью заменяет серверные данные локальным
 срезом в одной транзакции. `python db/sync.py pull` полностью заменяет данные готовой локальной
 базы согласованным серверным срезом; при ошибке локальная транзакция откатывается.
 Перед заменой сохраните отдельную копию нужного среза. Для получения серверных правок перед
@@ -397,9 +413,60 @@ PacnyTHuK на отдельную; Elo и мастер-таблица не ше�
 обслужит Vercel-функция поверх Neon — адрес она подставит в `<meta name="nst-editor-api">`, и
 интерфейс не изменится.
 
+### Вики: `wiki/`
+
+Локальная SQLite уже содержит 16 таблиц, 749 wiki-статей и 867 ревизий; все ревизии опубликованы.
+748 статей импортированы из VK, 1 — HTML. У 118 статей ревизия 2 исправляет `[[id...|Имя]]` на
+`https://vk.ru/id...`; ревизия 1, `legacy_source`, `legacy_metadata` и provenance сохранены.
+Backup перед исправлением: `data/backups/nst-before-wiki-mentions-20261128T084751Z.db`.
+
+Публичная страница выбирает последнюю ревизию с `published_at IS NOT NULL`, а не текущий snapshot.
+Save опубликованной статьи создаёт новый draft, оставляя предыдущую публичную ревизию видимой.
+Delete выставляет парные `deleted_at`/`deleted_by`; recover очищает только tombstone. Restore —
+другая операция: он создаёт новую ревизию-черновик из истории. Save/publish/restore/delete/recover
+требуют `expect`; допускаются только целые int или integer strings, не bool/float.
+
+Wiki API использует общий `serve.Handler` и содержит 9 endpoint patterns:
+
+```text
+GET  /api/wiki/articles
+GET  /api/wiki/articles/<id-or-slug>
+GET  /api/wiki/articles/<id-or-slug>/revisions
+POST /api/wiki/articles
+POST /api/wiki/articles/<id-or-slug>/save
+POST /api/wiki/articles/<id-or-slug>/publish
+POST /api/wiki/articles/<id-or-slug>/restore
+POST /api/wiki/articles/<id-or-slug>/delete
+POST /api/wiki/articles/<id-or-slug>/recover
+```
+
+`build_wiki.py` создаёт `wiki/index.html`, `wiki/<slug>.html`, `search-index.json`, `sitemap.xml`
+и `.nst-wiki-manifest.json`. Генерация идёт через staging, проверяет все slug, не трогает чужой HTML,
+удаляет только stale-файлы из предыдущего manifest и пишет manifest последним. `copy_to_deploy()`
+manifest-aware копирует публичную вики вместе с `assets/wiki.js` и `assets/wiki.css`, а также только
+compiled assets админки. Общий `portal/file_publish.py` сохраняет backup managed-файлов и откатывает
+дерево и manifest при ошибке замены, stale cleanup или записи manifest.
+
+`templates/wiki_index.html` вызывает `mountWikiSearch()`; поиск загружает `search-index.json`,
+синхронизирует `q`, фильтрует title/text, показывает по 50 и поддерживает reset/«Показать ещё».
+При ошибке остаётся server-rendered каталог. `%` и `_` трактуются буквально.
+
+Админка собирается отдельно:
+
+```bash
+cd wiki/admin
+npm install
+npm test
+npm run build
+```
+
+На 2026-11-28 локальные targeted-проверки успешны; полный non-live Python suite — 533 passed, 11 skipped.
+PostgreSQL не синхронизирован, Vercel не задеплоен.
+Подробнее: [docs/project/12-wiki.md](docs/project/12-wiki.md).
+
 ### Публичный транспорт правки: `api/handler.py`
 `db/serve.py` был локальным: панель на опубликованном сайте стучалась в `http://127.0.0.1:8090`,
-которого у читателя нет. Теперь те же восемь ручек отдаёт Vercel-функция — `api/handler.py`
+которого у читателя нет. Теперь те же матчевые ручки и 9 wiki patterns отдаёт Vercel-функция — `api/handler.py`
 определяет `handler` как **подкласс `serve.Handler`** (Vercel умеет загружать из файла в `api/`
 класс, наследующий `BaseHTTPRequestHandler`), поэтому список операций, обязательные аргументы,
 проверка токена, allowlist `Origin`, лимит тела, коды и русские тексты отказов задаёт
@@ -407,10 +474,11 @@ PacnyTHuK на отдельную; Elo и мастер-таблица не ше�
 
 Своё у функции три страховки: маршрут (Vercel может подменить исходную ручку именем функции —
 восстановление через `nst_handle`/`x-now-route-matches`), адрес базы (`NST_DB_PATH`, по умолчанию
-та же `data/nst.db`) и JSON на аварию внутри GET, которую `db/serve.py` перехватывает только на
-записи. `vercel.json` добавляет `functions` (лимит 60 с, `excludeFiles` для `tests/`, `archive/`,
-`scratch/`) и `routes`: `/api/*` → функция, дальше `handle: filesystem` — статика отдаётся ровно
-как раньше (ссылки в портале все с расширением, поэтому `cleanUrls` ничего не держит).
+та же `data/nst.db`) и JSON на необработанные исключения. Wiki GET уже имеет собственный guard
+в `db/serve.py`; Vercel `_guarded()` защищает остальные пути. `vercel.json` добавляет `functions`
+(лимит 60 с, `excludeFiles` для bundle Function) и `routes`: `/api/*` → функция, дальше
+`handle: filesystem` — статика отдаётся ровно как раньше. `.vercelignore` управляет загружаемыми и
+обслуживаемыми файлами проекта; `functions.excludeFiles` влияет только на bundle Function.
 
 - Переменные: `NST_POSTGRES_URL` (серверная база), `NST_EDITOR_TOKEN` (без него функция не отвечает), `NST_EDITOR_NAME` (подпись в
   журнале), `NST_EDITOR_ORIGINS` (список источников), `NST_DB_PATH`, и `NST_EDITOR_API` — адрес
@@ -470,8 +538,9 @@ python -m pytest              # локальные проверки; внешн�
 python -m pytest tests/test_refusals.py -k provenance
 ```
 
-Живую базу тесты не трогают: на каждый тест берётся копия `data/nst.db` (1,9 МБ) во временный
-каталог, и операция, которая что-то сломает, остаётся внутри одного теста. Строки ищутся
+Живую базу тесты не трогают: на каждый тест берётся копия `data/nst.db` (31 887 360 байт) во временный
+каталог, и операция, которая что-то сломает, остаётся внутри одного теста. Тестовый fingerprint
+включает `wiki_articles`/`wiki_revisions`; wiki-таблицы в копии очищаются перед wiki-тестами. Строки ищутся
 **свойством** («матч 1×1, где первая сторона выиграла», «строка турнира без счёта», «строка
 страницы со своей копией в пуле»), а не фиксированным id: id меняет каждая пересборка базы, и тест
 с номером строки протухал бы ровно тогда, когда он нужнее всего.
@@ -498,6 +567,11 @@ python -m pytest tests/test_refusals.py -k provenance
 - `tests/test_transport.py` — дифференциальная сверка: один и тот же запрос проходит через
   `serve.Handler` и через `api/handler.py` без портов, ответы сравниваются целиком, а отдельным
   тестом проверяется, что в функции нет второй копии списка операций.
+- `tests/test_wiki_schema.py`, `test_wiki_render.py`, `test_wiki_crud.py`, `test_wiki_import.py`,
+  `test_wiki_public.py`, `test_wiki_admin.py` — схема, safe render, ревизии/корзина, импорт,
+  генерация и admin UI. Render-регрессии покрывают VK-упоминания `id...`/`club...` и сохранение
+  текста после удалённых void-элементов; public-тесты проверяют production search bootstrap,
+  manifest-aware assets, отказ symlink/junction и rollback staged-публикации.
 - `tests/test_publish.py` — очередь публикаций: отпечаток запроса, оба отказа, старшинство очереди,
   `claim`/`close`/`fail`, идемпотентность шага схемы и равенство `GET /api/publish` функции
   `pending()`.
@@ -533,7 +607,7 @@ python -m pytest tests/test_refusals.py -k provenance
 45 июня, потому что регулярка проверяет форму, а не календарь.
 
 ### Контроль целостности: `db/validate.py`
-23 инварианта базы, которые `build_all.py` проверяет перед генерацией страниц: у матча есть
+23 инварианта матчей и 7 инвариантов вики, которые `build_all.py` проверяет перед генерацией страниц: у матча есть
 стороны и они пронумерованы подряд, исход согласован со счётом (равный счёт прощается только
 ноге не `regular`-этапа — её решает серия, и для неё проверяется, что исход либо честная
 ничья, либо пара победа/поражение), технический матч имеет ровно
@@ -542,7 +616,9 @@ python -m pytest tests/test_refusals.py -k provenance
 датой, стадия принадлежит своему турниру, в сторонах нет одного игрока с двух сторон, ник и
 slug игрока уникальны, игра турнира привязана к своему документу (и не приписана чужому), у
 строки документа есть обе стороны — иначе читатель её потеряет, и игры одного документа лежат
-в одном турнире-контейнере (у рамки сезон один, и разъезд превращает чемпионат в два). Отдельно
+в одном турнире-контейнере (у рамки сезон один, и разъезд превращает чемпионат в два). Для вики
+проверяются snapshot/current revision, опубликованная ревизия и timestamp, `source_format`, `status`,
+безопасный slug, JSON `legacy_metadata` и `media_json`. Отдельно
 сверяется справочник
 написаний: каноник не должен переименовывать уже заведённого игрока (так лиговый «Sokol» не
 уехал в «ZaSashku»). Ненулевой код остановки — сборка
@@ -565,12 +641,15 @@ slug игрока уникальны, игра турнира привязана
 сдвигается, если изменился хотя бы один матч, и не меняется при повторной сборке одного и
 того же пула, так что сборка остаётся детерминированной и по-прежнему сверяется по хешам.
 
-### Единая база матчей (`data/nst.db`)
+### Единая база матчей и вики (`data/nst.db`)
 Все матчи сводятся в одну SQLite-базу: схема — `db/schema.sql`, наполнение —
 `python db/build_db.py` (рейтинговый пул: снапшот Sportcup + рукописные блоки) и
 `python db/import_stores.py` (каталог матчей сезонов, игры Кубка лиг Сезонов 2–7, спецтурниры,
 командные 2×2 — из носителей и справочника, до фильтрации витрины: база хранит и те строки,
 которые страница сейчас отсеивает). Живые выгрузки добавляет `db/import_live.py`.
+Схема содержит 16 таблиц; `wiki_articles` хранит текущий snapshot, `wiki_revisions` — полную историю.
+Локально импортированы 749 статей и 867 опубликованных ревизий. Публичная вики читает latest-published
+ревизию; delete/recover используют tombstone и не меняют контент/историю.
 Актуальные количества выводит `python db/validate.py`; они меняются при импорте.
 `python db/verify_db.py` проверяет, что база отдаёт ровно тот пул,
 из которого собран сайт, что мастер-таблица, посчитанная из базы, совпадает с посчитанной из
@@ -688,7 +767,7 @@ Kipriot): в теме её никто не называет.
 жить в базе дважды. При чтении список игр возвращается на то же место в документе (он хранится
 пустым), поэтому страница получает ровно те же словари с ровно тем же порядком ключей. Счёт
 «2:0» в таблице турнира читатель берёт со сторон матча, а не из рамки: правка в базе доходит до
-таблицы, и статистика игроков за ней тоже. Надпись словами («Победа Kunio/Memori», «🥇»)
+таблицы, и статистика игроков за ней тоже. Надпись словами («Победа Kunio/Memori», «»)
 остаётся как её записал источник — числам там делать нечего. Пока рамку правят в файле,
 `python db/verify_db.py` сверяет документы с носителем байт-в-байт.
 
@@ -890,7 +969,7 @@ python collectors/vk_row_sources.py --write           # след коммент�
 
 ---
 
-## 🎵 Добавление музыки в аудиоплеер
+## Добавление музыки в аудиоплеер
 
 Аудиоплеер автоматически подхватывает новые MP3-файлы:
 
@@ -910,13 +989,20 @@ python collectors/vk_row_sources.py --write           # след коммент�
 
 ---
 
-## 📁 Структура проекта
+## Структура проекта
 
 ```
 ├── index.html / soccer.html / quotes.html    # собранные страницы (артефакты сборки)
 ├── players.html / queue.html                # каталог игроков и очередь лороведа
+├── wiki/                                    # публичная вики и production-админка
+│   ├── index.html, <slug>.html              # latest-published статьи
+│   ├── search-index.json, sitemap.xml
+│   ├── .nst-wiki-manifest.json
+│   ├── assets/wiki.js                       # mountWikiSearch и клиентский поиск
+│   └── admin/                               # index.html + compiled assets; src/test не публикуются
 ├── deploy/                                   # готовый дистрибутив для заливки на хостинг
 │   ├── index.html, soccer.html, quotes.html, players.html, queue.html
+│   ├── wiki/                                 # manifest-aware копия публичной вики и админки
 │   ├── audio-player.js, audio-player.css
 │   └── audio/                                # манифесты и треки
 │
@@ -931,7 +1017,8 @@ python collectors/vk_row_sources.py --write           # след коммент�
 │   ├── soccer_page.html                      # Портал Goal 3 (маркер __DATA_PLACEHOLDER__)
 │   ├── quotes_page.html                      # цитатник (маркеры @@QUOTES_JSON@@, @@AVATARS_JSON@@)
 │   ├── landing_page.html                     # главный хаб
-│   └── players_page.html, queue_page.html    # каталог и очередь
+│   ├── players_page.html, queue_page.html    # каталог и очередь
+│   └── wiki_index.html, wiki_article.html    # каталог и статья вики
 │
 ├── db/                                       # единая база матчей и путь правки
 │   ├── schema.sql, store.py                  # тело, секция steps (идемпотентные шаги), views;
@@ -940,13 +1027,17 @@ python collectors/vk_row_sources.py --write           # след коммент�
 │   ├── sync.py                               # init / push / pull / status для SQLite ↔ Postgres
 │   ├── build_db.py, import_stores.py,        # схема + пул, затем строки шести носителей
 │   │   import_live.py                        # живые встречи ВК из носителя
-│   ├── validate.py, verify_db.py, catalog.py,# 23 инварианта, сверка с носителями, читатели
+│   ├── validate.py, verify_db.py, catalog.py,# 23 match + 7 wiki инвариантов, сверка, читатели
 │   ├── docs.py, fields.py, api.py,           # документы турниров, исходы, API правки
 │   │   serve.py, edit.py                     # локальное HTTP-лицо и единственная запись в базу
+│   ├── wiki.py, wiki_import.py,              # wiki CRUD/ревизии/корзина, импорт архива,
+│   │   wiki_render.py                        # безопасный VK/HTML renderer
 │   └── publish.py                            # очередь публикаций: request|list|apply|close
 ├── api/handler.py                            # то же API как Vercel-функция (подкласс serve.Handler)
-├── tests/                                    # pytest: операции правки, отказы, слой API, транспорт
+├── tests/                                    # pytest: операции правки, отказы, API, транспорт, wiki
 ├── pytest.ini                                # testpaths=tests, чтобы не собирать scratch/test_*.py
+├── docs/project/                             # актуальная проектная документация, включая вики
+├── .vercelignore                             # загружаемые/обслуживаемые файлы проекта; не function bundle
 ├── editor.js / editor.css                    # панель правки прямо на странице (молчит без ?edit=1)
 │
 ├── portal/                                   # пакет сборки: данные → аналитика → страница
@@ -970,8 +1061,9 @@ python collectors/vk_row_sources.py --write           # след коммент�
 │   ├── nst_quotes.json                       # база цитат сообщества
 │   └── player_avatars.json                   # аватары игроков
 │
-├── build_all.py                              # оркестратор: база + манифесты + мастер-таблица + 5 страниц + deploy/
+├── build_all.py                              # 15 шагов: база + валидация + 5 страниц + вики + deploy/
 ├── build.bat                                 # тот же сборщик одним кликом для Windows
+├── build_wiki.py                             # latest-published вики, search index, sitemap, manifest
 ├── build_master_table.py                     # точка входа: nekketsu_master_table.json
 ├── build_nekketsu_portal_v2.py               # точка входа: soccer.html
 ├── build_quotes_page.py                      # точка входа: quotes.html
@@ -984,6 +1076,8 @@ python collectors/vk_row_sources.py --write           # след коммент�
 ├── tournament_chronicles_data.py             # тексты летописи турниров
 │
 ├── data/                                     # замороженные выгрузки и сводные числа
+│   ├── nst.db                                # SQLite: 16 таблиц, включая 749 wiki-статей
+│   ├── backups/                              # резервные копии; не публиковать
 │   ├── sportcup_games.json                   # матчи Сезонов 8-9 (единственный источник)
 │   ├── sportcup_decisions.json               # несыгранные, технические и пометки счёта серий
 │   ├── headline_stats.json                   # витринные числа: их пишет сборка soccer
@@ -995,7 +1089,7 @@ python collectors/vk_row_sources.py --write           # след коммент�
 
 ---
 
-## 📊 Математика рейтингов (Elo & Dominator Score)
+## Математика рейтингов (Elo & Dominator Score)
 
 Текущая модель — **Division Elo v2** (`portal/elo.py`). Полная спецификация,
 ограничения и результаты проверки: [docs/elo-v2.md](docs/elo-v2.md).
@@ -1023,7 +1117,7 @@ python collectors/vk_row_sources.py --write           # след коммент�
 
 ---
 
-## 👥 Сообщество и авторы
+## Сообщество и авторы
 
 * **Официальное сообщество:** [NEKKETSU SPORTS TOURNAMENTS (ВКонтакте)](https://vk.ru/nekketsu)
 * **Платформа проведения турниров:** Эмуляторы с поддержкой сетевой игры (Mednafen Netplay) на базе турнирных ром-хаков *Kunio-kun no Nekketsu Soccer League*.
