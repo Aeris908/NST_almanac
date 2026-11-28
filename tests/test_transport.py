@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 
 import pytest
 from api import handler as transport
-from db import api, serve
+from db import api, edit, serve
 from support import SCOREFUL, sides
 
 TOKEN = "test-token-0123456789"
@@ -26,7 +26,7 @@ FOREIGN_ORIGIN = "https://chuzhoy.example"
 # Часы ответа и таймер пересчёта различаются у двух прогонов по определению; метка операции
 # случайна на каждую правку — её форма сверяется отдельно, а не равенством ответов.
 VOLATILE_HEADERS = ("Date",)
-VOLATILE_FIELDS = ("recomputed_in_ms", "op")
+VOLATILE_FIELDS = ("recomputed_in_ms", "op", "created_at", "updated_at", "published_at", "deleted_at")
 
 
 class _Buffer:
@@ -83,17 +83,30 @@ def function(method, path, **kwargs):
     return _ask(transport.handler, method, path, **kwargs)
 
 
-def _stable(answer):
-    """Ответ так, как он сравним у двух прогонов: без метки операции и без таймера пересчёта."""
-    if isinstance(answer["body"], dict):
-        answer = dict(answer, body={key: value for key, value in answer["body"].items()
-                                    if key not in VOLATILE_FIELDS})
-    return answer
+def _stable(value):
+    """Ответ так, как он сравним у двух прогонов: без случайных меток и часов двух запусков."""
+    if isinstance(value, dict):
+        return {key: _stable(item) for key, item in value.items() if key not in VOLATILE_FIELDS}
+    if isinstance(value, list):
+        return [_stable(item) for item in value]
+    return value
 
 
 def matches(method, path, **kwargs):
     """Один вход на двух обработчиках: функция обязана отдать ровно то, что отдал бы `db/serve.py`."""
     reference, answer = served(method, path, **kwargs), function(method, path, **kwargs)
+    assert _stable(answer) == _stable(reference), f"{method} {path}: {answer} != {reference}"
+    return answer, reference
+
+
+def wiki_matches(method, path, *, db_path, tmp_path, **kwargs):
+    """Запись wiki на двух одинаковых копиях: обе стороны обязаны получить один результат."""
+    mirror = tmp_path / "wiki-mirror.db"
+    shutil.copy(db_path, mirror)
+    transport.bind_database(mirror)
+    reference = served(method, path, **kwargs)
+    transport.bind_database(db_path)
+    answer = function(method, path, **kwargs)
     assert _stable(answer) == _stable(reference), f"{method} {path}: {answer} != {reference}"
     return answer, reference
 
@@ -208,8 +221,66 @@ def test_wrong_token_matches_the_local_server():
     assert answer["statusCode"] == 401
 
 
+def test_missing_editor_token_fails_closed(monkeypatch):
+    monkeypatch.setattr(serve, "secret", lambda _name: None)
+    answer, _ = matches("GET", "/api/state", token="mafutaloh")
+    assert answer["statusCode"] == 401
+    assert serve.token() == ""
+
+
 def test_foreign_origin_matches_the_local_server():
     answer, _ = matches("GET", "/api/state", origin=FOREIGN_ORIGIN)
+    assert answer["statusCode"] == 403
+    assert "Access-Control-Allow-Origin" not in answer["headers"]
+
+
+@pytest.mark.parametrize("method", ("GET", "OPTIONS"))
+@pytest.mark.parametrize("origin", (
+    "https://evil.vercel.app",
+    "http://localhost.attacker.example",
+    "http://127.0.0.1.attacker.example",
+    "http://localhost:8000.attacker.example",
+    "http://127.0.0.1:8000.attacker.example",
+))
+def test_near_miss_origin_is_rejected(method, origin):
+    path = "/api/state" if method == "GET" else "/api/edit"
+    answer, _ = matches(method, path, origin=origin)
+    assert answer["statusCode"] == 403
+    assert "Access-Control-Allow-Origin" not in answer["headers"]
+
+
+def test_loopback_ports_must_be_explicitly_allowlisted():
+    for origin in ("http://localhost:8000", "http://127.0.0.1:8000"):
+        answer, _ = matches("GET", "/api/state", origin=origin)
+        assert answer["statusCode"] == 200
+        assert answer["headers"]["Access-Control-Allow-Origin"] == origin
+    for origin in ("http://localhost:9000", "http://127.0.0.1:9000"):
+        answer, _ = matches("GET", "/api/state", origin=origin)
+        assert answer["statusCode"] == 403
+        assert "Access-Control-Allow-Origin" not in answer["headers"]
+
+
+def test_vercel_origins_must_be_exact_and_https(monkeypatch):
+    production = "https://trusted-project.vercel.app"
+    preview = "https://trusted-project-git-main-team.vercel.app"
+    monkeypatch.setenv("NST_EDITOR_ORIGINS", f"{production} {preview}")
+    for origin in (production, preview):
+        answer, _ = matches("GET", "/api/state", origin=origin)
+        assert answer["statusCode"] == 200
+        assert answer["headers"]["Access-Control-Allow-Origin"] == origin
+    for origin in ("https://evil.vercel.app", "http://trusted-project.vercel.app"):
+        answer, _ = matches("GET", "/api/state", origin=origin)
+        assert answer["statusCode"] == 403
+        assert "Access-Control-Allow-Origin" not in answer["headers"]
+
+
+def test_same_host_origin_requires_an_exact_host():
+    origin = "https://editor.example"
+    answer, _ = matches("GET", "/api/state", origin=origin, extra={"Host": "editor.example"})
+    assert answer["statusCode"] == 200
+    assert answer["headers"]["Access-Control-Allow-Origin"] == origin
+    answer, _ = matches("GET", "/api/state", origin=origin,
+                        extra={"Host": "editor.example.attacker.example"})
     assert answer["statusCode"] == 403
     assert "Access-Control-Allow-Origin" not in answer["headers"]
 
@@ -247,7 +318,8 @@ def test_missing_required_argument_names_it_like_the_local_server(con, find):
 
 
 def test_unknown_handle_answers_json_404_like_the_local_server():
-    for method, path in (("GET", "/api/нет-такой-ручки"), ("POST", "/api/тоже-нет")):
+    for method, path in (("GET", "/api/нет-такой-ручки"), ("POST", "/api/тоже-нет"),
+                         ("POST", "/api/wiki/articles/1/unknown")):
         answer, _ = matches(method, path, body=None if method == "GET" else {})
         assert answer["statusCode"] == 404 and "нет ручки" in answer["body"]["error"]
 
@@ -276,7 +348,7 @@ def test_router_replacement_does_not_change_the_answer():
 
 
 def test_function_carries_no_copy_of_the_edit_contract():
-    for name in ("OPERATIONS", "REQUIRED_ARGS", "MAX_BODY", "TOKEN_ENV", "NAME_ENV",
+    for name in ("OPERATIONS", "REQUIRED_ARGS", "MAX_BODY", "WIKI_MAX_BODY", "TOKEN_ENV", "NAME_ENV",
                  "ORIGINS_ENV", "DEFAULT_ORIGINS"):
         assert not hasattr(transport, name), f"в функции появился свой {name}"
     assert transport.handler.__mro__[1] is serve.Handler
@@ -311,3 +383,129 @@ def test_environment_names_the_database(monkeypatch, db_path):
     monkeypatch.setenv(transport.DB_PATH_ENV, str(db_path))
     assert transport.bind_database() == db_path
     assert serve.api.db_path == db_path
+
+
+def test_wiki_crud_roundtrip_matches_local_and_vercel(editor_env, tmp_path, monkeypatch):
+    monkeypatch.setattr(edit, "_now", lambda: "2026-11-28 12:00:00")
+    created, _ = wiki_matches(
+        "POST", "/api/wiki/articles", db_path=editor_env, tmp_path=tmp_path,
+        body={"slug": "transport", "title": "Транспорт",
+              "body_html": "<p>один</p>", "editor": "чужой"},
+    )
+    assert created["statusCode"] == 200
+    article = created["body"]["article"]
+    article_id = article["id"]
+    assert article["editor_name"] == EDITOR and article["revision"] == 1
+
+    answer, _ = matches("GET", f"/api/wiki/articles/{article_id}")
+    assert answer["statusCode"] == 200 and answer["body"]["article"]["body_text"] == "один"
+    listed, _ = matches("GET", "/api/wiki/articles?q=Транспорт&status=draft")
+    assert listed["statusCode"] == 200 and listed["body"]["total"] == 1
+
+    saved, _ = wiki_matches(
+        "POST", f"/api/wiki/articles/{article_id}/save", db_path=editor_env, tmp_path=tmp_path,
+        body={"body_html": "<p>два</p>", "note": "правка", "expect": 1},
+    )
+    assert saved["statusCode"] == 200
+    assert saved["body"]["article"]["revision"] == 2
+    assert saved["body"]["article"]["status"] == "draft"
+
+    published, _ = wiki_matches(
+        "POST", f"/api/wiki/articles/{article_id}/publish", db_path=editor_env, tmp_path=tmp_path,
+        body={"expect": 2},
+    )
+    assert published["statusCode"] == 200
+    assert published["body"]["article"]["status"] == "published"
+    assert published["body"]["article"]["published_at"] == "2026-11-28 12:00:00"
+
+    restored, _ = wiki_matches(
+        "POST", f"/api/wiki/articles/{article_id}/restore", db_path=editor_env, tmp_path=tmp_path,
+        body={"revision": 1, "expect": 2},
+    )
+    assert restored["statusCode"] == 200
+    assert restored["body"]["article"]["revision"] == 3
+    assert restored["body"]["article"]["body_html"] == "<p>один</p>"
+    history, _ = matches("GET", f"/api/wiki/articles/{article_id}/revisions")
+    assert history["statusCode"] == 200
+    assert [item["revision"] for item in history["body"]["revisions"]] == [3, 2, 1]
+
+
+def test_wiki_unknown_article_and_bad_query_are_json_refusals():
+    answer, _ = matches("GET", "/api/wiki/articles/999999")
+    assert answer["statusCode"] == 400 and "в базе нет" in answer["body"]["error"]
+    answer, _ = matches("GET", "/api/wiki/articles?limit=не-число")
+    assert answer["statusCode"] == 400 and "limit" in answer["body"]["error"]
+
+
+def test_wiki_stale_expect_is_a_json_refusal(editor_env, tmp_path):
+    created = served("POST", "/api/wiki/articles", body={"slug": "stale", "title": "Устарело"})
+    assert created["statusCode"] == 200
+    article_id = created["body"]["article"]["id"]
+    answer, _ = wiki_matches(
+        "POST", f"/api/wiki/articles/{article_id}/save", db_path=editor_env, tmp_path=tmp_path,
+        body={"body_html": "<p>чужое</p>", "expect": 99},
+    )
+    assert answer["statusCode"] == 400 and "изменилась" in answer["body"]["error"]
+
+
+def test_wiki_soft_delete_and_recover_match_local_and_vercel(editor_env, tmp_path):
+    created, _ = wiki_matches(
+        "POST", "/api/wiki/articles", db_path=editor_env, tmp_path=tmp_path,
+        body={"slug": "transport-trash", "title": "Корзина", "legacy_source": "VK"},
+    )
+    article_id = created["body"]["article"]["id"]
+    deleted, _ = wiki_matches(
+        "POST", f"/api/wiki/articles/{article_id}/delete", db_path=editor_env, tmp_path=tmp_path,
+        body={"expect": 1},
+    )
+    assert deleted["statusCode"] == 200
+    assert deleted["body"]["article"]["deleted_at"]
+    assert deleted["body"]["article"]["deleted_by"] == EDITOR
+    listed, _ = matches("GET", "/api/wiki/articles?status=deleted")
+    assert listed["statusCode"] == 200 and listed["body"]["total"] == 1
+    ordinary, _ = matches("GET", "/api/wiki/articles")
+    assert ordinary["statusCode"] == 200 and ordinary["body"]["total"] == 0
+
+    recovered, _ = wiki_matches(
+        "POST", f"/api/wiki/articles/{article_id}/recover", db_path=editor_env, tmp_path=tmp_path,
+        body={"expect": 1},
+    )
+    assert recovered["statusCode"] == 200
+    assert recovered["body"]["article"]["deleted_at"] is None
+    assert recovered["body"]["article"]["deleted_by"] is None
+    assert recovered["body"]["article"]["legacy_source"] == "VK"
+    ordinary, _ = matches("GET", "/api/wiki/articles")
+    assert ordinary["statusCode"] == 200 and ordinary["body"]["total"] == 1
+
+
+def test_wiki_routes_require_the_same_token_and_origin():
+    for method, path in (("GET", "/api/wiki/articles"),
+                         ("POST", "/api/wiki/articles"),
+                         ("POST", "/api/wiki/articles/1/delete"),
+                         ("POST", "/api/wiki/articles/1/recover")):
+        answer, _ = matches(method, path, token=None, body={} if method == "POST" else None)
+        assert answer["statusCode"] == 401
+        answer, _ = matches(method, path, origin=FOREIGN_ORIGIN,
+                            body={} if method == "POST" else None)
+        assert answer["statusCode"] == 403
+
+
+def test_wiki_body_accepts_more_than_edit_limit_but_not_more_than_one_mib(editor_env, tmp_path):
+    body = {"slug": "large", "title": "Большая",
+            "body_html": "<p>" + "x" * (serve.MAX_BODY + 1024) + "</p>"}
+    answer, _ = wiki_matches("POST", "/api/wiki/articles", db_path=editor_env,
+                             tmp_path=tmp_path, body=body)
+    assert answer["statusCode"] == 200
+    assert len(answer["body"]["article"]["body_html"]) > serve.MAX_BODY
+
+    raw = json.dumps({"slug": "too-large", "title": "Слишком большая",
+                      "body_html": "x" * serve.WIKI_MAX_BODY}, ensure_ascii=False).encode("utf-8")
+    answer, _ = matches("POST", "/api/wiki/articles", raw=raw)
+    assert answer["statusCode"] == 400 and "большое" in answer["body"]["error"]
+
+
+def test_edit_body_limit_stays_sixty_four_kib():
+    raw = json.dumps({"operation": "set-score", "args": {"match_id": 1},
+                      "padding": "x" * serve.MAX_BODY}).encode("utf-8")
+    answer, _ = matches("POST", "/api/edit", raw=raw)
+    assert answer["statusCode"] == 400 and "большое" in answer["body"]["error"]

@@ -34,7 +34,7 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -46,14 +46,19 @@ TOKEN_ENV = "NST_EDITOR_TOKEN"
 NAME_ENV = "NST_EDITOR_NAME"
 ORIGINS_ENV = "NST_EDITOR_ORIGINS"
 DEFAULT_ORIGINS = "http://127.0.0.1:8000 http://localhost:8000"
-DEFAULT_TOKEN = "mafutaloh"
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1"}
 MAX_BODY = 64 * 1024
+WIKI_MAX_BODY = 1024 * 1024
 OPERATIONS = ("add-video", "set-score", "set-players", "set-source", "set-place", "set-date", "set-phase",
               "set-provenance", "set-rating", "rate-scope", "add-match", "add-tournament",
               "set-doc", "drop-match", "drop-tournament", "rename-player", "merge-player",
               "void", "unvoid", "unhide", "publish-request", "undo", "review-task", "review-existing")
 # Что обязано приехать в args: у каждой операции свой идентификатор, и отсутствие match_id у
 # правки игрока — это не «забыли», а перепутанная ручка.
+class _RouteNotFound(Exception):
+    pass
+
+
 REQUIRED_ARGS = {
     "add-video": ("match_id","url"),
     "review-task": ("task_id", "decision", "note"),
@@ -85,8 +90,33 @@ def allowed_origins():
     return set((secret(ORIGINS_ENV) or DEFAULT_ORIGINS).replace(",", " ").split())
 
 
+def _parse_origin(value):
+    """Origin без userinfo, пути, query и fragment; невалидный порт — отказ."""
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+        parsed.port
+    except ValueError:
+        return None
+    if (parsed.scheme not in ("http", "https") or not hostname
+            or parsed.username is not None or parsed.password is not None
+            or parsed.path or parsed.query or parsed.fragment):
+        return None
+    return parsed
+
+
+def _loopback_ports(origins):
+    """Порты явно заданных HTTP-origin'ов; localhost и 127.0.0.1 — синонимы."""
+    ports = set()
+    for origin in origins:
+        parsed = _parse_origin(origin)
+        if parsed and parsed.scheme == "http" and parsed.hostname in LOOPBACK_HOSTS:
+            ports.add(parsed.port or 80)
+    return ports
+
+
 def token():
-    return secret(TOKEN_ENV) or DEFAULT_TOKEN
+    return secret(TOKEN_ENV) or ""
 
 
 def editor_name():
@@ -119,15 +149,21 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin is None:
             return None
+        parsed = _parse_origin(origin)
+        if parsed is None:
+            return False
         host = self.headers.get("Host") or ""
-        origin_host = urlparse(origin).netloc
-        if (
-            origin in allowed_origins()
-            or (host and origin_host == host)
-            or origin_host.endswith(".vercel.app")
-            or origin.startswith(("http://localhost", "http://127.0.0.1"))
-        ):
+        # Сам суффикс .vercel.app не является доверием: production и preview должны быть
+        # явно перечислены в allowlist, а Vercel origin — всегда HTTPS.
+        if ((parsed.hostname == "vercel.app" or parsed.hostname.endswith(".vercel.app"))
+                and parsed.scheme != "https"):
+            return False
+        origins = allowed_origins()
+        if origin in origins or (host and parsed.netloc == host):
             return origin
+        if parsed.scheme == "http" and parsed.hostname in LOOPBACK_HOSTS:
+            if (parsed.port or 80) in _loopback_ports(origins):
+                return origin
         return False
 
     def _authorized(self):
@@ -182,6 +218,18 @@ class Handler(BaseHTTPRequestHandler):
                                origin=origin)
         if path == "/api/publish":
             return self._reply(200, {"ok": True, **api.publish_queue()}, origin=origin)
+        if path.startswith("/api/wiki"):
+            try:
+                return self._wiki_get(path, urlparse(self.path).query, origin)
+            except edit.EditError as error:
+                return self._reply(400, {"ok": False, "error": str(error)}, origin=origin)
+            except (KeyError, TypeError, ValueError) as error:
+                return self._reply(400, {"ok": False, "error": f"непонятный запрос: {error}"},
+                                   origin=origin)
+            except Exception as error:  # noqa: BLE001 — читатель тоже обязан ответить JSON
+                sys.stderr.write(f"500 {path}: {type(error).__name__}: {error}\n")
+                return self._reply(500, {"ok": False, "error": f"сервер не справился: {error}"},
+                                   origin=origin)
         return self._reply(404, {"ok": False, "error": f"нет ручки {path}"}, origin=origin)
 
     def do_POST(self):  # noqa: N802
@@ -190,11 +238,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(403, {"ok": False, "error": "источник запроса не разрешён"})
         if not self._authorized():
             return self._reply(401, {"ok": False, "error": "нужен токен редактора"}, origin=origin)
-        body = self._json_body()
+        body = self._json_body(WIKI_MAX_BODY if path.startswith("/api/wiki") else MAX_BODY)
         if body is None:
             return
         try:
-            if path == "/api/locate":
+            if path.startswith("/api/wiki"):
+                answer = _wiki_post(path, body)
+            elif path == "/api/locate":
                 answer = {"ok": True, "candidates": api.locate(
                     body.get("a") or body.get("p1", ""), body.get("b") or body.get("p2", ""),
                     season=body.get("season"), tour=body.get("tour"), score=body.get("score"),
@@ -203,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
                 answer = _edit(body)
             else:
                 return self._reply(404, {"ok": False, "error": f"нет ручки {path}"}, origin=origin)
+        except _RouteNotFound:
+            return self._reply(404, {"ok": False, "error": f"нет ручки {path}"}, origin=origin)
         except edit.EditError as error:
             return self._reply(400, {"ok": False, "error": str(error)}, origin=origin)
         except (KeyError, TypeError, ValueError) as error:
@@ -212,13 +264,32 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(500, {"ok": False, "error": f"сервер не справился: {error}"}, origin=origin)
         self._reply(200, answer, origin=origin)
 
-    def _json_body(self):
+    def _wiki_get(self, path, query, origin):
+        asked = parse_qs(query)
+        if path == "/api/wiki/articles":
+            answer = api.wiki_articles(
+                query=(asked.get("q") or [""])[0],
+                status=(asked.get("status") or [""])[0],
+                limit=(asked.get("limit") or ["50"])[0],
+                offset=(asked.get("offset") or ["0"])[0],
+            )
+            return self._reply(200, {"ok": True, **answer}, origin=origin)
+        parts = path.strip("/").split("/")
+        if len(parts) in (4, 5) and parts[:3] == ["api", "wiki", "articles"] and parts[3]:
+            if len(parts) == 4:
+                return self._reply(200, {"ok": True, **api.wiki_article(parts[3])}, origin=origin)
+            if parts[4] == "revisions":
+                return self._reply(200, {"ok": True, "revisions": api.wiki_revisions(parts[3])},
+                                   origin=origin)
+        return self._reply(404, {"ok": False, "error": f"нет ручки {path}"}, origin=origin)
+
+    def _json_body(self, limit=MAX_BODY):
         """Тело запроса или None (тогда ответ уже отправлен): размер и формат проверяются здесь."""
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = -1
-        if length < 0 or length > MAX_BODY:
+        if length < 0 or length > limit:
             self._reply(400, {"ok": False, "error": "тело запроса слишком большое или без длины"})
             return None
         raw = self.rfile.read(length) if length else b"{}"
@@ -235,6 +306,30 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):  # noqa: A002 — сигнатура базового класса
         """Один запрос — одна строка в stderr: метод, путь, код. Токены и тела не печатаются."""
         sys.stderr.write(f"{self.command} {urlparse(self.path).path} {args[1] if len(args) > 1 else ''}\n")
+
+
+def _wiki_post(path, body):
+    if path == "/api/wiki/articles":
+        return {"ok": True, **api.wiki_create(body, editor_name())}
+    parts = path.strip("/").split("/")
+    if len(parts) == 5 and parts[:3] == ["api", "wiki", "articles"] and parts[3]:
+        article_id, action = parts[3], parts[4]
+        if action == "save":
+            return {"ok": True, **api.wiki_save(article_id, body, editor_name(),
+                                                 expect=body.get("expect"))}
+        if action == "publish":
+            return {"ok": True, **api.wiki_publish(article_id, editor_name(),
+                                                    expect=body.get("expect"))}
+        if action == "restore":
+            return {"ok": True, **api.wiki_restore(article_id, body.get("revision"), editor_name(),
+                                                    expect=body.get("expect"))}
+        if action == "delete":
+            return {"ok": True, **api.wiki_delete(article_id, editor_name(),
+                                                  expect=body.get("expect"))}
+        if action == "recover":
+            return {"ok": True, **api.wiki_recover(article_id, editor_name(),
+                                                   expect=body.get("expect"))}
+    raise _RouteNotFound(path)
 
 
 def _edit(body):

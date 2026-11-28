@@ -45,6 +45,7 @@ sys.path.insert(0, str(ROOT))
 from db import (
     edit,
     store,
+    wiki,
 )
 from portal.build_soccer import compose_payload
 from portal.names import clean_alias
@@ -65,6 +66,42 @@ REVISION_SCORES_SQL = """
 select s.match_id, s.score from match_sides s
 order by s.match_id, s.side_index
 """
+
+
+def wiki_articles(query="", status="", limit=50, offset=0, db_path=DB_PATH):
+    return wiki.list_articles(query=query, status=status, limit=limit, offset=offset, db_path=db_path)
+
+
+def wiki_article(article_id_or_slug, db_path=DB_PATH):
+    return wiki.get(article_id_or_slug, db_path=db_path)
+
+
+def wiki_revisions(article_id, db_path=DB_PATH):
+    return wiki.revisions(article_id, db_path=db_path)
+
+
+def wiki_create(spec, editor, db_path=DB_PATH):
+    return wiki.create(spec, editor, db_path=db_path)
+
+
+def wiki_save(article_id, spec, editor, expect=None, db_path=DB_PATH):
+    return wiki.save(article_id, spec, editor, expect=expect, db_path=db_path)
+
+
+def wiki_publish(article_id, editor, expect=None, db_path=DB_PATH):
+    return wiki.publish(article_id, editor, expect=expect, db_path=db_path)
+
+
+def wiki_restore(article_id, revision, editor, expect=None, db_path=DB_PATH):
+    return wiki.restore(article_id, revision, editor, expect=expect, db_path=db_path)
+
+
+def wiki_delete(article_id, editor, expect=None, db_path=DB_PATH):
+    return wiki.delete(article_id, editor, expect=expect, db_path=db_path)
+
+
+def wiki_recover(article_id, editor, expect=None, db_path=DB_PATH):
+    return wiki.recover(article_id, editor, expect=expect, db_path=db_path)
 
 
 def revision(db_path=DB_PATH):
