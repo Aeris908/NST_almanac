@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from db import store
 from db.build_db import stage_order
 from db.review_queue import upsert
+from portal.acme_archive import effective_scores
 from portal.names import clean_alias
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -134,9 +135,7 @@ def _existing(con, ref):
 
 
 def _outcomes(game):
-    scores = tuple(game["scores"])
-    overtime = game.get("overtime_score")
-    effective = tuple(overtime) if overtime and scores[0] == scores[1] else scores
+    effective = effective_scores(game)
     if effective[0] == effective[1]:
         return ("draw", "draw")
     if game.get("technical"):
@@ -145,14 +144,21 @@ def _outcomes(game):
 
 
 def _insert_match(con, game, people, result):
+    scores = effective_scores(game)
+    if game.get("phase") == "overtime" and scores[0] == scores[1]:
+        _queue(con, game["ref"], {"задача": "Уточнить итоговый счёт овертайма",
+                                  "reason": "unresolved_overtime", "match": game,
+                                  "ссылки": [url for _, url in game.get("links", [])]})
+        result["ambiguous"] += 1
+        return
     existing = _existing(con, game["ref"])
     if existing:
         kept = con.execute(
             """select sa.score,sb.score from matches m join match_sides sa on sa.match_id=m.id and sa.side_index=0
                join match_sides sb on sb.match_id=m.id and sb.side_index=1 where m.id=?""", (existing[0],)).fetchone()
-        if kept and tuple(kept) != tuple(game["scores"]):
+        if kept and tuple(kept) != scores:
             _queue(con, game["ref"], {"задача": "Разрешить конфликт источника с ручной правкой",
-                                      "как_выглядит": f"{game['sides']} {game['scores'][0]}:{game['scores'][1]}",
+                                      "как_выглядит": f"{game['sides']} {scores[0]}:{scores[1]}",
                                       "source_ref": game["ref"], "kept_manual_id": existing[0]}, match_id=existing[0])
             result["ambiguous"] += 1
         else:
@@ -179,7 +185,7 @@ def _insert_match(con, game, people, result):
          game.get("source_text"), None, game.get("note") or "", game.get("played_on"), "none"))
     result["_order"] += 1
     match_id = con.execute("select last_insert_rowid()").fetchone()[0]
-    for index, (score, outcome, label, ids) in enumerate(zip(game["scores"], (outcome_a, outcome_b), labels, player_ids)):
+    for index, (score, outcome, label, ids) in enumerate(zip(scores, (outcome_a, outcome_b), labels, player_ids)):
         con.execute("insert into match_sides(match_id,side_index,outcome,score,label) values (?,?,?,?,?)",
                     (match_id, index, outcome, score, label))
         side_id = con.execute("select last_insert_rowid()").fetchone()[0]
@@ -255,8 +261,9 @@ def import_carrier(con, carrier, dry_run=False):
                 continue
             match_id = _insert_match(con, game, people, result)
             if game.get("series_ref"):
+                scores = effective_scores(game)
                 series_scores.setdefault(game["series_ref"], []).append(
-                    f"{game['scores'][0]}:{game['scores'][1]}")
+                    f"{scores[0]}:{scores[1]}")
                 if match_id is not None:
                     series_matches.setdefault(game["series_ref"], []).append(match_id)
         for series_ref, scores in series_scores.items():

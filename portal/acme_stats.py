@@ -3,6 +3,8 @@
 import re
 from collections import Counter, OrderedDict
 
+from portal.acme_archive import build_archive, effective_scores
+
 FORMATS = (("1x1", "1×1"), ("2x2", "2×2"), ("3x3", "3×3"))
 SOURCE_NAMES = {"vk_post": "VK-обсуждения", "wiki": "VK-вики", "api": "Sportcup"}
 
@@ -21,7 +23,6 @@ def build_statistics(carrier):
     tournaments = OrderedDict()
     seasons = set()
     players = {}
-    series = set()
     source_counts = Counter()
     total_points = overtime = technical = 0
     for game in matches:
@@ -29,11 +30,9 @@ def build_statistics(carrier):
                                                     "kind": game["kind"], "count": 0})["count"] += 1
         seasons.add(game["season"])
         source_counts[_source_kind(game)] += 1
-        if game.get("series_ref"):
-            series.add(game["series_ref"])
         overtime += game.get("phase") == "overtime"
         technical += bool(game.get("technical"))
-        scores = game.get("scores") or (0, 0)
+        scores = effective_scores(game)
         total_points += sum(scores)
         for side_index, side in enumerate(game.get("sides", [])):
             for name in side:
@@ -56,9 +55,10 @@ def build_statistics(carrier):
         report_rows = report
         import_summary = {}
     conflicts = sum(bool(game.get("review")) for game in carrier.get("matches", []))
+    series_count = sum(row["source_type"] == "series" for row in build_archive(carrier)["series"])
     return {
         "summary": {"matches": len(matches), "tournaments": len(tournaments), "seasons": len(seasons),
-                    "series": len(series), "total_points": total_points, "overtime": overtime,
+                    "series": series_count, "total_points": total_points, "overtime": overtime,
                     "technical": technical},
         "tournaments": list(tournaments.values()),
         "seasons": sorted(seasons, key=_season_key, reverse=True),

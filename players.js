@@ -11,6 +11,7 @@
   // когда у дисциплины будет своя страница и реальные матчи.
   const DISCIPLINE_PAGES = {
     soccer: { page: 'soccer.html', label: 'футбол' },
+    basketball: { page: 'acme-basketball.html', label: 'ACME Basketball' },
   };
 
   const state = { disc: 'all', query: '', sort: 'matches' };

@@ -1,6 +1,7 @@
 import copy
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import build_all
@@ -106,15 +107,64 @@ def test_acme_page_renders_protocol_archive_and_filter_controls():
     assert data["featured"]["sides"] == [["A"], ["B"]]
     for marker in (
         'href="acme-basketball.css"', 'src="acme-basketball.js"',
+        'class="skip-link" href="#/tournaments"',
         'id="acmeSearch"', 'id="tournamentFilter"', 'id="seasonFilter"',
         'id="formatFilter"', 'id="matchCount"', 'id="matchFeed"',
         'id="standings"', 'id="sources"', 'id="reviewQueue"',
+        'id="tournamentHub"', 'id="tournamentView"', 'id="tournamentTabs"',
+        'id="tournamentMatches"', 'id="tournamentTables"', 'id="tournamentBracket"',
+        'id="tournamentPlayers"', 'id="playersGrid"', 'id="playerView"',
+        'id="playerModal"', 'id="protocolModal"',
     ):
         assert marker in html, f"нет элемента архива: {marker}"
+    assert data["archive"]["tournaments"][0]["description"]
+    assert len(data["archive"]["players"]) == 4
     assert "prefers-reduced-motion" in (ROOT / "acme-basketball.css").read_text(encoding="utf-8")
     assert "focus-visible" in (ROOT / "acme-basketball.css").read_text(encoding="utf-8")
     script = (ROOT / "acme-basketball.js").read_text(encoding="utf-8")
     assert 'typeof ACME !== "undefined"' in script
+    assert "#/tournament/" in script
+    assert "#/player/" in script
+    assert "protocolModal" in script
+
+
+def test_external_source_urls_allow_only_http_links():
+    script = (ROOT / "acme-basketball.js").read_text(encoding="utf-8")
+    helper = re.search(r"const safeExternalUrl = ([\s\S]*?);\s*const primaryLink", script)
+    assert helper, "нет проверки схемы URL источника"
+    values = [
+        "https://vk.com/topic-66162180_1",
+        "http://example.com/protocol",
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "file:///C:/protocol.html",
+        "/relative",
+    ]
+    program = (
+        f"const safeExternalUrl = {helper.group(1)};"
+        f"process.stdout.write(JSON.stringify({json.dumps(values)}.map(safeExternalUrl)));"
+    )
+    run = subprocess.run(["node", "-e", program], capture_output=True, text=True, encoding="utf-8")
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == values[:2] + [""] * 4
+    assert ".href = url" not in script
+
+
+def test_global_player_catalog_links_basketball_to_acme_player_route():
+    script = (ROOT / "players.js").read_text(encoding="utf-8")
+    assert "basketball: { page: 'acme-basketball.html', label: 'ACME Basketball' }" in script
+
+
+def test_featured_score_uses_effective_overtime_result():
+    from build_acme_basketball_page import build_html
+
+    data = carrier()
+    data["matches"][0].update(
+        scores=(78, 78), overtime_score=None, phase="overtime", note="78:78 (12:24 ОТ)"
+    )
+    page = build_html(data)
+    assert '<div class="score"><b>90</b><i>:</i><b>102</b></div>' in page
+    assert embedded_data(page)["featured"]["scores"] == [78, 78]
 
 
 def test_acme_page_escapes_source_text_inside_json():

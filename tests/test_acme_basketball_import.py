@@ -166,6 +166,55 @@ def test_manual_match_survives_and_different_source_score_goes_to_incoming(tmp_p
     assert "99:31" in conflict[1]
 
 
+def test_overtime_import_stores_final_scores_and_uses_them_for_outcomes(tmp_path):
+    cases = [
+        ((78, 78), None, "78:78 (12:24 ОТ)"),
+        ((78, 78), (12, 24), "78:78 (12:24 ОТ)"),
+        ((100, 96), (81, 81), "100:96 OT (81:81)"),
+    ]
+    for index, (scores, overtime_score, note) in enumerate(cases):
+        path = tmp_path / f"nst-{index}.db"
+        con = build_db.open_db(path)
+        seed(con)
+        match = game(
+            ref=f"ot-{index}", scores=scores, overtime_score=overtime_score,
+            phase="overtime", note=note, source_text=note,
+            series_ref=f"ot-series-{index}", game_index=1,
+        )
+        import_carrier(con, carrier([match]))
+        con.commit()
+        stored = con.execute(
+            "select score,outcome from match_sides order by side_index"
+        ).fetchall()
+        assert [tuple(row) for row in stored] == [
+            (90 if index < 2 else 100, "loss" if index < 2 else "win"),
+            (102 if index < 2 else 96, "win" if index < 2 else "loss"),
+        ]
+        detail = con.execute("select series_detail from matches").fetchone()[0]
+        assert detail == ("90:102" if index < 2 else "100:96")
+        con.close()
+
+
+def test_unresolved_overtime_is_queued_instead_of_writing_an_invalid_draw(tmp_path):
+    path = tmp_path / "nst.db"
+    con = build_db.open_db(path)
+    seed(con)
+    match = game(
+        scores=(78, 78), phase="overtime", note="78:78", source_text="78:78"
+    )
+    result = import_carrier(con, carrier([match]))
+    con.commit()
+    assert result["new"] == 0
+    assert result["ambiguous"] == 1
+    assert counts(con)["matches"] == 0
+    queued = con.execute(
+        "select verdict,payload from incoming where batch=? and source_ref=?", (BATCH, "g1")
+    ).fetchone()
+    assert queued[0] == "conflict"
+    assert "overtime" in queued[1]
+    con.close()
+
+
 def test_two_series_keep_their_own_leg_details(tmp_path):
     path = tmp_path / "nst.db"
     con = build_db.open_db(path)
