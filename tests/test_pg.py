@@ -8,7 +8,7 @@ import os
 import re
 
 import pytest
-from db import api, edit, pg, publish, store
+from db import api, edit, pg, publish, store, sync
 
 CREATE_TABLE = re.compile(r"create table (?:if not exists )?(\w+)", re.IGNORECASE)
 
@@ -60,6 +60,19 @@ def test_schema_keeps_columns_and_keys_in_the_same_order():
     translated = pg.schema()
     for table in ("matches", "side_players", "player_aliases", "corrections", "tournament_docs"):
         assert _columns(_table(translated, table)) == _columns(_table(source, table)), table
+
+
+def test_standings_schema_round_trips_and_is_in_the_sync_registry():
+    """Новые таблицы не теряют колонки при переводе и попадают в синхронизацию целиком."""
+    source = pg.SCHEMA_PATH.read_text(encoding="utf-8")
+    translated = pg.schema()
+    tables = ("standings", "standing_rows", "standing_row_players")
+    for table in tables:
+        assert _columns(_table(translated, table)) == _columns(_table(source, table)), table
+        assert table in sync.TABLES_ORDER
+        assert table in sync.IDENTITY_TABLES
+    assert sync.TABLES_ORDER.index("standings") < sync.TABLES_ORDER.index("standing_rows")
+    assert sync.TABLES_ORDER.index("standing_rows") < sync.TABLES_ORDER.index("standing_row_players")
 
 
 def test_identity_columns_stay_writable_because_the_journal_sets_ids():

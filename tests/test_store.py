@@ -217,6 +217,21 @@ def test_plain_build_still_regenerates_the_store(monkeypatch):
     assert set(build_all.STORE_STEPS) <= set(called)
 
 
+def test_plain_build_imports_acme_basketball_before_validation(monkeypatch):
+    """ACME-результаты попадают в базу до проверки целостности, а не после неё."""
+    called = _record_runs(monkeypatch)
+    build_all.build_pages()
+    importer = called.index("db/import_acme_basketball.py")
+    assert called.index("db/import_live.py") < importer < called.index("db/validate.py")
+
+
+def test_from_store_skips_acme_basketball_import(monkeypatch):
+    """Готовый срез не дописывается ACME-импортом: режим сохраняет ручные решения."""
+    called = _record_runs(monkeypatch)
+    build_all.build_pages(from_store=True)
+    assert "db/import_acme_basketball.py" not in called
+
+
 def test_from_store_refuses_without_a_database(tmp_path, monkeypatch):
     """Среза нет — отказ с объяснением, а не молчаливая сборка сайта из пустой базы."""
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "нет-такой-базы.db")

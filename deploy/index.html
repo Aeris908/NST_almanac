@@ -19,6 +19,7 @@
       --nes-green: #22c55e;
       --nes-red: #f43f5e;
       --nes-purple: #c084fc;
+      --nes-orange: #f97316;
       --font-title: 'Russo One', sans-serif;
       --font-body: 'Rubik', sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
@@ -197,10 +198,10 @@
       font-size: 14px;
     }
 
-    /* Top Row: 2 Active Flagship Cards */
+    /* Top Row: Active Flagship Cards */
     .active-disciplines-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 16px;
       flex: 1;
       min-height: 0;
@@ -228,6 +229,13 @@
     .flagship-card.quotes-theme {
       border-top: 4px solid var(--nes-gold);
     }
+    .flagship-card.basketball-theme {
+      border-top: 4px solid var(--nes-orange);
+      background: linear-gradient(145deg, #0d1e32, #132338);
+    }
+    .flagship-card.basketball-theme:hover {
+      border-color: var(--nes-orange);
+    }
 
     .flagship-top {
       display: flex;
@@ -253,6 +261,11 @@
       background: rgba(255, 203, 5, 0.15);
       border: 1px solid var(--nes-gold);
       color: var(--nes-gold);
+    }
+    .badge-live-orange {
+      background: rgba(249, 115, 22, 0.15);
+      border: 1px solid var(--nes-orange);
+      color: #fb923c;
     }
 
     .flagship-jap {
@@ -326,11 +339,20 @@
       color: #000;
       box-shadow: 0 0 15px rgba(255, 203, 5, 0.4);
     }
+    .flagship-btn.orange {
+      background: var(--nes-orange);
+      color: #000;
+    }
+    .flagship-btn.orange:hover {
+      background: #fb923c;
+      color: #000;
+      box-shadow: 0 0 15px rgba(249, 115, 22, 0.4);
+    }
 
-    /* Bottom Row: 4 Upcoming Disciplines (Compact & Neat) */
+    /* Bottom Row: Upcoming Disciplines (Compact & Neat) */
     .upcoming-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 14px;
       flex-shrink: 0;
     }
@@ -407,6 +429,28 @@
     footer a:hover {
       text-decoration: underline;
     }
+    :where(a, button, input, select):focus-visible {
+      outline: 3px solid var(--nes-cyan);
+      outline-offset: 3px;
+    }
+    @media (max-width: 1180px) {
+      .header-inner { align-items: flex-start; flex-direction: column; }
+      .header-actions { width: 100%; overflow-x: auto; padding-bottom: 3px; }
+      .active-disciplines-row { grid-template-columns: 1fr; }
+      .viewport-container { justify-content: flex-start; }
+    }
+    @media (max-width: 700px) {
+      .header-inner, .viewport-container { padding-left: 14px; padding-right: 14px; }
+      .logo-text h1 { font-size: 14px; }
+      .hero-info h2 { font-size: 17px; }
+      .hero-metrics { flex-wrap: wrap; }
+      .flagship-card { padding: 18px; }
+      .upcoming-row { grid-template-columns: 1fr; }
+      footer { align-items: flex-start; flex-direction: column; gap: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
   </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
@@ -426,6 +470,7 @@
         <a href="soccer.html" class="nav-btn-link">⚽ Чемпионат Goal 3</a>
         <a href="quotes.html" class="nav-btn-link">💬 Золотой Цитатник</a>
         <a href="players.html" class="nav-btn-link">👤 Каталог игроков</a>
+        <a href="acme-basketball.html" class="nav-btn-link">🏀 ACME Basketball</a>
         <a href="wiki/index.html" class="nav-btn-link">Вики</a>
         <a href="queue.html" class="nav-btn-link" style="color:var(--nes-gold);border-color:rgba(255,203,5,0.4)">⚖️ Очередь лороведа</a>
         <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener" class="nav-btn-link primary">VK Сообщество ↗</a>
@@ -462,7 +507,7 @@
       </div>
     </div>
 
-    <!-- Active Flagship Disciplines (Soccer & Quotes) -->
+    <!-- Active Flagship Disciplines -->
     <div class="active-disciplines-row">
 
       <!-- Soccer Card -->
@@ -519,9 +564,35 @@
         </div>
       </div>
 
+      <!-- ACME Basketball Card -->
+      <div class="flagship-card basketball-theme">
+        <div>
+          <div class="flagship-top">
+            <span class="flagship-badge badge-live-orange">● ПОЛНЫЙ АРХИВ (АКТИВНО)</span>
+            <span style="font-size: 26px;">🏀</span>
+          </div>
+          <div class="flagship-jap">Tiny Toon / ACME All-Stars · Basketball</div>
+          <h3 class="flagship-title">ACME Basketball</h3>
+          <p class="flagship-desc">
+            Протоколы личных и командных турниров 1×1 и 2×2. Поиск по игрокам и сезонам, реальные счета, отдельные турнирные таблицы и ссылки на каждый источник.
+          </p>
+        </div>
+        <div>
+          <div class="flagship-pills">
+            <span>🏀 <strong>742</strong> матчей</span>
+            <span>🏆 <strong>14</strong> турниров</span>
+            <span>📅 <strong>12</strong> сезонов</span>
+            <span>👤 <strong>108</strong> ников</span>
+          </div>
+          <a href="acme-basketball.html" class="flagship-btn orange">
+            Открыть архив ACME ➔
+          </a>
+        </div>
+      </div>
+
     </div>
 
-    <!-- Bottom Row: 4 Upcoming Disciplines -->
+    <!-- Bottom Row: Upcoming Disciplines -->
     <div class="upcoming-row">
 
       <div class="upcoming-card">
@@ -531,15 +602,6 @@
         </div>
         <p class="up-desc">Ледовые баталии школы Неккетсу. Скоростные суперброски и силовые приёмы на коньках.</p>
         <span class="up-status">⏳ Оцифровка архивов</span>
-      </div>
-
-      <div class="upcoming-card">
-        <div class="up-top">
-          <span class="up-title">🏀 Баскетбол 2x2</span>
-          <span class="up-badge">СКОРО</span>
-        </div>
-        <p class="up-desc">Уличный стрит-баскетбол Dunk Heroes. Трёхуровневые щиты и броски в падении.</p>
-        <span class="up-status">⏳ Сбор протоколов</span>
       </div>
 
       <div class="upcoming-card">
@@ -569,7 +631,8 @@
     <div>Официальный альманах киберспортивного сообщества <strong>NEKKETSU SPORTS TOURNAMENTS</strong> &bull; 2015–2026</div>
     <div>
       <a href="soccer.html">Футбольная лига (Goal 3)</a> &bull; 
-      <a href="quotes.html">Золотой цитатник</a> &bull; 
+      <a href="quotes.html">Золотой цитатник</a> &bull;
+      <a href="acme-basketball.html">ACME Basketball</a> &bull;
       <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener">VK Группа</a>
     </div>
   </footer>

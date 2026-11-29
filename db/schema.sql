@@ -270,6 +270,50 @@ CREATE TABLE IF NOT EXISTS wiki_revisions (
 CREATE INDEX IF NOT EXISTS wiki_revisions_article_revision
     ON wiki_revisions(article_id, revision DESC);
 
+-- Итоговые таблицы ACME: это отдельные факты, а не повод выдумывать матчи по суммам.
+create table if not exists standings (
+    id               INTEGER PRIMARY KEY,
+    tournament_id    INTEGER NOT NULL REFERENCES tournaments(id),
+    league           TEXT,
+    stage            TEXT NOT NULL,
+    source           TEXT NOT NULL,
+    source_ref       TEXT NOT NULL,
+    source_url       TEXT,
+    source_locator   TEXT,
+    source_hash      TEXT NOT NULL,
+    fetched_at       TEXT,
+    UNIQUE (source, source_ref)
+);
+
+create table if not exists standing_rows (
+    id               INTEGER PRIMARY KEY,
+    standings_id     INTEGER NOT NULL REFERENCES standings(id) ON DELETE CASCADE,
+    rank             INTEGER,
+    participant_key  TEXT NOT NULL,
+    participant_label TEXT NOT NULL,
+    games            INTEGER,
+    wins             INTEGER,
+    overtime_wins    INTEGER,
+    overtime_losses  INTEGER,
+    losses           INTEGER,
+    draws            INTEGER,
+    points_for       INTEGER,
+    points_against   INTEGER,
+    point_diff       INTEGER,
+    points           INTEGER,
+    note             TEXT NOT NULL DEFAULT '',
+    source_text      TEXT,
+    UNIQUE (standings_id, participant_key)
+);
+
+create table if not exists standing_row_players (
+    id               INTEGER PRIMARY KEY,
+    standing_row_id  INTEGER NOT NULL REFERENCES standing_rows(id) ON DELETE CASCADE,
+    player_id        INTEGER NOT NULL REFERENCES players(id),
+    seat_index       INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (standing_row_id, player_id)
+);
+
 -- === views ===
 -- Плоский вид «как в текущем пуле Python», чтобы сборку можно было переключить
 -- на базу и сверить вывод страницы байт-в-байт. Только матчи, где в каждой стороне

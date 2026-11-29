@@ -1,5 +1,7 @@
 # 08. Сборка и развёртывание
 
+> Актуальная инструкция для публичного сайта — [сборка и выкладка на VPS](13-vps-build-and-release.md). Разделы о Vercel ниже описывают прежнюю схему.
+
 ## Требования
 
 - Python с `requests` и `psycopg[binary]` из `requirements.txt`;
@@ -190,8 +192,8 @@ wiki_articles, wiki_revisions
 5. Проверить, что выбран **нужный** срез: local → hosted использует `push`, hosted → local использует `pull`.
 6. Собрать `python build_all.py --from-store`, чтобы не пересоздать ручные строки.
 7. Проверить generated diff: страницы, master table, `site-data/`, `queue.html`, `wiki/` и manifests.
-8. Проверить публичные страницы и API на preview/production.
-9. Опубликовать Vercel.
+8. Проверить страницы и API до переключения релиза.
+9. Выложить проверенную сборку по [инструкции для VPS](13-vps-build-and-release.md).
 10. После успеха проверить live state/revision и закрыть publish request.
 
 Не запускать `push` «на всякий случай»: он уничтожает серверный срез в пользу локального.

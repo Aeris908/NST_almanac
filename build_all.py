@@ -26,6 +26,7 @@ BUILDERS = (
     ("Syncing the rating pool into the match database", "db/build_db.py"),
     ("Importing season, special and team matches into the database", "db/import_stores.py"),
     ("Loading live VK results (data/vk_live_matches.json) into the database", "db/import_live.py"),
+    ("Importing ACME basketball matches and standings", "db/import_acme_basketball.py"),
     ("Refreshing lore review of rating dates", "db/elo_review_queue.py"),
     ("Validating the match database", "db/validate.py"),
     ("Rebuilding the master table (nekketsu_master_table.json)", "build_master_table.py"),
@@ -33,16 +34,17 @@ BUILDERS = (
     ("Building quotes almanac (quotes.html)", "build_quotes_page.py"),
     ("Building landing hub (index.html)", "build_landing_page.py"),
     ("Building player catalog (players.html)", "build_players_page.py"),
+    ("Building ACME basketball archive (acme-basketball.html)", "build_acme_basketball_page.py"),
     ("Building lore review queue (queue.html)", "build_queue_page.py"),
     ("Building public wiki (wiki/index.html)", "build_wiki.py"),
 )
 # Шаги, которые пересоздают срез. Их немного, и они всегда идут первыми: пропуск означает
 # «читать базу такой, какая она есть», а не «собрать её заново из носителей».
-STORE_STEPS = ("db/build_db.py", "db/import_stores.py", "db/import_live.py")
+STORE_STEPS = ("db/build_db.py", "db/import_stores.py", "db/import_live.py", "db/import_acme_basketball.py")
 
-PAGES = ("index.html", "soccer.html", "quotes.html", "players.html", "queue.html")
+PAGES = ("index.html", "soccer.html", "quotes.html", "players.html", "acme-basketball.html", "queue.html")
 ASSETS = ("favicon.svg", "audio-player.js", "audio-player.css", "soccer.css", "soccer.js", "editor.js", "editor.css",
-          "players.js", "players.css", "queue.js", "queue.css", "site-data.js", "report-helper.js")
+          "players.js", "players.css", "acme-basketball.js", "acme-basketball.css", "queue.js", "queue.css", "site-data.js", "report-helper.js")
 WIKI_MANIFEST = ".nst-wiki-manifest.json"
 ADMIN_MANIFEST = ".nst-wiki-admin-manifest.json"
 WIKI_ASSETS = ("assets/wiki.js", "assets/wiki.css")

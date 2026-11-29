@@ -1,0 +1,199 @@
+{
+  "sources": [
+    {
+      "source": "vk",
+      "ref": "54955233",
+      "tournament": "Tiny Toon/ACME All-Stars Season 10",
+      "status": "imported",
+      "comments": 96,
+      "matches": 59
+    },
+    {
+      "source": "vk",
+      "ref": "50527676",
+      "tournament": "Tiny Toon/ACME All-Stars Season 9",
+      "status": "imported",
+      "comments": 130,
+      "matches": 47
+    },
+    {
+      "source": "vk",
+      "ref": "49760776",
+      "tournament": "Tiny Toon/ACME All-Stars Team Season 5",
+      "status": "imported",
+      "comments": 65,
+      "matches": 42
+    },
+    {
+      "source": "vk",
+      "ref": "49501162",
+      "tournament": "Tiny Toon/ACME All-Stars Season 8",
+      "status": "imported",
+      "comments": 109,
+      "matches": 23
+    },
+    {
+      "source": "vk",
+      "ref": "47256293",
+      "tournament": "Tiny Toon/ACME All-Stars Season 7",
+      "status": "imported",
+      "comments": 194,
+      "matches": 144
+    },
+    {
+      "source": "vk",
+      "ref": "40818070",
+      "tournament": "Tiny Toon/ACME All-Stars Season 6",
+      "status": "imported",
+      "comments": 99,
+      "matches": 84
+    },
+    {
+      "source": "vk",
+      "ref": "40367869",
+      "tournament": "Tiny Toon/ACME All-Stars Team Season 4",
+      "status": "imported",
+      "comments": 98,
+      "matches": 40
+    },
+    {
+      "source": "vk",
+      "ref": "40171359",
+      "tournament": "ACME Cup Season 1",
+      "status": "imported",
+      "comments": 117,
+      "matches": 22
+    },
+    {
+      "source": "vk",
+      "ref": "39343745",
+      "tournament": "Tiny Toon/ACME All-Stars Season 5",
+      "status": "imported",
+      "comments": 139,
+      "matches": 72
+    },
+    {
+      "source": "vk",
+      "ref": "36041067",
+      "tournament": "ACME Team Season 3",
+      "status": "imported",
+      "comments": 81,
+      "matches": 10
+    },
+    {
+      "source": "vk",
+      "ref": "35000482",
+      "tournament": "Tiny Toon/ACME All-Stars Season 4",
+      "status": "imported",
+      "comments": 221,
+      "matches": 62
+    },
+    {
+      "source": "vk",
+      "ref": "33381890",
+      "tournament": "Two Bunnies, One Cup",
+      "status": "imported",
+      "comments": 106,
+      "matches": 41
+    },
+    {
+      "source": "vk",
+      "ref": "53654240",
+      "tournament": "ACMEMANIA 24/25",
+      "status": "unavailable",
+      "comments": 49,
+      "matches": 0
+    },
+    {
+      "source": "vk",
+      "ref": "49278717",
+      "tournament": "ACMEMANIA 2022",
+      "status": "unavailable",
+      "comments": 93,
+      "matches": 0
+    },
+    {
+      "source": "vk",
+      "ref": "37989231",
+      "tournament": "ACMEMANIA 2018",
+      "status": "unavailable",
+      "comments": 113,
+      "matches": 0
+    },
+    {
+      "source": "vk",
+      "ref": "31804947",
+      "tournament": "ACME 4P",
+      "status": "unavailable",
+      "comments": 2,
+      "matches": 0
+    },
+    {
+      "source": "wiki",
+      "ref": "p51639594.html",
+      "tournament": "ACME Season 4",
+      "status": "imported",
+      "matches": 47,
+      "standings": 2
+    },
+    {
+      "source": "wiki",
+      "ref": "p52750753.html",
+      "tournament": "ACME Season 5",
+      "status": "imported",
+      "matches": 35,
+      "standings": 2
+    },
+    {
+      "source": "wiki",
+      "ref": "p52086209.html",
+      "tournament": "ACME Team Season 3",
+      "status": "imported",
+      "matches": 16,
+      "standings": 2
+    },
+    {
+      "source": "oball",
+      "ref": "oball",
+      "status": "unavailable",
+      "reason": "нет проверенного локального снимка"
+    }
+  ],
+  "import_summary": {
+    "acme_matches": 742,
+    "standings": 6,
+    "standing_rows": 34,
+    "linked_players": 26,
+    "review_rows": 53,
+    "unknown_players": 52,
+    "source_conflicts": 1,
+    "by_format": {
+      "1x1": 598,
+      "2x2": 144
+    },
+    "tournaments": 14,
+    "sources": {
+      "p51639594.html": 47,
+      "p52086209.html": 16,
+      "p52750753.html": 35,
+      "topic-33381890": 41,
+      "topic-35000482": 62,
+      "topic-36041067": 10,
+      "topic-39343745": 70,
+      "topic-40171359": 22,
+      "topic-40367869": 40,
+      "topic-40818070": 84,
+      "topic-47256293": 144,
+      "topic-49501162": 23,
+      "topic-49760776": 42,
+      "topic-50527676": 47,
+      "topic-54955233": 59
+    },
+    "verification": {
+      "validator": "OK: 23 match invariants, 7 wiki invariants",
+      "tests": "564 passed, 11 skipped",
+      "repeat_import": "semantic snapshots identical",
+      "soccer": "rows and rating pool unchanged"
+    }
+  }
+}
