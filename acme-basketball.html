@@ -116,7 +116,9 @@
         </div>
       </div>
       <div class="tab-panel" id="tournamentMatches" data-panel="matches" role="tabpanel" aria-labelledby="tab-matches" hidden>
-        <div class="section-heading"><div><p class="eyebrow">Без сокращений</p><h3>Все результаты</h3></div><p id="tournamentMatchCount"></p></div>
+        <div class="section-heading"><div><p class="eyebrow">Без сокращений</p><h3>Все результаты</h3></div><p id="tournamentMatchCount" role="status"></p></div>
+        <div id="tournamentMatchFilters" class="filter-panel tournament-match-filters" role="group" aria-label="Фильтры матчей турнира"></div>
+        <p id="tournamentMatchEmpty" class="empty-state" hidden>Нет матчей по выбранным фильтрам.</p>
         <div id="tournamentStageGroups"></div>
       </div>
       <div class="tab-panel" id="tournamentTables" data-panel="tables" role="tabpanel" aria-labelledby="tab-tables" hidden>

@@ -73,6 +73,8 @@ button:disabled { cursor: default; }
 .filter-panel { display: grid; grid-template-columns: minmax(260px, 1.6fr) repeat(3, 1fr); gap: 14px; padding: 20px; background: var(--ink-soft); border: 1px solid var(--line); border-top: 3px solid var(--orange); }
 .filter-panel label { display: grid; gap: 7px; color: var(--muted); font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: .8px; }
 .filter-panel input, .filter-panel select { width: 100%; min-width: 0; height: 46px; padding: 0 13px; color: var(--paper); background: #091b2e; border: 1px solid #34516c; border-radius: 0; font: 13px var(--body); text-transform: none; letter-spacing: 0; }
+.filter-panel.tournament-match-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin-bottom: 20px; align-items: end; }
+.tournament-match-filters .protocol-button { min-height: 46px; }
 .filter-panel input::placeholder { color: #71869b; }
 .filter-panel input:hover, .filter-panel select:hover { border-color: #57758f; }
 .feed-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 14px; }

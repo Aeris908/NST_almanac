@@ -48,15 +48,18 @@
     }
   };
   const primaryLink = (game) => (game.links || []).map(([, url]) => safeExternalUrl(url)).find(Boolean) || "";
-  const tournamentHref = (row, view = "overview", match) => {
+  const tournamentHref = (row, view = "overview", match, filters) => {
     const params = new URLSearchParams();
     if (view !== "overview") params.set("view", view);
     if (match) params.set("match", match);
+    for (const [key, value] of filters || []) params.set(key, value);
     return `#/tournament/${encodeURIComponent(row.id)}${params.size ? `?${params}` : ""}`;
   };
   const matchLink = (game, view, label, className) => {
     const link = make("a", className, label);
     link.href = tournamentHref(matchTournament.get(game.ref), view, game.ref);
+    link.dataset.matchRef = game.ref;
+    link.dataset.matchView = view;
     return link;
   };
   const playerHref = (name) => `#/player/${encodeURIComponent(name)}`;
@@ -326,8 +329,16 @@
       const active = panel.dataset.panel === name; panel.hidden = !active; panel.classList.toggle("active", active);
     });
   };
-  let activeTournament;
-  const goToTab = tab => { if (activeTournament) location.hash = tournamentHref(activeTournament, tab); };
+  let activeTournament, tournamentMatches, matchFields, renderedFilters;
+  const matchFacets = [
+    ["stage", "Стадия", "Все стадии", game => [game.stage]],
+    ["player", "Игрок", "Все игроки", game => (game.sides || []).flat()],
+    ["format", "Формат", "Все форматы", game => [game.format], formatName],
+    ["league", "Лига / группа", "Все лиги / группы", game => [game.league]],
+  ];
+  const matchFilterParams = () => new URLSearchParams(matchFields
+    .filter(({ field }) => field.value).map(({ key, field }) => [key, field.value]));
+  const goToTab = tab => { if (activeTournament) location.hash = tournamentHref(activeTournament, tab, null, matchFilterParams()); };
   byId("tournamentTabs").addEventListener("click", (event) => { const tab = event.target.closest("button[data-tab]"); if (tab) goToTab(tab.dataset.tab); });
   byId("tournamentTabs").addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -340,8 +351,57 @@
     goToTab(tabs[next].dataset.tab);
     tabs[next].focus();
   });
+  const applyMatchFilters = () => {
+    const params = matchFilterParams();
+    history.replaceState(null, "", tournamentHref(activeTournament, "matches", null, params));
+    renderTournamentMatches(activeTournament, params);
+    updateShareLink();
+  };
+  const buildMatchFilters = () => {
+    const box = byId("tournamentMatchFilters");
+    box.replaceChildren();
+    matchFields = [];
+    for (const [key, label, all, valuesOf, display] of matchFacets) {
+      const values = [...new Set(tournamentMatches.flatMap(valuesOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
+      if (!values.length) continue;
+      const wrapper = make("label"), field = make("select");
+      fillSelect(field, ["", ...values], [all, ...values.map(value => display ? display(value) : value)]);
+      wrapper.append(make("span", "", label), field);
+      field.addEventListener("change", applyMatchFilters);
+      box.append(wrapper);
+      matchFields.push({ key, field, valuesOf });
+    }
+    box.append(button("Сбросить", () => {
+      matchFields.forEach(({ field }) => { field.value = ""; });
+      applyMatchFilters();
+    }, "protocol-button"));
+    renderedFilters = undefined;
+  };
+  const renderTournamentMatches = (row, params) => {
+    const signature = params.toString();
+    if (signature === renderedFilters) return;
+    renderedFilters = signature;
+    const shown = new Set(tournamentMatches.filter(game => matchFields.every(({ field, valuesOf }) =>
+      !field.value || valuesOf(game).includes(field.value))).map(game => game.ref));
+    byId("tournamentMatchCount").textContent = `${shown.size} из ${tournamentMatches.length} матчей`;
+    byId("tournamentMatchEmpty").hidden = shown.size !== 0;
+    byId("tournamentStageGroups").replaceChildren(...row.stages.flatMap((stage) => {
+      const refs = stage.match_refs.filter(ref => shown.has(ref));
+      if (!refs.length) return [];
+      const section = make("section", "stage-group"), heading = make("div", "section-heading"), copy = make("div");
+      copy.append(make("p", "eyebrow", "Стадия турнира"), make("h4", "", stage.name));
+      heading.append(copy, make("p", "", `${refs.length} матчей`));
+      const feed = make("div", "match-feed compact-feed");
+      feed.append(...refs.map(ref => matchCard(matchMap.get(ref))));
+      section.append(heading, feed); return [section];
+    }));
+    byId("tournamentView").querySelectorAll("a[data-match-ref]").forEach(link => {
+      link.href = tournamentHref(row, link.dataset.matchView, link.dataset.matchRef, params);
+    });
+  };
   const renderTournament = (row) => {
-    const tournamentMatches = row.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean);
+    tournamentMatches = row.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean);
+    buildMatchFilters();
     byId("tournamentEyebrow").textContent = row.kind_label;
     byId("tournamentTitle").textContent = row.name;
     byId("tournamentSeason").textContent = row.season;
@@ -353,15 +413,7 @@
       const item = make("div", "stage-summary"); item.append(make("strong", "", stage.name), make("span", "", `${stage.match_refs.length} матчей`)); return item;
     }));
     byId("tournamentRecent").replaceChildren(...tournamentMatches.slice(0, 6).map(matchCard));
-    byId("tournamentMatchCount").textContent = `${tournamentMatches.length} матчей · полная выборка`;
-    byId("tournamentStageGroups").replaceChildren(...row.stages.map((stage) => {
-      const section = make("section", "stage-group"), heading = make("div", "section-heading"), copy = make("div");
-      copy.append(make("p", "eyebrow", "Стадия турнира"), make("h4", "", stage.name));
-      heading.append(copy, make("p", "", `${stage.match_refs.length} матчей`));
-      const feed = make("div", "match-feed compact-feed");
-      feed.append(...stage.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean).map(matchCard));
-      section.append(heading, feed); return section;
-    }));
+
     renderStandings("tournamentTablesContent", row.standing_refs);
     renderBracket(row);
     renderPlayers("tournamentPlayersContent", row.player_names.map(findPlayer).filter(Boolean));
@@ -445,7 +497,7 @@
     const tournament = matchTournament.get(game.ref);
     if (tournament) {
       const link = make("a", "protocol-button", `Матчи: ${tournament.name}`);
-      link.href = tournamentHref(tournament, "matches");
+      link.href = tournamentHref(tournament, "matches", null, tournament === activeTournament ? matchFilterParams() : null);
       links.append(link);
     }
     (game.links || []).forEach(([, url]) => {
@@ -634,6 +686,11 @@
     if (tournament) {
       byId("tournamentView").querySelector(".back-link").href = shelfHref("tournaments");
       if (changed) renderTournament(tournament);
+      matchFields.forEach(({ key, field }) => {
+        field.value = params.get(key) || "";
+        if (field.selectedIndex < 0) field.value = "";
+      });
+      renderTournamentMatches(tournament, matchFilterParams());
       const view = params.get("view");
       selectTab(["matches", "tables", "bracket", "players"].includes(view) ? view : "overview");
       document.title = `${tournament.name} • ACME Basketball • NST`;
