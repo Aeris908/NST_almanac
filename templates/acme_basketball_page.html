@@ -35,6 +35,7 @@
       <nav class="nav-bar" aria-label="Разделы ACME">
         <a class="nav-btn active" href="#/tournaments" data-section="tournaments" aria-current="page">📅 Турниры</a>
         <a class="nav-btn" href="#/players" data-section="players">👤 Карточки игроков</a>
+        <a class="nav-btn" href="#/h2h" data-section="h2h">⚔️ Личные встречи</a>
         <a class="nav-btn" href="#/matches" data-section="matches">🎮 Протоколы</a>
         <a class="nav-btn" href="#/tables" data-section="tables">🏆 Таблицы и лидеры</a>
         <a class="nav-btn" href="#/sources" data-section="sources">📚 Источники</a>
@@ -44,6 +45,17 @@
 
   <main class="container" id="mainContent" tabindex="-1">
     <div class="view-tools"><a id="currentViewLink" href="#/tournaments">Ссылка на текущий раздел и фильтры</a><button type="button" class="filter-btn" id="copyViewLink">Скопировать ссылку</button><span id="copyViewStatus" role="status"></span></div>
+    <section class="archive-section" id="duelView" aria-labelledby="duelTitle" hidden>
+      <div class="section-heading">
+        <div><p class="eyebrow">Только 1×1</p><h2 id="duelTitle" tabindex="-1">Личные встречи</h2></div>
+        <p>Только опубликованные матчи из архива ACME: командные игры исключены, технические результаты включены и отмечены. Ники сравниваются в исходном написании, без объединения алиасов.</p>
+      </div>
+      <div class="filter-panel duel-filters">
+        <label><span>Первый ник</span><select id="duelFirst"><option value="">Выберите ник…</option></select></label>
+        <label><span>Второй ник</span><select id="duelSecond"><option value="">Выберите ник…</option></select></label>
+      </div>
+      <div id="duelResult"></div>
+    </section>
     <section class="archive-section" id="tournamentHub" aria-labelledby="hubTitle">
       <div class="section-heading">
         <div><p class="eyebrow">Лиги · командные · кубки</p><h2 id="hubTitle" tabindex="-1">Турниры ACME</h2></div>

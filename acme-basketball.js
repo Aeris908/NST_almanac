@@ -10,6 +10,9 @@
   const seriesMap = new Map(archive.series.map((row) => [row.ref, row]));
   const players = archive.players || [];
   const playerMap = new Map(players.map((row) => [row.player, row]));
+  const soloMatches = matches.filter(({ format, sides }) => format === "1x1" && sides?.length === 2 &&
+    sides.every(side => side.length === 1 && playerMap.has(side[0])) && sides[0][0] !== sides[1][0]);
+  const soloPlayers = [...new Set(soloMatches.flatMap(game => game.sides.flat()))].sort((a, b) => a.localeCompare(b, "ru"));
   const canonicalPlayers = new Map();
   players.forEach((row) => {
     if (!row.canonical_player) return;
@@ -63,6 +66,13 @@
     return link;
   };
   const playerHref = (name) => `#/player/${encodeURIComponent(name)}`;
+  const duelHref = (first, second, match) => {
+    const params = new URLSearchParams();
+    if (first) params.set("p1", first);
+    if (second) params.set("p2", second);
+    if (match) params.set("match", match);
+    return `#/h2h${params.size ? `?${params}` : ""}`;
+  };
   const findPlayer = (value) => playerMap.get(value);
   const matchingPlayers = (value) => findPlayer(value) ? [findPlayer(value)] : (canonicalPlayers.get(value) || []);
   const fillSelect = (select, values, labels) => {
@@ -91,7 +101,7 @@
     });
     return line;
   };
-  const matchCard = (game) => {
+  const matchCard = (game, protocolHref) => {
     const card = make("article", "match-card");
     const scores = effectiveScores(game);
     const meta = make("div", "match-meta");
@@ -111,7 +121,9 @@
     const source = make("a", "match-source", sourceUrl ? "Источник ↗" : "Журнал");
     source.href = sourceUrl || "#sources";
     if (sourceUrl) { source.target = "_blank"; source.rel = "noopener"; }
-    card.append(meta, left, score, right, matchLink(game, "matches", "Протокол", "protocol-button"), source);
+    const protocol = matchLink(game, "matches", "Протокол", "protocol-button");
+    if (typeof protocolHref === "string") protocol.href = protocolHref;
+    card.append(meta, left, score, right, protocol, source);
     return card;
   };
 
@@ -419,6 +431,57 @@
     renderPlayers("tournamentPlayersContent", row.player_names.map(findPlayer).filter(Boolean));
   };
 
+  const metricGrid = (entries) => {
+    const grid = make("div", "dossier-metrics");
+    entries.forEach(([label, value]) => {
+      const cell = make("div"); cell.append(make("strong", "", value), make("span", "", label)); grid.append(cell);
+    });
+    return grid;
+  };
+  const duelLink = (first, second, label) => {
+    const link = make("a", "dossier-chip", label);
+    link.href = duelHref(first, second);
+    return link;
+  };
+  const renderDuel = () => {
+    const first = byId("duelFirst").value, second = byId("duelSecond").value;
+    const result = byId("duelResult");
+    result.replaceChildren();
+    const empty = (message) => { result.append(make("p", "empty-state", message)); return []; };
+    if (!first || !second) return empty("Выберите два ника из протоколов 1×1.");
+    if (first === second) return empty("Выберите два разных ника.");
+    const games = soloMatches.filter(game => game.sides.some(side => side[0] === first) && game.sides.some(side => side[0] === second));
+    if (!games.length) return empty("В архиве нет очных матчей 1×1 для этой пары.");
+    const wins = [0, 0], points = [0, 0];
+    let draws = 0, technical = 0, overtime = 0;
+    games.forEach(game => {
+      const scores = effectiveScores(game);
+      const index = game.sides[0][0] === first ? 0 : 1;
+      const left = scores[index], right = scores[1 - index];
+      points[0] += left; points[1] += right;
+      if (left === right) draws++;
+      else wins[left > right ? 0 : 1]++;
+      technical += Number(Boolean(game.technical));
+      overtime += Number(game.phase === "overtime");
+    });
+    const summary = make("article", "dossier duel-summary"), title = make("h3");
+    title.append(playerLink(first), document.createTextNode(" — "), playerLink(second));
+    summary.append(title, metricGrid([["Матчей", games.length], ["Победы / ничьи / победы", `${wins[0]}–${draws}–${wins[1]}`],
+      ["Очки по протоколам", `${points[0]}:${points[1]}`], ["Овертаймы / технические", `${overtime} / ${technical}`]]));
+    const feed = make("div", "match-feed");
+    games.forEach(game => feed.append(matchCard(game, duelHref(first, second, game.ref))));
+    result.append(summary, feed);
+    return games;
+  };
+  ["duelFirst", "duelSecond"].forEach(id => {
+    fillSelect(byId(id), soloPlayers);
+    byId(id).addEventListener("change", () => {
+      history.replaceState(null, "", duelHref(byId("duelFirst").value, byId("duelSecond").value));
+      renderDuel();
+      updateShareLink();
+    });
+  });
+
   const dossier = (row, full) => {
     const root = make("article", "dossier"), head = make("header", "dossier-head");
     head.append(make("span", "dossier-initials", String(row.player).replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?"));
@@ -428,11 +491,9 @@
     title.append(heading, make("p", "", row.canonical_player ? `Каталог: ${row.canonical_player}` : row.identity_status));
     if (row.aliases?.length) title.append(make("p", "player-aliases", `Алиасы: ${row.aliases.join(", ")}`));
     head.append(title);
-    const stats = row.stats, metrics = make("div", "dossier-metrics");
-    [["Матчей", stats.matches], ["Побед", stats.wins], ["Ничьих", stats.draws], ["Поражений", stats.losses], ["Очки", stats.points_for], ["Пропущено", stats.points_against], ["±", `${stats.point_diff > 0 ? "+" : ""}${stats.point_diff}`], ["Овертаймы", stats.overtime]].forEach(([label, value]) => {
-      const cell = make("div"); cell.append(make("strong", "", value), make("span", "", label)); metrics.append(cell);
-    });
-    root.append(head, metrics);
+    const stats = row.stats;
+    root.append(head, metricGrid([["Матчей", stats.matches], ["Побед", stats.wins], ["Ничьих", stats.draws], ["Поражений", stats.losses], ["Очки", stats.points_for], ["Пропущено", stats.points_against], ["±", `${stats.point_diff > 0 ? "+" : ""}${stats.point_diff}`], ["Овертаймы", stats.overtime]]),
+      make("p", "panel-note", "Сводка по исходному нику включает технические результаты. В командном матче очки и результат стороны засчитываются каждому её участнику."));
     const tournaments = make("section", "dossier-section"), chips = make("div", "dossier-chips");
     tournaments.append(make("h3", "", "Турниры"));
     row.tournament_ids.forEach((id) => {
@@ -442,17 +503,36 @@
     });
     tournaments.append(chips); root.append(tournaments);
     const rivals = make("section", "dossier-section"), rivalGrid = make("div", "rival-grid");
-    rivals.append(make("h3", "", "Соперники"));
-    row.rivals.slice(0, full ? 12 : 4).forEach((rival) => {
-      const card = make("div", "rival-card"), link = playerLink(rival.player);
-      link.addEventListener("click", () => byId("playerModal").close());
-      card.append(link, make("span", "", `${rival.matches} встреч · ${rival.wins}–${rival.draws}–${rival.losses}`)); rivalGrid.append(card);
+    const soloRivals = new Map();
+    soloMatches.forEach(game => {
+      const index = game.sides.findIndex(side => side[0] === row.player);
+      if (index < 0) return;
+      const opponent = game.sides[1 - index][0];
+      soloRivals.set(opponent, (soloRivals.get(opponent) || 0) + 1);
     });
-    rivals.append(rivalGrid); root.append(rivals);
+    rivals.append(make("h3", "", "Соперники 1×1"));
+    [...soloRivals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru"))
+      .slice(0, full ? 12 : 4).forEach(([opponent, count]) => {
+        const card = make("div", "rival-card");
+        card.append(playerLink(opponent), make("span", "", `Матчей: ${count}`), duelLink(row.player, opponent, `Сравнить с ${opponent}`));
+        rivalGrid.append(card);
+      });
+    if (soloRivals.size) rivals.append(rivalGrid, duelLink(row.player, "", "Выбрать соперника"));
+    else rivals.append(make("p", "panel-note", "Нет индивидуальных матчей 1×1 в архиве."));
+    root.append(rivals);
     const history = make("section", "dossier-section"), feed = make("div", "match-feed compact-feed");
     const historyMatches = row.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean);
-    history.append(make("h3", "", full ? "Все матчи игрока" : "Последние матчи"));
-    feed.append(...(full ? historyMatches : historyMatches.slice(0, 6)).map(matchCard)); history.append(feed); root.append(history);
+    history.append(make("h3", "", full ? "Матчи игрока" : "Матчи из архива"));
+    if (full) {
+      const filters = make("div", "filter-panel dossier-filters"), label = make("label", "", "Формат матчей"), select = make("select");
+      const formats = [...new Set(historyMatches.map(game => game.format))].sort();
+      fillSelect(select, ["", ...formats], ["Все форматы", ...formats.map(formatName)]);
+      label.append(select); filters.append(label); history.append(filters);
+      const renderHistory = () => feed.replaceChildren(...historyMatches.filter(game => !select.value || game.format === select.value).map(matchCard));
+      select.addEventListener("change", renderHistory);
+      renderHistory();
+    } else feed.append(...historyMatches.slice(0, 6).map(matchCard));
+    history.append(feed); root.append(history);
     return root;
   };
   const openPlayerQuick = (name) => { const row = findPlayer(name); if (!row) return; byId("playerModalBody").replaceChildren(dossier(row, false)); byId("playerModal").showModal(); };
@@ -584,6 +664,7 @@
   const shelves = {
     tournaments: { nodes: ["tournamentHub"], title: "hubTitle", fields: { search: "hubSearch", kind: "hubKind", season: "hubSeason", format: "hubFormat" }, render: renderTournamentHub, reset: "resetHubFilters" },
     players: { nodes: ["players"], title: "playersTitle", fields: { search: "playerSearch", sort: "playerSort", identity: "playerIdentity" }, defaults: { sort: "matches" }, render: renderPlayerCatalog, reset: "resetPlayerFilters" },
+    h2h: { nodes: ["duelView"], title: "duelTitle" },
     matches: { nodes: ["archive"], title: "archiveTitle", fields: { search: "acmeSearch", tournament: "tournamentFilter", season: "seasonFilter", format: "formatFilter" }, render: renderFeed, reset: "resetFilters" },
     tables: { nodes: ["archiveTables"], title: "leadersTitle" },
     sources: { nodes: ["sources", "reviewQueue"], title: "sourcesTitle" },
@@ -713,8 +794,20 @@
         if (field.tagName === "SELECT" && field.selectedIndex < 0) field.value = fallback;
       });
       shelf.render?.();
+      let duelGame;
+      if (currentShelf === "h2h") {
+        [["duelFirst", "p1"], ["duelSecond", "p2"]].forEach(([id, key]) => {
+          const value = params.get(key);
+          byId(id).value = soloPlayers.includes(value) ? value : "";
+        });
+        duelGame = renderDuel().find(game => game.ref === params.get("match"));
+      }
       document.title = "ACME Basketball • Архив турниров • NST";
       if (hash && hash !== "#mainContent") reveal(legacyRoute[1] || shelf.title);
+      if (duelGame) {
+        protocolAddress = hash;
+        openProtocol(duelGame);
+      }
     }
   };
   window.addEventListener("hashchange", renderRoute);
