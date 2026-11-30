@@ -106,8 +106,8 @@ def test_acme_page_renders_protocol_archive_and_filter_controls():
     assert [game["ref"] for game in data["matches"]] == ["g1", "g2", "g3"]
     assert data["featured"]["sides"] == [["A"], ["B"]]
     for marker in (
-        'href="acme-basketball.css"', 'src="acme-basketball.js"',
-        'class="skip-link" href="#/tournaments"',
+        'href="archive-shell.css"', 'href="acme-basketball.css"', 'src="acme-basketball.js"',
+        'class="skip-link" href="#mainContent"',
         'id="acmeSearch"', 'id="tournamentFilter"', 'id="seasonFilter"',
         'id="formatFilter"', 'id="matchCount"', 'id="matchFeed"',
         'id="standings"', 'id="sources"', 'id="reviewQueue"',
@@ -182,7 +182,7 @@ def test_acme_page_escapes_source_text_inside_json():
 def test_acme_page_and_assets_are_in_build_bundle():
     assert "build_acme_basketball_page.py" in dict(build_all.BUILDERS).values()
     assert "acme-basketball.html" in build_all.PAGES
-    assert {"acme-basketball.css", "acme-basketball.js"} <= set(build_all.ASSETS)
+    assert {"archive-shell.css", "acme-basketball.css", "acme-basketball.js"} <= set(build_all.ASSETS)
 
 
 def test_landing_promotes_acme_and_removes_coming_soon_placeholder():

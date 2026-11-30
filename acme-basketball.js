@@ -285,7 +285,7 @@
     }
   };
   const renderPlayerCatalog = () => renderPlayers("playersGrid", visiblePlayers());
-  ["playerSearch", "playerSort", "playerIdentity"].forEach((id) => byId(id).addEventListener(byId(id).tagName === "INPUT" ? "input" : "change", renderPlayerCatalog));
+
 
   const renderTournamentHub = () => {
     const query = fold(byId("hubSearch").value.trim()), kind = byId("hubKind").value, season = byId("hubSeason").value, format = byId("hubFormat").value;
@@ -315,12 +315,6 @@
   fillSelect(byId("hubKind"), kinds, kinds.map(kindName));
   fillSelect(byId("hubSeason"), seasons);
   fillSelect(byId("hubFormat"), formats, formats.map(formatName));
-  ["hubSearch", "hubKind", "hubSeason", "hubFormat"].forEach((id) => byId(id).addEventListener(byId(id).tagName === "INPUT" ? "input" : "change", renderTournamentHub));
-  byId("resetHubFilters").addEventListener("click", () => {
-    ["hubSearch", "hubKind", "hubSeason", "hubFormat"].forEach((id) => { byId(id).value = ""; });
-    renderTournamentHub(); byId("hubSearch").focus();
-  });
-
   const selectTab = (name) => {
     byId("tournamentTabs").querySelectorAll("button").forEach((tab) => {
       const active = tab.dataset.tab === name;
@@ -476,6 +470,7 @@
     params.delete("match");
     history.replaceState(null, "", path + (params.size ? `?${params}` : ""));
     protocolAddress = undefined;
+    updateShareLink();
   });
   byId("playerModalBody").addEventListener("click", (event) => {
     if (event.target.closest('a[href^="#/"]')) byId("playerModal").close();
@@ -504,18 +499,6 @@
     byId("matchCount").textContent = `${rows.length} матчей · показаны все`;
     byId("emptyState").hidden = rows.length !== 0; byId("matchFeed").hidden = rows.length === 0;
   };
-  let feedTimer;
-  Object.values(filters).forEach((control) => control.addEventListener(control.tagName === "INPUT" ? "input" : "change", () => {
-    if (control.tagName !== "INPUT") { renderFeed(); return; }
-    clearTimeout(feedTimer);
-    feedTimer = setTimeout(renderFeed, 120);
-  }));
-  byId("resetFilters").addEventListener("click", () => {
-    clearTimeout(feedTimer);
-    Object.values(filters).forEach((control) => { control.value = ""; });
-    renderFeed(); filters.search.focus();
-  });
-
   const leaders = byId("leadersBody");
   (data.leaders || []).slice(0, 12).forEach((row, index) => {
     const tr = make("tr");
@@ -546,16 +529,81 @@
   const featuredLink = primaryLink(data.featured || {});
   if (featuredLink) { byId("featuredSource").href = featuredLink; byId("featuredSource").target = "_blank"; byId("featuredSource").rel = "noopener"; }
 
+  const shelves = {
+    tournaments: { nodes: ["tournamentHub"], title: "hubTitle", fields: { search: "hubSearch", kind: "hubKind", season: "hubSeason", format: "hubFormat" }, render: renderTournamentHub, reset: "resetHubFilters" },
+    players: { nodes: ["players"], title: "playersTitle", fields: { search: "playerSearch", sort: "playerSort", identity: "playerIdentity" }, defaults: { sort: "matches" }, render: renderPlayerCatalog, reset: "resetPlayerFilters" },
+    matches: { nodes: ["archive"], title: "archiveTitle", fields: { search: "acmeSearch", tournament: "tournamentFilter", season: "seasonFilter", format: "formatFilter" }, render: renderFeed, reset: "resetFilters" },
+    tables: { nodes: ["archiveTables"], title: "leadersTitle" },
+    sources: { nodes: ["sources", "reviewQueue"], title: "sourcesTitle" },
+  };
+  const legacy = { archive: ["matches"], players: ["players"], standings: ["tables", "standingsTitle"], sources: ["sources"], reviewQueue: ["sources", "reviewTitle"] };
+  const nav = [...document.querySelectorAll(".nav-btn[data-section]")];
+  const header = document.querySelector("body > header");
+  const updateScrollPadding = () => document.documentElement.style.setProperty("--archive-header-height", `${header.offsetHeight}px`);
+  new ResizeObserver(updateScrollPadding).observe(header);
+  updateScrollPadding();
+  let currentShelf, filterTimer;
+  const shelfHref = (section) => {
+    const shelf = shelves[section], params = new URLSearchParams();
+    Object.entries(shelf.fields || {}).forEach(([key, id]) => {
+      const value = byId(id).value;
+      if (value && value !== shelf.defaults?.[key]) params.set(key, value);
+    });
+    return `#/${section}${params.size ? `?${params}` : ""}`;
+  };
+  const updateShareLink = () => {
+    byId("currentViewLink").href = location.hash ? location.href : "#/tournaments";
+    byId("copyViewStatus").textContent = "";
+  };
+  Object.entries(shelves).forEach(([section, shelf]) => {
+    if (!shelf.fields) return;
+    const fields = Object.values(shelf.fields).map(byId);
+    const apply = (delayed = false) => {
+      history.replaceState(null, "", shelfHref(section));
+      updateShareLink();
+      clearTimeout(filterTimer);
+      if (delayed) filterTimer = setTimeout(shelf.render, 120);
+      else shelf.render();
+    };
+    fields.forEach((field) => {
+      const search = field.type === "search";
+      if (search) field.setAttribute("aria-keyshortcuts", "/");
+      field.addEventListener(search ? "input" : "change", () => apply(search && section === "matches"));
+    });
+    byId(shelf.reset).addEventListener("click", () => {
+      Object.entries(shelf.fields).forEach(([key, id]) => { byId(id).value = shelf.defaults?.[key] || ""; });
+      apply(); byId(shelf.fields.search).focus();
+    });
+  });
+  byId("copyViewLink").addEventListener("click", async () => {
+    const url = byId("currentViewLink").href;
+    try {
+      await navigator.clipboard.writeText(url);
+      byId("copyViewStatus").textContent = "Ссылка скопирована.";
+    } catch (_) {
+      byId("copyViewStatus").textContent = "Скопируйте адрес ссылки вручную.";
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    const search = shelves[currentShelf]?.fields?.search;
+    if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey || !search ||
+        event.target.closest("input,select,textarea,[contenteditable],dialog")) return;
+    event.preventDefault();
+    byId(search).focus();
+  });
+  document.querySelector(".skip-link").addEventListener("click", (event) => {
+    event.preventDefault();
+    reveal("mainContent");
+  });
+
   const reveal = (id) => {
     const element = byId(id);
     if (!element) return;
-    const previous = document.documentElement.style.scrollBehavior;
-    document.documentElement.style.scrollBehavior = "auto";
-    element.scrollIntoView({ block: "start", behavior: "auto" });
-    document.documentElement.style.scrollBehavior = previous;
+    element.scrollIntoView({ block: "start", behavior: "instant" });
     element.focus({ preventScroll: true });
   };
   const renderRoute = () => {
+    clearTimeout(filterTimer);
     protocolAddress = undefined;
     [byId("protocolModal"), byId("playerModal")].forEach((dialog) => { if (dialog.open) dialog.close(); });
     const hash = location.hash;
@@ -566,12 +614,25 @@
     let value = slash < 0 ? "" : route.slice(slash + 1);
     try { value = decodeURIComponent(value); } catch (_) { value = ""; }
     const tournament = section === "tournament" && tournamentMap.get(value);
+    const player = section === "player" && Boolean(value);
     const changed = tournament !== activeTournament || byId("tournamentView").hidden;
-    byId("tournamentHub").hidden = Boolean(tournament) || section === "player";
+    const legacyRoute = Object.hasOwn(legacy, hash.slice(1)) ? legacy[hash.slice(1)] : [];
+    currentShelf = tournament || player ? null : legacyRoute[0] || (Object.hasOwn(shelves, section) ? section : "tournaments");
+    Object.entries(shelves).forEach(([key, shelf]) => {
+      shelf.nodes.forEach(id => { byId(id).hidden = currentShelf !== key; });
+    });
+    nav.forEach(link => {
+      const active = link.dataset.section === (currentShelf || (tournament ? "tournaments" : "players"));
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
     byId("tournamentView").hidden = !tournament;
-    byId("playerView").hidden = section !== "player";
+    byId("playerView").hidden = !player;
     activeTournament = tournament;
+    updateShareLink();
     if (tournament) {
+      byId("tournamentView").querySelector(".back-link").href = shelfHref("tournaments");
       if (changed) renderTournament(tournament);
       const view = params.get("view");
       selectTab(["matches", "tables", "bracket", "players"].includes(view) ? view : "overview");
@@ -582,16 +643,23 @@
         protocolAddress = hash;
         openProtocol(matchMap.get(ref));
       }
-    } else if (section === "player") {
+    } else if (player) {
+      byId("playerView").querySelector(".back-link").href = shelfHref("players");
       renderPlayerView(value);
       document.title = `${value} • ACME Basketball • NST`;
       reveal("playerTitle");
     } else {
+      const shelf = shelves[currentShelf];
+      Object.entries(shelf.fields || {}).forEach(([key, id]) => {
+        const field = byId(id), fallback = shelf.defaults?.[key] || "";
+        field.value = params.get(key) ?? fallback;
+        if (field.tagName === "SELECT" && field.selectedIndex < 0) field.value = fallback;
+      });
+      shelf.render?.();
       document.title = "ACME Basketball • Архив турниров • NST";
-      if (section === "players") reveal("playersTitle");
-      else if (hash.startsWith("#/")) reveal("hubTitle");
+      if (hash && hash !== "#mainContent") reveal(legacyRoute[1] || shelf.title);
     }
   };
   window.addEventListener("hashchange", renderRoute);
-  renderTournamentHub(); renderPlayerCatalog(); renderFeed(); renderRoute();
+  renderRoute();
 })();
