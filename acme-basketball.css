@@ -229,8 +229,13 @@ footer a:hover { color: var(--orange-soft); }
 .bracket-group-head { display: flex; justify-content: space-between; gap: 15px; }
 .bracket-group-head h4 { margin: 0; font: 20px var(--title); }
 .bracket-group-head span { color: var(--orange-soft); font: 10px var(--mono); text-transform: uppercase; }
-.bracket-note, .bracket-connections { color: var(--muted); font-size: 11px; }
-.bracket-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(245px, 1fr); gap: 20px; overflow-x: auto; padding: 10px 0 18px; scrollbar-color: var(--parquet) var(--ink); }
+.bracket-note { color: var(--muted); font-size: 11px; }
+.bracket-scroll { overflow-x: auto; scrollbar-color: var(--parquet) var(--ink); }
+.bracket-board { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(245px, 1fr); gap: 36px; width: max-content; min-width: 100%; padding: 10px 0 18px; }
+.bracket-edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--orange-soft); stroke-width: 2; }
+.bracket-toggle { margin-bottom: 10px; }
+.bracket-board .series-sides { grid-template-columns: 1fr; gap: 4px; }
+a.protocol-button, a.leg-chip { display: inline-block; text-decoration: none; }
 .bracket-round h5, .series-round h5 { margin: 0 0 14px; color: var(--orange-soft); font: 700 11px var(--mono); text-transform: uppercase; letter-spacing: 1px; }
 .series-list { display: grid; gap: 26px; margin-top: 25px; }
 .series-card { margin-top: 10px; padding: 15px; background: #0a1d31; border: 1px solid var(--line); }

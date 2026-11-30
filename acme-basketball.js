@@ -6,6 +6,7 @@
   const matches = data.matches || [];
   const matchMap = new Map(matches.map((row) => [row.ref, row]));
   const tournamentMap = new Map(archive.tournaments.map((row) => [row.id, row]));
+  const matchTournament = new Map(archive.tournaments.flatMap(row => row.match_refs.map(ref => [ref, row])));
   const seriesMap = new Map(archive.series.map((row) => [row.ref, row]));
   const players = archive.players || [];
   const playerMap = new Map(players.map((row) => [row.player, row]));
@@ -47,7 +48,17 @@
     }
   };
   const primaryLink = (game) => (game.links || []).map(([, url]) => safeExternalUrl(url)).find(Boolean) || "";
-  const tournamentHref = (row) => `#/tournament/${encodeURIComponent(row.id)}`;
+  const tournamentHref = (row, view = "overview", match) => {
+    const params = new URLSearchParams();
+    if (view !== "overview") params.set("view", view);
+    if (match) params.set("match", match);
+    return `#/tournament/${encodeURIComponent(row.id)}${params.size ? `?${params}` : ""}`;
+  };
+  const matchLink = (game, view, label, className) => {
+    const link = make("a", className, label);
+    link.href = tournamentHref(matchTournament.get(game.ref), view, game.ref);
+    return link;
+  };
   const playerHref = (name) => `#/player/${encodeURIComponent(name)}`;
   const findPlayer = (value) => playerMap.get(value);
   const matchingPlayers = (value) => findPlayer(value) ? [findPlayer(value)] : (canonicalPlayers.get(value) || []);
@@ -97,7 +108,7 @@
     const source = make("a", "match-source", sourceUrl ? "Источник ↗" : "Журнал");
     source.href = sourceUrl || "#sources";
     if (sourceUrl) { source.target = "_blank"; source.rel = "noopener"; }
-    card.append(meta, left, score, right, button("Протокол", () => openProtocol(game), "protocol-button"), source);
+    card.append(meta, left, score, right, matchLink(game, "matches", "Протокол", "protocol-button"), source);
     return card;
   };
 
@@ -152,8 +163,8 @@
     });
     const legs = make("div", "series-legs");
     row.legs.forEach((leg) => {
-      const game = matchMap.get(leg.ref) || { ref: leg.ref, sides: row.sides, scores: leg.scores, stage: row.stage, source_text: "", source_locator: leg.ref, source_page: "", links: [] };
-      legs.append(button(`${leg.index}. ${leg.scores?.[0] ?? "—"}:${leg.scores?.[1] ?? "—"}`, () => openProtocol(game), "leg-chip"));
+      const game = matchMap.get(leg.ref);
+      if (game) legs.append(matchLink(game, "bracket", `${leg.index}. ${leg.scores[0]}:${leg.scores[1]}`, "leg-chip"));
     });
     const aggregateText = row.aggregate ? `По серии ${row.aggregate[0]}:${row.aggregate[1]}` : `По сыгранным матчам ${row.wins[0]}:${row.wins[1]} · агрегат источника не подтверждён`;
     card.append(head, sides, legs, make("div", "series-aggregate", aggregateText));
@@ -161,7 +172,8 @@
     return card;
   };
   const renderBracket = (tournament) => {
-    const box = byId("tournamentBracket");
+    const box = byId("tournamentBracketContent");
+    bracketObserver.disconnect();
     box.replaceChildren();
     if (!tournament.brackets.length) { box.append(make("p", "empty-state", "В сохранённых протоколах нет плей-офф.")); return; }
     tournament.brackets.forEach((bracket) => {
@@ -169,23 +181,66 @@
       const heading = make("div", "bracket-group-head");
       heading.append(make("h4", "", bracket.name), make("span", "", bracket.mode === "tree" ? "Сетка" : "Список серий"));
       group.append(heading, make("p", "bracket-note", bracket.note));
-      const rounds = make("div", bracket.mode === "tree" ? "bracket-board" : "series-list");
-      bracket.rounds.forEach((round) => {
-        const column = make("section", bracket.mode === "tree" ? "bracket-round" : "series-round");
-        column.append(make("h5", "", round.name));
-        round.series.forEach((ref) => { const row = seriesMap.get(ref); if (row) column.append(seriesCard(row, bracket.mode === "tree")); });
-        rounds.append(column);
-      });
-      group.append(rounds);
+      const renderRounds = (tree, cards = new Map()) => {
+        const rounds = make("div", tree ? "bracket-board" : "series-list");
+        bracket.rounds.forEach(round => {
+          const column = make("section", tree ? "bracket-round" : "series-round");
+          column.append(make("h5", "", round.name));
+          round.series.forEach(ref => {
+            const card = seriesCard(seriesMap.get(ref), tree);
+            cards.set(ref, card);
+            column.append(card);
+          });
+          rounds.append(column);
+        });
+        return rounds;
+      };
+      const list = renderRounds(false);
       if (bracket.mode === "tree") {
-        group.append(make("p", "bracket-connections", bracket.links.map((link) => {
-          const from = seriesMap.get(link.from), to = seriesMap.get(link.to);
-          return `${names(from?.winner?.names || from?.sides?.[0])} → ${names(to?.sides?.[link.side])}`;
-        }).join(" · ")));
+        const cards = new Map(), board = renderRounds(true, cards);
+        const scroll = make("div", "bracket-scroll");
+        scroll.tabIndex = 0;
+        scroll.setAttribute("role", "region");
+        scroll.setAttribute("aria-label", `Сетка: ${bracket.name}`);
+        scroll.append(board);
+        const svg = svgElement("svg");
+        svg.setAttribute("class", "bracket-edges");
+        svg.setAttribute("aria-hidden", "true");
+        board.append(svg);
+        const draw = () => {
+          if (!board.clientWidth) return;
+          const origin = board.getBoundingClientRect();
+          svg.replaceChildren(...bracket.links.map(({ from, to, side }) => {
+            const start = cards.get(from).querySelector(".series-side.winner");
+            const end = cards.get(to).querySelectorAll(".series-side")[side];
+            const a = start.getBoundingClientRect(), b = end.getBoundingClientRect();
+            const x = cards.get(from).getBoundingClientRect().right - origin.left;
+            const targetX = cards.get(to).getBoundingClientRect().left - origin.left;
+            const y = a.top + a.height / 2 - origin.top, targetY = b.top + b.height / 2 - origin.top;
+            const mid = (x + targetX) / 2;
+            const path = svgElement("path");
+            path.setAttribute("d", `M ${x} ${y} H ${mid} V ${targetY} H ${targetX}`);
+            return path;
+          }));
+        };
+        bracketDraw.set(board, draw);
+        bracketObserver.observe(board);
+        list.hidden = true;
+        const toggle = button("Список серий", () => {
+          list.hidden = !list.hidden;
+          scroll.hidden = !list.hidden;
+          toggle.setAttribute("aria-pressed", String(!list.hidden));
+        }, "protocol-button bracket-toggle");
+        toggle.setAttribute("aria-pressed", "false");
+        group.append(toggle, scroll);
       }
+      group.append(list);
       box.append(group);
     });
   };
+  const svgElement = tag => document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const bracketDraw = new WeakMap();
+  const bracketObserver = new ResizeObserver(entries => entries.forEach(({ target }) => bracketDraw.get(target)()));
 
   const playerCard = (row) => {
     const card = make("article", "player-card");
@@ -277,7 +332,9 @@
       const active = panel.dataset.panel === name; panel.hidden = !active; panel.classList.toggle("active", active);
     });
   };
-  byId("tournamentTabs").addEventListener("click", (event) => { const tab = event.target.closest("button[data-tab]"); if (tab) selectTab(tab.dataset.tab); });
+  let activeTournament;
+  const goToTab = tab => { if (activeTournament) location.hash = tournamentHref(activeTournament, tab); };
+  byId("tournamentTabs").addEventListener("click", (event) => { const tab = event.target.closest("button[data-tab]"); if (tab) goToTab(tab.dataset.tab); });
   byId("tournamentTabs").addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     const tabs = [...byId("tournamentTabs").querySelectorAll("button[data-tab]")];
@@ -286,6 +343,7 @@
     event.preventDefault();
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     selectTab(tabs[next].dataset.tab);
+    goToTab(tabs[next].dataset.tab);
     tabs[next].focus();
   });
   const renderTournament = (row) => {
@@ -310,10 +368,9 @@
       feed.append(...stage.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean).map(matchCard));
       section.append(heading, feed); return section;
     }));
-    renderStandings("tournamentTablesContainer", row.standing_refs);
+    renderStandings("tournamentTablesContent", row.standing_refs);
     renderBracket(row);
-    renderPlayers("tournamentPlayers", row.player_names.map(findPlayer).filter(Boolean));
-    selectTab("overview");
+    renderPlayers("tournamentPlayersContent", row.player_names.map(findPlayer).filter(Boolean));
   };
 
   const dossier = (row, full) => {
@@ -391,6 +448,12 @@
     if (game.source_page) source.append(make("p", "", `Страница источника: ${game.source_page}`));
     box.append(source);
     const links = make("div", "dialog-actions");
+    const tournament = matchTournament.get(game.ref);
+    if (tournament) {
+      const link = make("a", "protocol-button", `Матчи: ${tournament.name}`);
+      link.href = tournamentHref(tournament, "matches");
+      links.append(link);
+    }
     (game.links || []).forEach(([, url]) => {
       const safeUrl = safeExternalUrl(url);
       if (!safeUrl) return;
@@ -404,8 +467,16 @@
     byId("protocolModal").showModal();
   };
 
-  const tableContainer = make("div"); tableContainer.id = "tournamentTablesContainer"; byId("tournamentTables").append(tableContainer);
   document.querySelectorAll("[data-close]").forEach((node) => node.addEventListener("click", () => byId(node.dataset.close).close()));
+  let protocolAddress;
+  byId("protocolModal").addEventListener("close", () => {
+    if (!protocolAddress || location.hash !== protocolAddress || byId("protocolModal").open) return;
+    const [path, query] = protocolAddress.split("?");
+    const params = new URLSearchParams(query);
+    params.delete("match");
+    history.replaceState(null, "", path + (params.size ? `?${params}` : ""));
+    protocolAddress = undefined;
+  });
   byId("playerModalBody").addEventListener("click", (event) => {
     if (event.target.closest('a[href^="#/"]')) byId("playerModal").close();
   });
@@ -485,25 +556,31 @@
     element.focus({ preventScroll: true });
   };
   const renderRoute = () => {
-    if (!location.hash.startsWith("#/")) return;
+    protocolAddress = undefined;
     [byId("protocolModal"), byId("playerModal")].forEach((dialog) => { if (dialog.open) dialog.close(); });
-    const route = location.hash.slice(2), slash = route.indexOf("/");
+    const hash = location.hash;
+    const [route, query] = hash.startsWith("#/") ? hash.slice(2).split("?", 2) : [""];
+    const params = new URLSearchParams(query);
+    const slash = route.indexOf("/");
     const section = slash < 0 ? route : route.slice(0, slash);
     let value = slash < 0 ? "" : route.slice(slash + 1);
     try { value = decodeURIComponent(value); } catch (_) { value = ""; }
-    byId("tournamentHub").hidden = section !== "tournaments";
-    byId("tournamentView").hidden = section !== "tournament";
+    const tournament = section === "tournament" && tournamentMap.get(value);
+    const changed = tournament !== activeTournament || byId("tournamentView").hidden;
+    byId("tournamentHub").hidden = Boolean(tournament) || section === "player";
+    byId("tournamentView").hidden = !tournament;
     byId("playerView").hidden = section !== "player";
-    if (section === "tournament") {
-      const row = tournamentMap.get(value);
-      if (row) {
-        renderTournament(row);
-        document.title = `${row.name} • ACME Basketball • NST`;
-        reveal("tournamentTitle");
-      } else {
-        byId("tournamentView").hidden = true;
-        byId("tournamentHub").hidden = false;
-        reveal("hubTitle");
+    activeTournament = tournament;
+    if (tournament) {
+      if (changed) renderTournament(tournament);
+      const view = params.get("view");
+      selectTab(["matches", "tables", "bracket", "players"].includes(view) ? view : "overview");
+      document.title = `${tournament.name} • ACME Basketball • NST`;
+      if (changed) reveal("tournamentTitle");
+      const ref = params.get("match");
+      if (matchTournament.get(ref) === tournament && matchMap.has(ref)) {
+        protocolAddress = hash;
+        openProtocol(matchMap.get(ref));
       }
     } else if (section === "player") {
       renderPlayerView(value);
@@ -512,7 +589,7 @@
     } else {
       document.title = "ACME Basketball • Архив турниров • NST";
       if (section === "players") reveal("playersTitle");
-      else if (section === "tournaments") reveal("hubTitle");
+      else if (hash.startsWith("#/")) reveal("hubTitle");
     }
   };
   window.addEventListener("hashchange", renderRoute);
