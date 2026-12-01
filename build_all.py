@@ -42,10 +42,10 @@ BUILDERS = (
 # «читать базу такой, какая она есть», а не «собрать её заново из носителей».
 STORE_STEPS = ("db/build_db.py", "db/import_stores.py", "db/import_live.py", "db/import_acme_basketball.py")
 
-PAGES = ("index.html", "soccer.html", "quotes.html", "players.html", "acme-basketball.html", "queue.html")
+PAGES = ("index.html", "soccer.html", "quotes.html", "players.html", "acme-basketball.html", "acme-editor.html", "queue.html")
 ASSETS = ("favicon.svg", "audio-player.js", "audio-player.css", "archive-shell.css", "soccer.css", "soccer.js", "editor.js", "editor.css",
           "players.js", "players.css", "acme-basketball.js", "acme-basketball.css", "tournament-views.js", "tournament-views.css",
-          "queue.js", "queue.css", "site-data.js", "report-helper.js")
+          "queue.js", "queue.css", "acme-editor.js", "acme-editor.css", "site-data.js", "report-helper.js")
 WIKI_MANIFEST = ".nst-wiki-manifest.json"
 ADMIN_MANIFEST = ".nst-wiki-admin-manifest.json"
 WIKI_ASSETS = ("assets/wiki.js", "assets/wiki.css")

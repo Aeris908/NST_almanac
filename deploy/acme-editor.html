@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:8090 http://localhost:8090; base-uri 'none'; form-action 'none'">
+  <title>Редактор ACME</title>
+  <link rel="stylesheet" href="acme-editor.css">
+  <script defer src="acme-editor.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <a href="acme-basketball.html">← Архив ACME Basketball</a>
+    <p class="eyebrow">ALMANAC / ACME BASKETBALL</p>
+    <h1>Редактор ACME</h1>
+    <p>Проверьте протокол, свяжите архивный ник с карточкой каталога или сохраните уточнение. Правки видны в редакторе и не публикуются автоматически.</p>
+  </header>
+  <form id="login" autocomplete="off">
+    <label>Токен ACME <input id="token" type="password" required autocomplete="off"></label>
+    <button>Войти</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="workspace" hidden>
+    <button id="logout" type="button">Выйти</button>
+    <div class="layout">
+      <section aria-labelledby="browse-title">
+        <h2 id="browse-title">Архив</h2>
+        <form id="browse">
+          <label>Раздел <select id="kind"><option value="nickname">Ники</option><option value="tournament">Турниры</option><option value="match">Матчи</option></select></label>
+          <label>Поиск в архиве <input id="query" type="search" maxlength="200"></label>
+          <button>Найти</button>
+        </form>
+        <p id="count"></p>
+        <ul id="items"></ul>
+        <button id="prev" type="button">Назад</button>
+        <button id="next" type="button">Далее</button>
+      </section>
+      <section id="details" aria-labelledby="detail-title" hidden>
+        <h2 id="detail-title" tabindex="-1"></h2>
+        <p id="version"></p>
+        <p id="current"></p>
+        <details id="source" open><summary>Архивный источник</summary><div id="evidence"></div></details>
+        <form id="catalog" hidden>
+          <label>Каталог: ник, алиас или ID <input id="catalog-query" type="search" maxlength="200" required></label>
+          <button>Искать игрока</button>
+        </form>
+        <div id="candidates" hidden></div>
+        <form id="change">
+          <p id="selected" hidden></p>
+          <label id="title-field" hidden>Отображаемое название <input id="title" maxlength="200"></label>
+          <fieldset id="score-field" hidden><legend>Уточнение счёта в порядке сторон протокола</legend>
+            <label>Сторона 1 <input id="s1" type="number" min="0" max="999"></label>
+            <label>Сторона 2 <input id="s2" type="number" min="0" max="999"></label>
+          </fieldset>
+          <label id="note-field" hidden>Редакторское примечание <textarea id="note" maxlength="2000" rows="3"></textarea></label>
+          <label>Основание (ссылка или объяснение) <textarea id="reason" maxlength="1000" required rows="2"></textarea></label>
+          <p id="edit-hint"></p>
+          <div class="actions">
+            <button id="preview" type="submit">Предпросмотр</button>
+            <button id="remove" type="button" hidden>Снять правку</button>
+          </div>
+        </form>
+        <section id="review" aria-labelledby="review-title" hidden>
+          <h3 id="review-title" tabindex="-1">Предпросмотр</h3>
+          <pre id="comparison"></pre>
+          <button id="save" type="button">Подтвердить и сохранить</button>
+        </section>
+        <details><summary>Журнал (последние 50 версий)</summary><ol id="history"></ol></details>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

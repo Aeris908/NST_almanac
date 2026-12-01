@@ -39,7 +39,7 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from db import api, edit, store  # noqa: E402
+from db import acme_editor, api, edit, store  # noqa: E402
 from portal.env_file import secret  # noqa: E402
 
 TOKEN_ENV = "NST_EDITOR_TOKEN"
@@ -123,6 +123,10 @@ def editor_name():
     return secret(NAME_ENV) or "Лоровед"
 
 
+def acme_backend():
+    return acme_editor.backend()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "NSTEditor/1.0"
 
@@ -188,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
         origin, path = self._origin(), urlparse(self.path).path
         if origin is False:
             return self._reply(403, {"ok": False, "error": "источник запроса не разрешён"})
+        if path.startswith("/api/acme/"):
+            return self._acme(path, origin)
         if not self._authorized():
             return self._reply(401, {"ok": False, "error": "нужен токен редактора"}, origin=origin)
         if path == "/api/state":
@@ -236,6 +242,8 @@ class Handler(BaseHTTPRequestHandler):
         origin, path = self._origin(), urlparse(self.path).path
         if origin is False:
             return self._reply(403, {"ok": False, "error": "источник запроса не разрешён"})
+        if path.startswith("/api/acme/"):
+            return self._acme(path, origin)
         if not self._authorized():
             return self._reply(401, {"ok": False, "error": "нужен токен редактора"}, origin=origin)
         body = self._json_body(WIKI_MAX_BODY if path.startswith("/api/wiki") else MAX_BODY)
@@ -263,6 +271,41 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write(f"500 {path}: {type(error).__name__}: {error}\n")
             return self._reply(500, {"ok": False, "error": f"сервер не справился: {error}"}, origin=origin)
         self._reply(200, answer, origin=origin)
+
+    def _acme(self, path, origin):
+        expected = secret("NST_ACME_EDITOR_TOKEN")
+        given = self.headers.get("Authorization", "")
+        if not expected or not hmac.compare_digest(given.encode(), f"Bearer {expected}".encode()):
+            return self._reply(401, {"ok": False, "error": "нужен токен редактора ACME"}, origin=origin)
+        try:
+            editor = acme_backend()
+            if self.command == "GET":
+                query = parse_qs(urlparse(self.path).query)
+                kind, key, search = (query.get(name, [""])[0] for name in ("kind", "key", "q"))
+                if path == "/api/acme/items":
+                    payload = {"items": editor.list_items(kind, search)}
+                elif path == "/api/acme/item":
+                    payload = editor.detail(kind, key)
+                elif path == "/api/acme/catalog":
+                    payload = {"players": editor.catalog(search)}
+                else:
+                    raise acme_editor.Missing("Нет такой ручки ACME")
+            elif path == "/api/acme/change":
+                body = self._json_body()
+                if body is None:
+                    return
+                payload = editor.change(body, secret("NST_ACME_EDITOR_NAME") or "ACME editor")
+            else:
+                raise acme_editor.Missing("Нет такой ручки ACME")
+        except (acme_editor.Invalid, acme_editor.Conflict, acme_editor.Missing) as error:
+            status = {acme_editor.Invalid: 400, acme_editor.Conflict: 409, acme_editor.Missing: 404}[type(error)]
+            return self._reply(status, {"ok": False, "error": str(error)}, origin=origin)
+        except UnicodeError:
+            return self._reply(400, {"ok": False, "error": "Ожидается UTF-8"}, origin=origin)
+        except Exception as error:
+            sys.stderr.write(f"ACME API {type(error).__name__}\n")
+            return self._reply(503, {"ok": False, "error": "Хранилище ACME недоступно; проверьте подключение и миграцию"}, origin=origin)
+        return self._reply(200, {"ok": True, **payload}, origin=origin)
 
     def _wiki_get(self, path, query, origin):
         asked = parse_qs(query)

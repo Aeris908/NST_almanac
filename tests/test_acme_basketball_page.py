@@ -242,3 +242,14 @@ def test_checked_in_research_covers_every_tournament_and_resolves_citations():
         for source_id in [*note.get("coverage_sources", []), *(item for group in groups for item in group)]:
             target = urlsplit(note["sources"][source_id]["url"])
             assert target.scheme in {"http", "https"} and target.netloc
+
+
+def test_acme_editor_is_discoverable_and_bundled():
+    import build_all
+    from pathlib import Path
+    for path in ('templates/acme_basketball_page.html', 'acme-basketball.html', 'deploy/acme-basketball.html'):
+        assert 'href="acme-editor.html"' in Path(path).read_text(encoding='utf-8')
+    assert 'acme-editor.html' in build_all.PAGES
+    for path in ('acme-editor.js', 'acme-editor.css'):
+        assert path in build_all.ASSETS
+        assert Path(path).read_bytes() == Path('deploy', path).read_bytes()
