@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from functools import lru_cache
 import hashlib
 import json
+import sqlite3
+import sys
 from pathlib import Path
 
 from db import store
@@ -110,6 +112,38 @@ class Editor:
         return {digest([title, season, typ]): {'title': title, 'season': season, 'kind': typ,
                                                'refs': sorted(refs)}
                 for (title, season, typ), refs in grouped.items()}
+
+    def publication(self):
+        """Validate the latest active events against one read-only store snapshot."""
+        pg = store.is_pg(self.db_path)
+        connection = (connect(self.db_path) if pg else
+                      sqlite3.connect(Path(self.db_path).resolve().as_uri() + '?mode=ro', uri=True))
+        with closing(connection) as con:
+            con.execute('set transaction isolation level repeatable read read only' if pg else 'begin')
+            sources = {kind: self.sources(kind) for kind in KINDS}
+            active = {kind: {} for kind in KINDS}
+            for kind, key, version, source_version, raw in con.execute('''select e.kind,e.item_key,e.version,e.source_version,e.value_json
+                from acme_editor_events e join (
+                    select kind,item_key,max(version) as version from acme_editor_events group by kind,item_key
+                ) latest on e.kind=latest.kind and e.item_key=latest.item_key and e.version=latest.version
+                order by e.kind,e.item_key'''):
+                value = json.loads(raw)
+                if value is None:
+                    continue
+                source = sources[kind].get(key)
+                if source is None or digest(source) != source_version:
+                    print(f'ACME: skipping stale {kind} {key!r} v{version} (source changed)', file=sys.stderr)
+                    continue
+                if kind == 'nickname' and isinstance(value, dict) and set(value) == {'player_id', 'slug'}:
+                    ident = value['player_id']
+                    if type(ident) is int and 0 < ident <= 2147483647 and isinstance(value['slug'], str):
+                        nick = self.player(con, value)
+                        if nick is None:
+                            print(f'ACME: skipping stale {kind} {key!r} v{version} (catalog changed)', file=sys.stderr)
+                            continue
+                value = self.validate(con, kind, key, source, value)
+                active[kind][key] = ({'nick': nick, 'slug': value['slug']} if kind == 'nickname' else value)
+            return active
 
     def list_items(self, kind, query=''):
         needle = text(query, 200).casefold()

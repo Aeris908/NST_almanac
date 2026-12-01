@@ -248,6 +248,6 @@
     clearDraft();
     const saved = await call('change', null, draft);
     try { await open(state.row); } catch (error) { return `Версия ${saved.version} сохранена; перечитайте запись: ${error.message}`; }
-    return `Версия ${saved.version} сохранена.`;
+    return `Версия ${saved.version} сохранена. Архив обновится после сборки и публикации.`;
   }));
 })();

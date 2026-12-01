@@ -88,6 +88,7 @@ def test_reimport_preserves_overlay_and_source_drift_quarantines_it(archive):
     archive.data['matches'][0]['scores'] = [98, 30]
     detail = archive.detail('match', 'g1')
     assert detail['stale'] and detail['current'] is None and detail['version'] == 1
+    assert archive.publication()['match'] == {}
 
 
 def test_validation_rejects_wrong_target_unknown_nickname_and_complex_score(archive):
@@ -139,6 +140,7 @@ def test_catalog_id_slug_change_keeps_history_but_invalidates_link(archive):
     detail = archive.detail('nickname', 'Third')
     assert detail['stale'] and detail['current'] is None
     assert detail['history'][0]['value'] == value
+    assert archive.publication()['nickname'] == {}
 
 
 def test_preview_does_not_authorize_a_different_proposal(archive):
@@ -193,3 +195,40 @@ def test_http_has_dedicated_auth_and_keeps_general_routes_separate(archive, monk
         finally:
             server.shutdown()
             worker.join()
+
+
+
+def test_saved_edits_rebuild_public_payload_without_changing_evidence(archive):
+    from build_acme_basketball_page import build_html
+
+    def payload(**kwargs):
+        return json.loads(build_html(archive.data, **kwargs).split('const ACME = ', 1)[1].split(';</script>', 1)[0])
+
+    original = payload()
+    tournament = archive.list_items('tournament')[0]['key']
+    for kind, key, value in [
+        ('nickname', 'Third', {'player_id': 1, 'slug': 'known'}),
+        ('tournament', tournament, {'title': 'New title', 'note': 'Tournament note'}),
+        ('match', 'g1', {'scores': [75, 50], 'note': 'Public note'}),
+        ('match', 'g2', {'note': '999:0 OT'}),
+    ]:
+        draft = change(archive, kind, key, value)
+        change(archive, kind, key, value, save=True, preview=draft['preview'])
+    edited = payload(editor_db=archive.db_path)
+    assert edited == payload(editor_db=archive.db_path)
+    assert original == payload()
+    baseline, row = original['archive']['tournaments'][0], edited['archive']['tournaments'][0]
+    assert (row['name'], row['editor_note']) == ('New title', 'Tournament note')
+    for field in ('id', 'brackets', 'series_refs', 'match_refs', 'standing_refs', 'stages'):
+        assert row[field] == baseline[field]
+    assert edited['archive']['series'] == original['archive']['series']
+    first, second = edited['matches']
+    assert first['scores'] == [75, 50] and first['editor_note'] == 'Public note'
+    assert edited['summary']['total_points'] == original['summary']['total_points'] - 5
+    assert second['note'] == original['matches'][1]['note']
+    third = next(p for p in edited['archive']['players'] if p['player'] == 'Third')
+    assert third['canonical_player'] == 'Known' and third['catalog_slug'] == 'known'
+    assert 'Checked archive protocol' not in json.dumps(edited)
+    draft = change(archive, 'match', 'g1', None)
+    change(archive, 'match', 'g1', None, save=True, preview=draft['preview'])
+    assert payload(editor_db=archive.db_path)['matches'][0]['scores'] == [100, 30]

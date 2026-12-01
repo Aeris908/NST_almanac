@@ -142,7 +142,7 @@ def _copy_admin(admin, target):
         replace_files(staged, target, set(sources), owned, ADMIN_MANIFEST)
 
 
-def build_pages(from_store=False):
+def build_pages(from_store=False, with_acme_edits=False):
     for title, script in BUILDERS:
         if from_store and script in STORE_STEPS:
             continue
@@ -152,7 +152,8 @@ def build_pages(from_store=False):
             # Ошибка чтения останавливает публикацию, чтобы не выкатить устаревший архив.
             subprocess.run([sys.executable, str(ROOT / 'db/sync.py'), 'pull'], cwd=ROOT, check=True)
         print(f"\n--> {title} ({script})")
-        subprocess.run([sys.executable, str(ROOT / script)], cwd=ROOT, check=True)
+        args = ["--with-acme-edits"] if with_acme_edits and script == "build_acme_basketball_page.py" else []
+        subprocess.run([sys.executable, str(ROOT / script), *args], cwd=ROOT, check=True)
 
 
 def copy_to_deploy():
@@ -189,14 +190,17 @@ def main():
     parser.add_argument("--from-store", action="store_true",
                         help="не перегенерировать data/nst.db: собрать сайт из того среза, "
                              "который уже лежит в базе")
+    parser.add_argument('--with-acme-edits', action='store_true', help='Publish audited ACME edits from the configured editor database')
     args = parser.parse_args()
+    if args.with_acme_edits and not args.from_store:
+        parser.error('--with-acme-edits requires --from-store')
     if args.from_store and not store.DB_PATH.exists():
         sys.exit("базы data/nst.db нет: --from-store читает готовый срез, а не создаёт его — "
                  "сначала обычный прогон python build_all.py")
     sys.stdout.reconfigure(encoding="utf-8")
     print("=== BUILDING FULL NEKKETSU ALMANAC SUITE ==="
           + (" (from the existing store)" if args.from_store else ""))
-    build_pages(from_store=args.from_store)
+    build_pages(from_store=args.from_store, with_acme_edits=args.with_acme_edits)
     print("\n--> Copying the finished bundle to deploy/")
     copy_to_deploy()
     print(f"\n=== deploy/ is ready for hosting: {DEPLOY_DIR}")
