@@ -239,8 +239,21 @@ def test_real_carrier_builds_all_tournaments_matches_and_player_cards():
                 if not game.get("review") and acme_archive._is_playoff(game.get("stage"))}
     assert len(covered) == len(set(covered)) == len(playoffs)
     assert set(covered) == playoffs
-    assert all(not bracket["edges"] for tournament in archive["tournaments"]
-               for bracket in tournament["brackets"])
+    series_by_ref = {row["ref"]: row for row in archive["series"]}
+    locators = {game["ref"]: game["source_locator"] for game in carrier["matches"]}
+    def locator(ref):
+        return locators[series_by_ref[ref]["match_refs"][0]]
+    edges = {(locator(edge["from"]), locator(edge["to"]), edge["side"])
+             for tournament in archive["tournaments"] for bracket in tournament["brackets"]
+             for edge in bracket["edges"]}
+    assert edges == {
+        ("topic-33381890#post5105", "topic-33381890#post5106", 0),
+        ("topic-33381890#post4930", "topic-33381890#post5106", 1),
+        ("topic-49760776#post29710", "topic-49760776#post29728", 0),
+        ("topic-49760776#post29691", "topic-49760776#post29728", 1),
+        ("topic-40367869#post20386", "topic-40367869#post20598", 0),
+        ("topic-40367869#post20424", "topic-40367869#post20598", 1),
+    }
     wiki_series = [row for row in archive["series"] if row["source_type"] == "series"
                    and source_page_for_series(row, carrier).endswith(".html")]
     assert wiki_series and all(row["aggregate"] is None for row in wiki_series)
@@ -259,3 +272,12 @@ def test_real_carrier_builds_all_tournaments_matches_and_player_cards():
 def source_page_for_series(row, carrier):
     match = next(game for game in carrier["matches"] if game["ref"] == row["match_refs"][0])
     return match.get("source_page") or ""
+
+
+def test_removing_one_protocol_only_removes_its_reviewed_edge():
+    carrier = json.loads((ROOT / "data/acme_basketball.json").read_text(encoding="utf-8"))
+    carrier["matches"] = [game for game in carrier["matches"]
+                          if game["source_locator"] != "topic-33381890#post4930"]
+    cup = next(row for row in build_archive(carrier)["tournaments"] if row["name"] == "Two Bunnies, One Cup")
+    assert len(cup["brackets"][0]["edges"]) == 1
+    assert cup["brackets"][0]["edges"][0]["side"] == 0

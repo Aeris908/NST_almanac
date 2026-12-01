@@ -1,5 +1,6 @@
 """Build the ACME basketball protocol archive from its normalised carrier."""
 
+import argparse
 import json
 import sys
 from html import escape
@@ -14,13 +15,16 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 CARRIER_PATH = Path("data/acme_basketball.json")
 REPORT_PATH = Path("data/acme_basketball_report.json")
+RESEARCH_PATH = Path("data/acme_tournament_research.json")
 OUTPUT_PATH = Path("acme-basketball.html")
 
 
-def build_html(carrier):
+def build_html(carrier, *, research=None):
     stats = build_statistics(carrier)
     archive = build_archive(carrier)
-    payload = {**stats, "archive": archive,
+    research = research or {}
+    annotations = {row["id"]: research[row["id"]] for row in archive["tournaments"] if row["id"] in research}
+    payload = {**stats, "archive": archive, "research": annotations,
                "matches": [game for game in carrier.get("matches", []) if not game.get("review")]}
     featured = stats.get("featured") or {}
     sides = featured.get("sides") or [[], []]
@@ -41,13 +45,20 @@ def build_html(carrier):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--aliases", type=Path, help="Use an explicit player alias JSON export instead of SQLite")
+    args = parser.parse_args()
     if not CARRIER_PATH.exists():
         sys.exit(f"{CARRIER_PATH} не найден — сначала запустите collectors/sync_acme_basketball.py")
     carrier = json.loads(CARRIER_PATH.read_text(encoding="utf-8"))
     if REPORT_PATH.exists():
         carrier["report"] = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
-    carrier["player_aliases"] = player_aliases()
-    html = build_html(carrier)
+    carrier["player_aliases"] = (json.loads(args.aliases.read_text(encoding="utf-8"))
+                                 if args.aliases else player_aliases())
+    research = json.loads(RESEARCH_PATH.read_text(encoding="utf-8"))
+    if research.get("schema_version") != 1 or research.get("discipline") != "basketball":
+        sys.exit(f"Неподдерживаемый формат: {RESEARCH_PATH}")
+    html = build_html(carrier, research=research["tournaments"])
     OUTPUT_PATH.write_text(html, encoding="utf-8")
     stats = build_statistics(carrier)["summary"]
     print(f"ACME archive written to {OUTPUT_PATH.resolve()} ({len(html) / 1024:.1f} KB) | "

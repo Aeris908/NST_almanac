@@ -49,7 +49,7 @@ const { chromium } = require('playwright');
       await page.waitForURL(origin, {timeout: 2000});
       await page.waitForFunction(() => document.activeElement.matches('#matchFeed .protocol-button'));
       assert.equal(await page.locator('#acmeSearch').inputValue(), nickname);
-      const bracket = await page.evaluate(() => ACME.archive.tournaments.find(t => t.brackets.some(b => b.mode === 'tree')).id);
+      const bracket = await page.evaluate(() => ACME.archive.tournaments.find(t => t.brackets.some(b => b.edges.length)).id);
       await page.goto(base + '#/tournament/' + encodeURIComponent(bracket) + '?view=bracket');
       const toggle = page.locator('.bracket-toggle').first();
       await open(toggle);

@@ -23,7 +23,8 @@ const { chromium } = require('playwright');
     const tree = archive.tournaments.find(row => row.name === 'Two Bunnies, One Cup');
     await page.goto(base + cup + '?view=bracket');
     await page.getByRole('tab', { name: 'Плей-офф', selected: true }).waitFor();
-    assert.equal(await page.locator('.bracket-edges path').count(), 0);
+    await page.waitForFunction(() => document.querySelectorAll('.bracket-edges path').length === 2);
+    await page.getByRole('button', { name: 'Список серий', exact: true }).click();
     const expectedLegs = tree.brackets.flatMap(group => group.rounds.flatMap(round => round.series
       .flatMap(ref => archive.series.find(series => series.ref === ref).legs.map(leg => leg.ref))));
     assert.deepEqual(await page.locator('.series-list .leg-chip').evaluateAll(nodes => nodes.map(node => node.dataset.matchRef)), expectedLegs);

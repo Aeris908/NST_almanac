@@ -207,3 +207,38 @@ def test_landing_promotes_acme_and_removes_coming_soon_placeholder():
     assert "ACME Basketball" in html
     assert "Баскетбол 2x2" not in html
     assert "3" in html
+
+
+def test_research_is_joined_by_tournament_id_and_script_escaped():
+    from build_acme_basketball_page import build_html
+    from portal.acme_archive import build_archive
+
+    data = carrier()
+    tid = build_archive(data)["tournaments"][0]["id"]
+    text = "</script><em>plain text</em>"
+    citation = {"url": "https://example.com/report", "type": "archived_wiki",
+                "archive_path": "wiki/example.html", "locator": "Final"}
+    note = {"summary_ru": text, "summary_sources": ["report"], "sources": {"report": citation},
+            "placements": [], "coverage_note_ru": "Итоги не подтверждены"}
+    html = build_html(data, research={tid: note, "orphan": note})
+    assert text not in html
+    annotations = embedded_data(html)["research"]
+    assert set(annotations) == {tid}
+    assert annotations[tid]["summary_ru"] == text
+    assert annotations[tid]["sources"]["report"]["url"] == citation["url"]
+    assert 'id="tournamentResearch"' in html
+
+
+def test_checked_in_research_covers_every_tournament_and_resolves_citations():
+    from urllib.parse import urlsplit
+
+    data = embedded_data((ROOT / "acme-basketball.html").read_text(encoding="utf-8"))
+    research = json.loads((ROOT / "data/acme_tournament_research.json").read_text(encoding="utf-8"))["tournaments"]
+    assert data["research"] == research
+    assert set(research) == {row["id"] for row in data["archive"]["tournaments"]}
+    for note in research.values():
+        groups = [note["summary_sources"], *(row["sources"] for row in note["placements"])]
+        assert all(groups)
+        for source_id in [*note.get("coverage_sources", []), *(item for group in groups for item in group)]:
+            target = urlsplit(note["sources"][source_id]["url"])
+            assert target.scheme in {"http", "https"} and target.netloc

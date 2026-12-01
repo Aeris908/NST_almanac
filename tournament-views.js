@@ -109,7 +109,9 @@
       const legs = make('div', 'series-legs');
       for (const leg of row.legs) {
         const text = `${leg.index}. ${leg.scores.join(':')}`;
-        legs.append(protocolLink(leg.ref, text, 'leg-chip') || make('span', 'leg-chip', text));
+        const link = protocolLink(leg.ref, text, 'leg-chip');
+        if (link && labels.legLabel) link.setAttribute('aria-label', labels.legLabel(leg));
+        legs.append(link || make('span', 'leg-chip', text));
       }
       article.append(head, sides, legs, make('div', 'series-aggregate', labels.aggregate(row)));
       if (!compact && row.league) article.append(make('small', '', row.league));
@@ -123,6 +125,7 @@
       const heading = make('div', 'bracket-group-head');
       heading.append(make('h4', '', name), make('span', '', links.length ? labels.tree : labels.list));
       group.append(heading, make('p', 'bracket-note', note));
+      if (labels.protocolHint) group.append(make('p', 'bracket-note', labels.protocolHint));
       const cards = new Map();
       const renderRounds = tree => {
         const container = make('div', tree ? 'bracket-board' : 'series-list');
@@ -168,13 +171,18 @@
         list.hidden = true;
         const toggle = make('button', 'protocol-button bracket-toggle', labels.list);
         toggle.type = 'button';
-        toggle.setAttribute('aria-pressed', 'false');
+        const hint = labels.scrollHint && make('p', 'bracket-note', labels.scrollHint);
+        if (!labels.showTree) toggle.setAttribute('aria-pressed', 'false');
         toggle.addEventListener('click', () => {
           list.hidden = !list.hidden;
           scroll.hidden = !list.hidden;
-          toggle.setAttribute('aria-pressed', String(!list.hidden));
+          if (labels.showTree) toggle.textContent = list.hidden ? labels.list : labels.showTree;
+          else toggle.setAttribute('aria-pressed', String(!list.hidden));
+          if (hint) hint.hidden = !list.hidden;
         });
-        group.append(toggle, scroll);
+        group.append(toggle);
+        if (hint) group.append(hint);
+        group.append(scroll);
       }
       group.append(list);
       target.append(group);

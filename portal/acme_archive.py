@@ -172,16 +172,47 @@ def _singleton_series(game):
     }
 
 
-def _bracket(series_rows):
+# Reviewed semifinal → final slots, reconstructed from these protocol pairs.
+# No other progression is inferred from participant names alone.
+_ADVANCEMENT = (
+    ("topic-33381890#post5105", "topic-33381890#post5106", 0),
+    ("topic-33381890#post4930", "topic-33381890#post5106", 1),
+    ("topic-49760776#post29710", "topic-49760776#post29728", 0),
+    ("topic-49760776#post29691", "topic-49760776#post29728", 1),
+    ("topic-40367869#post20386", "topic-40367869#post20598", 0),
+    ("topic-40367869#post20424", "topic-40367869#post20598", 1),
+)
+
+
+def _bracket(series_rows, matches_by_ref):
     rounds = OrderedDict()
     for row in series_rows:
         rounds.setdefault(row["round_order"], {"name": row["round"], "order": row["round_order"],
                                                "series": []})["series"].append(row["ref"])
-    # The current carrier records playoff rounds and results, not advancement slots.
-    return {"rounds": sorted(rounds.values(), key=lambda row: row["order"]), "edges": []}
+    by_locator = {}
+    for row in series_rows:
+        locators = {matches_by_ref[ref].get("source_locator") for ref in row["match_refs"]}
+        if len(locators) == 1:
+            by_locator.setdefault(next(iter(locators)), []).append(row)
+    edges = []
+    for start, end, side in _ADVANCEMENT:
+        sources, targets = by_locator.get(start, []), by_locator.get(end, [])
+        if len(sources) != 1 or len(targets) != 1:
+            continue
+        source, target = sources[0], targets[0]
+        if (source["round_order"] != ROUND_NAMES["1/2"][0] or
+                target["round_order"] != ROUND_NAMES["final"][0] or not source["winner"]):
+            continue
+        winner = source["winner"]["names"]
+        if start == "topic-49760776#post29710":
+            winner = ["Taeda" if name == "Таёда" else name for name in winner]
+        if _side_key(winner) == _side_key(target["sides"][side]):
+            edges.append({"from": source["ref"], "to": target["ref"], "side": side})
+    return {"rounds": sorted(rounds.values(), key=lambda row: row["order"]), "edges": edges}
 
 
 def _build_tournaments(matches, standings):
+    matches_by_ref = {game["ref"]: game for game in matches}
     grouped = OrderedDict()
     for game in matches:
         grouped.setdefault(_tournament_key(game), []).append(game)
@@ -213,7 +244,7 @@ def _build_tournaments(matches, standings):
         bracket_groups = OrderedDict()
         for row in all_series:
             bracket_groups.setdefault(row.get("league") or "Общая сетка", []).append(row)
-        brackets = [{"name": league, **_bracket(rows)} for league, rows in bracket_groups.items()]
+        brackets = [{"name": league, **_bracket(rows, matches_by_ref)} for league, rows in bracket_groups.items()]
         tournaments.append({
             "id": tournament_id, "name": name, "season": season, "kind": kind,
             "kind_label": kind_label, "formats": formats, "format_label": format_label,

@@ -498,3 +498,8 @@ a.player-entry, .match-card > a.protocol-button { display: inline-flex; align-it
   .detail-tabs { flex-wrap: wrap; }
   .detail-tabs button { padding-inline: 10px; min-height: 44px; }
 }
+
+.tournament-research { margin-bottom: 1rem; }
+.research-placements, .research-sources ol { padding-inline-start: 1.5rem; }
+.research-sources summary { cursor: pointer; }
+.research-sources blockquote { margin: .4rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }

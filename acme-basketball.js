@@ -178,13 +178,17 @@
     disposeBracket();
     const groups = tournament.brackets.map(({ name, rounds, edges }) => ({
       name, edges, // Never consume the old winner-matched `links` field.
-      note: edges?.length ? "Показаны только связи, указанные в источнике." : "Связи между раундами не подтверждены; показаны сохранённые серии.",
+      note: edges?.length ? "Переходы к финалу восстановлены по сохранённым протоколам полуфиналов и финала." : "Связи между раундами не подтверждены; показаны сохранённые серии.",
       rounds: rounds.map(round => ({ ...round, series: round.series.map(ref => seriesMap.get(ref)).filter(Boolean) })),
     }));
     disposeBracket = tournamentViews.renderBracket(byId("tournamentBracketContent"), groups, {
       protocolLink: protocolFor("bracket"), renderSide: nameLine,
       labels: {
-        tree: "Сетка", list: "Список серий", complete: "серия сохранена", partial: "неполная серия",
+        tree: "Сетка", list: "Список серий", showTree: "Показать сетку",
+        protocolHint: "Нажмите на счёт игры, чтобы открыть протокол.",
+        scrollHint: "Листайте сетку по горизонтали или откройте список.",
+        legLabel: leg => `Протокол: игра ${leg.index}, счёт ${leg.scores.join(":")}`,
+        complete: "серия сохранена", partial: "неполная серия",
         unavailable: "Данные плей-офф для этого турнира недоступны.",
         aggregate: row => row.aggregate ? `По серии ${row.aggregate.join(":")}` :
           `По сыгранным матчам ${row.wins.join(":")} · агрегат источника не подтверждён`,
@@ -368,6 +372,68 @@
       link.href = tournamentHref(row, link.dataset.matchView, link.dataset.matchRef, params);
     });
   };
+  const renderResearch = (row) => {
+    const panel = byId("tournamentResearch");
+    const note = data.research?.[row.id];
+    panel.replaceChildren();
+    panel.hidden = !note;
+    if (!note) return;
+    const cited = new Map();
+    const appendCitations = (node, ids) => {
+      for (const id of new Set(ids || [])) {
+        if (!Object.hasOwn(note.sources, id)) continue;
+        const source = note.sources[id];
+        const safeUrl = safeExternalUrl(source.url);
+        if (!safeUrl) continue;
+        if (!cited.has(id)) cited.set(id, { source, safeUrl, number: cited.size + 1 });
+        const link = make("a", "research-citation", `[${cited.get(id).number}]`);
+        link.href = safeUrl;
+        link.setAttribute("aria-label", `Источник ${cited.get(id).number}: ${source.locator || "оригинальная публикация"}`);
+        node.append(" ", link);
+      }
+    };
+    panel.append(make("h3", "", "О турнире и его итогах"));
+    const summary = make("p", "", note.summary_ru);
+    appendCitations(summary, note.summary_sources);
+    panel.append(summary);
+    if (note.placements.length) {
+      const places = make("ul", "research-placements");
+      for (const placement of note.placements) {
+        const league = placement.league ? `${placement.league} · ` : "";
+        const item = make("li", "", `${league}${placement.place}-е место — ${names(placement.participants)}`);
+        appendCitations(item, placement.sources);
+        places.append(item);
+      }
+      panel.append(places);
+    }
+    if (note.coverage_note_ru) {
+      const coverage = make("p", "panel-note", note.coverage_note_ru);
+      appendCitations(coverage, note.coverage_sources);
+      panel.append(coverage);
+    }
+    if (cited.size) {
+      const details = make("details", "research-sources"), list = make("ol");
+      details.append(make("summary", "", "Источники"), list);
+      const sourceLabels = {
+        group_topic_opening_live: "Анонс или регламент группы VK",
+        group_wall_post_cached: "Пост группы VK (архивная копия)",
+        archived_vk_match_report: "Протокол VK (архивная копия)",
+        vk_match_report_live: "Протокол в обсуждении VK",
+        archived_wiki: "Архив вики",
+      };
+      for (const { source, safeUrl } of cited.values()) {
+        const item = make("li");
+        const link = make("a", "", sourceLabels[source.type] || "Оригинальная публикация");
+        link.href = safeUrl;
+        item.append(link);
+        if (source.locator) item.append(` — ${source.locator}`);
+        if (source.evidence) item.append(make("blockquote", "", source.evidence));
+        list.append(item);
+      }
+      panel.append(details);
+    }
+  };
+
   const renderTournament = (row) => {
     tournamentMatches = row.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean);
     buildMatchFilters();
@@ -375,6 +441,7 @@
     byId("tournamentTitle").textContent = row.name;
     byId("tournamentSeason").textContent = row.season;
     byId("tournamentDescription").textContent = row.description;
+    renderResearch(row);
     const facts = byId("tournamentFacts"); facts.replaceChildren();
     row.facts.forEach((fact) => { const cell = make("div"); cell.append(make("dt", "", fact.label), make("dd", "", fact.value)); facts.append(cell); });
     byId("tournamentCoverage").textContent = `${tournamentMatches.length} матчей, ${row.stages.length} стадий и ${row.source_pages.length} исходных страниц. Даты в сохранённых источниках отсутствуют; неизвестные детали не восстанавливаются по догадке.`;

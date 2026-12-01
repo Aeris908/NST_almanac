@@ -82,6 +82,30 @@
       ],
       "placements": [
         {
+          "place": 1,
+          "participants": [
+            "Memori",
+            "Taeda"
+          ],
+          "league": null,
+          "sources": [
+            "29728",
+            "rules"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Anubis",
+            "ruby"
+          ],
+          "league": null,
+          "sources": [
+            "29728",
+            "rules"
+          ]
+        },
+        {
           "place": 3,
           "participants": [
             "Дядюшка АУ",
@@ -93,8 +117,8 @@
           ]
         }
       ],
-      "coverage": "partial",
-      "coverage_note_ru": "В финальном отчёте четыре игры, 2:2; регламент требует три победы. Первое и второе места не установлены.",
+      "coverage": "podium",
+      "coverage_note_ru": null,
       "sources": {
         "announcement": {
           "type": "group_topic_opening_live",
@@ -526,7 +550,10 @@
           "archive_path": "wiki/p53282642.html",
           "locator": "TBA"
         }
-      }
+      },
+      "coverage_sources": [
+        "wiki-gap"
+      ]
     },
     "t-tiny-toon-acme-all-stars-season-5-season-5-league-b50b4fb1": {
       "title": "Tiny Toon/ACME All-Stars Season 5",

@@ -32,8 +32,39 @@ only the children of the supplied target element.
   `null` on the diagonal, `[]` for unrecorded pairs, or ordered oriented games.
   `bracketEdges(rounds, edges)` filters supplied edges without inferring any.
 
-ACME uses original names and exact rosters for participant IDs, not aliases.
-Its current carrier has playoff rounds and recorded legs, but no explicit
-advancement slots. Older generated snapshots may have winner-matched `links`;
-ACME intentionally ignores them. The tournament Tables tab keeps published
-standings separate from the crosstable of recorded protocols.
+ACME uses exact source rosters for crosstable IDs, not aliases. Published
+standings remain separate from this index of recorded protocols. For brackets,
+`portal/acme_archive.py` carries six reviewed semifinal-to-final edges across
+Two Bunnies, One Cup and Team Seasons 4 and 5. Each edge names both archived
+protocol locators and the final slot. The generator checks those rounds and
+sides before emitting an edge; the Team 5 `Таёда`/`Taeda` spelling exception is
+scoped to its reviewed protocol. These are reconstructions from protocols,
+not published bracket graphics. Other series are shown without inferred edges.
+
+## Building without writing PostgreSQL
+
+- **Reproduce the checked-in ACME page offline:** run
+  `python build_acme_basketball_page.py --aliases data/acme_basketball_snapshot_aliases.json`.
+  The alias fixture is the public alias projection needed to preserve the
+  usability baseline, not a replacement for the live player catalog.
+- **Prepare a release with current archive edits:** in an isolated worktree,
+  start with an up-to-date SQLite schema (a disposable copy or local build).
+  Run `python db/sync.py pull --sqlite data/nst.db` with a read-only PostgreSQL
+  credential, then `python build_all.py --from-store`. The pull uses a single
+  repeatable-read, read-only PostgreSQL transaction and replaces the local
+  SQLite snapshot. `--from-store` skips the store imports; later steps can still
+  update derived local data. Do not use `push` or `init`. Keep the DB out of
+  `deploy/` and Git. The configured Vercel build already does the read-only
+  pull automatically when a database URL is configured; without it the build
+  uses repository inputs, not live edits.
+- ACME match and standings inputs are the versioned carrier/report under
+  `data/`; the page builder reads live player aliases from the pulled SQLite
+  store by default. It joins annotations from `data/acme_tournament_research.json`
+  by stable tournament ID. Record the input Git revision and SQLite snapshot
+  hash when building a release. Compare match refs, series, standings, alias
+  identities, and cited outcomes before promoting the local `deploy/` bundle.
+
+Edit the research JSON, not the generated HTML. `summary_sources`, placement
+`sources`, and optional `coverage_sources` point to entries in that tournament's
+`sources` map. Keep coverage gaps explicit. Citation targets must be absolute
+HTTP(S) URLs; quotes and labels render as text.

@@ -123,6 +123,7 @@
         <button type="button" id="tab-players" role="tab" aria-selected="false" aria-controls="tournamentPlayers" data-tab="players" tabindex="-1">Игроки</button>
       </nav>
       <div class="tab-panel active" id="tournamentOverview" data-panel="overview" role="tabpanel" aria-labelledby="tab-overview">
+        <section class="panel tournament-research" id="tournamentResearch" hidden></section>
         <div class="overview-grid">
           <section class="panel"><h3>Как устроен архив турнира</h3><p id="tournamentCoverage"></p><div id="tournamentStages"></div></section>
           <section class="panel"><h3>Последние сохранённые протоколы</h3><div class="match-feed compact-feed" id="tournamentRecent"></div></section>
@@ -140,7 +141,7 @@
         <div id="tournamentCrosstable"></div>
       </div>
       <div class="tab-panel" id="tournamentBracket" data-panel="bracket" role="tabpanel" aria-labelledby="tab-bracket" hidden>
-        <div class="section-heading"><div><p class="eyebrow">Только подтверждённые связи</p><h3>Плей-офф</h3></div><p>Если источник не сохранил всю сетку, раздел честно показывает список серий.</p></div>
+        <div class="section-heading"><div><p class="eyebrow">Только подтверждённые связи</p><h3>Плей-офф</h3></div><p>Неподтверждённые переходы не показаны. Все сохранённые серии доступны в списке.</p></div>
         <div id="tournamentBracketContent"></div>
       </div>
       <div class="tab-panel" id="tournamentPlayers" data-panel="players" role="tabpanel" aria-labelledby="tab-players" hidden>
