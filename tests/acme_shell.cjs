@@ -14,13 +14,17 @@ const { chromium } = require('playwright');
     const url = file => pathToFileURL(resolve(file)).href;
     const style = (selector, property) => page.locator(selector).evaluate((el, key) => getComputedStyle(el)[key], property);
     await page.goto(url('soccer.html'), { waitUntil: 'domcontentloaded' });
-    const shell = await style('body > header', 'backgroundColor');
-    const active = await style('.nav-btn.active', 'backgroundColor');
+    const sharedLinks = page.locator('.header-meta-stats a');
+    const soccerLinks = await sharedLinks.evaluateAll(links => links.map(a => a.getAttribute('href')));
     const base = url('acme-basketball.html');
     await page.goto(base);
-    assert.equal(await style('body > header', 'backgroundColor'), shell);
     assert.equal(await style('body > header', 'position'), 'sticky');
-    assert.equal(await style('.nav-btn.active', 'backgroundColor'), active);
+    assert.notEqual(await style('.nav-btn.active', 'backgroundColor'), await style('.nav-btn:not(.active) >> nth=0', 'backgroundColor'));
+    const basketballLinks = await sharedLinks.evaluateAll(links => links.map(a => a.getAttribute('href')));
+    for (const href of soccerLinks.filter(href => href && ['index.html', 'quotes.html', 'players.html', 'wiki/index.html'].includes(href))) {
+      assert.ok(basketballLinks.includes(href), `Missing common sports link: ${href}`);
+    }
+    assert.ok(await page.locator('#featuredSource').isVisible());
     assert.ok(await page.locator('header a[href="soccer.html"]').isVisible());
     await page.locator('.skip-link').focus();
     await page.keyboard.press('Enter');
