@@ -123,6 +123,9 @@
     if (sourceUrl) { source.target = "_blank"; source.rel = "noopener"; }
     const protocol = matchLink(game, "matches", "Протокол", "protocol-button");
     if (typeof protocolHref === "string") protocol.href = protocolHref;
+    const arrow = make("span", "", " ›");
+    arrow.setAttribute("aria-hidden", "true");
+    protocol.append(arrow);
     card.append(meta, left, score, right, protocol, source);
     return card;
   };
@@ -179,7 +182,12 @@
     const legs = make("div", "series-legs");
     row.legs.forEach((leg) => {
       const game = matchMap.get(leg.ref);
-      if (game) legs.append(matchLink(game, "bracket", `${leg.index}. ${leg.scores[0]}:${leg.scores[1]}`, "leg-chip"));
+      if (game) {
+        const score = `${leg.scores[0]}:${leg.scores[1]}`;
+        const link = matchLink(game, "bracket", `${leg.index}. ${score}`, "leg-chip");
+        link.setAttribute("aria-label", `Протокол: игра ${leg.index}, счёт ${score}`);
+        legs.append(link);
+      }
     });
     const aggregateText = row.aggregate ? `По серии ${row.aggregate[0]}:${row.aggregate[1]}` : `По сыгранным матчам ${row.wins[0]}:${row.wins[1]} · агрегат источника не подтверждён`;
     card.append(head, sides, legs, make("div", "series-aggregate", aggregateText));
@@ -195,7 +203,8 @@
       const group = make("section", "bracket-group");
       const heading = make("div", "bracket-group-head");
       heading.append(make("h4", "", bracket.name), make("span", "", bracket.mode === "tree" ? "Сетка" : "Список серий"));
-      group.append(heading, make("p", "bracket-note", bracket.note));
+      group.append(heading, make("p", "bracket-note", bracket.note),
+        make("p", "bracket-note", "Нажмите на счёт игры, чтобы открыть протокол."));
       const renderRounds = (tree, cards = new Map()) => {
         const rounds = make("div", tree ? "bracket-board" : "series-list");
         bracket.rounds.forEach(round => {
@@ -241,13 +250,14 @@
         bracketDraw.set(board, draw);
         bracketObserver.observe(board);
         list.hidden = true;
+        const hint = make("p", "bracket-note", "Листайте сетку по горизонтали или откройте список.");
         const toggle = button("Список серий", () => {
           list.hidden = !list.hidden;
           scroll.hidden = !list.hidden;
-          toggle.setAttribute("aria-pressed", String(!list.hidden));
+          toggle.textContent = list.hidden ? "Список серий" : "Показать сетку";
+          hint.hidden = !list.hidden;
         }, "protocol-button bracket-toggle");
-        toggle.setAttribute("aria-pressed", "false");
-        group.append(toggle, scroll);
+        group.append(toggle, hint, scroll);
       }
       group.append(list);
       box.append(group);
@@ -594,9 +604,14 @@
   };
 
   document.querySelectorAll("[data-close]").forEach((node) => node.addEventListener("click", () => byId(node.dataset.close).close()));
-  let protocolAddress;
+  let protocolAddress, protocolOrigin;
   byId("protocolModal").addEventListener("close", () => {
     if (!protocolAddress || location.hash !== protocolAddress || byId("protocolModal").open) return;
+    if (history.state?.acmeProtocol) {
+      protocolAddress = undefined;
+      history.back();
+      return;
+    }
     const [path, query] = protocolAddress.split("?");
     const params = new URLSearchParams(query);
     params.delete("match");
@@ -891,6 +906,27 @@
       }
     }
   };
-  window.addEventListener("hashchange", renderRoute);
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-match-ref]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.shiftKey || event.altKey || link.hash === location.hash) return;
+    event.preventDefault();
+    // Keep the real href for copying/opening in another tab. Only an in-page
+    // activation has a previous view to return to when the dialog closes.
+    protocolOrigin = { hash: location.hash, link };
+    history.pushState({ acmeProtocol: true }, "", link.hash);
+    renderRoute();
+  });
+  window.addEventListener("hashchange", () => {
+    renderRoute();
+    if (protocolOrigin && location.hash === protocolOrigin.hash) {
+      const { link } = protocolOrigin;
+      const replacement = link.isConnected && link.getClientRects().length ? link :
+        [...document.querySelectorAll(`a[data-match-ref="${CSS.escape(link.dataset.matchRef)}"]`)]
+          .find(candidate => candidate.getClientRects().length);
+      replacement?.focus();
+      protocolOrigin = undefined;
+    }
+  });
   renderRoute();
 })();

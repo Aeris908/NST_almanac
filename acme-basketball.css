@@ -377,7 +377,7 @@ body[data-discipline="basketball"] > header { background: #221e1b; border-bottom
 #copyViewStatus:empty { display: none; }
 
 /* The court is a masthead, not a landing-page splash. */
-.court-masthead { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, .7fr); gap: 24px; align-items: center; padding: clamp(22px, 3.2vw, 46px); background: #8d361e; color: #fff8eb; }
+.court-masthead { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding: clamp(16px, 2vw, 28px); background: #8d361e; color: #fff8eb; }
 .court-diagram { position: absolute; z-index: -1; width: min(60%, 730px); right: -3%; top: 50%; transform: translateY(-50%) rotate(-12deg); fill: none; stroke: #ffd1a6; stroke-width: 2; opacity: .42; pointer-events: none; }
 .court-title h2 { margin: 0; font: 700 clamp(36px, 5.2vw, 75px)/.98 var(--title); letter-spacing: -.055em; }
 .court-title .eyebrow { color: #ffe0bd; }
@@ -477,4 +477,24 @@ td { font-variant-numeric: tabular-nums; }
   .hof-panel td { white-space: normal; }
   .hof-panel td:first-child { min-width: 9em; }
   .hof-panel td:last-child a { display: block; margin-inline-end: 0; }
+}
+
+/* Put archive browsing ahead of the featured result. */
+.catalog-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 8px 0; }
+.catalog-heading .index-label { margin: 0; }
+a.player-entry, .match-card > a.protocol-button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 12px; }
+.archive-highlight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 20px; }
+.bracket-toggle, .dialog-close { min-height: 44px; }
+.dialog-close { min-width: 44px; }
+.series-legs a.leg-chip { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 650px) {
+  .header-meta-stats .meta-stat-pill { display: none; }
+  .court-title h2 { font-size: 32px; }
+  .court-title .eyebrow { display: none; }
+  .view-tools { margin-block: 0; }
+  .catalog-heading .index-label { font-size: 19px; }
+  .hub-filters input[type="search"], #playerSearch { font-size: 16px; }
+  .archive-highlight { grid-template-columns: minmax(0, 1fr); }
+  .detail-tabs { flex-wrap: wrap; }
+  .detail-tabs button { padding-inline: 10px; min-height: 44px; }
 }

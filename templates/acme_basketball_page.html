@@ -66,8 +66,23 @@
         <div class="court-title">
           <p class="eyebrow">Баскетбольный альманах / NST</p>
           <h2 id="hubTitle" tabindex="-1">Турниры ACME</h2>
-          <p>Лиги, командные турниры и кубки. В каждом турнире — матчи, исходные таблицы, плей-офф и участники.</p>
+          <p>Лиги, командные турниры и кубки ACME.</p>
         </div>
+      </div>
+      <div class="catalog-heading">
+        <h3 class="index-label">Каталог турниров</h3>
+        <a class="protocol-button player-entry" href="#/players">Найти игрока ACME</a>
+      </div>
+      <div class="filter-panel hub-filters">
+        <label class="search-field"><span>Поиск турнира</span><input id="hubSearch" type="search" placeholder="Название или сезон…" autocomplete="off"></label>
+        <label><span>Тип</span><select id="hubKind"><option value="">Все типы</option></select></label>
+        <label><span>Сезон</span><select id="hubSeason"><option value="">Все сезоны</option></select></label>
+        <label><span>Формат</span><select id="hubFormat"><option value="">Все форматы</option></select></label>
+      </div>
+      <div class="feed-toolbar"><p id="tournamentCount" role="status" aria-live="polite"></p><button type="button" id="resetHubFilters">Сбросить фильтры</button></div>
+      <div class="tournament-grid" id="tournamentGrid"></div>
+      <p class="empty-state" id="tournamentEmpty" hidden>Турниров не найдено. Измените запрос или сбросьте фильтры.</p>
+      <aside class="archive-highlight" aria-label="Сводка и матч из архива">
         <div class="hero-scoreboard">
           <p class="scoreboard-label">Матч из архива</p>
           <div class="scoreboard">
@@ -78,23 +93,13 @@
           <p class="scoreboard-meta">@@FEATURED_TOURNAMENT@@ · @@FEATURED_STAGE@@</p>
           <a class="protocol-link" id="featuredSource" href="#sources">Открыть исходный протокол <span aria-hidden="true">↗</span></a>
         </div>
-      </div>
-      <section class="archive-stats" aria-label="Сводка архива">
-        <div><strong>@@ACME_MATCHES@@</strong><span>проверенных матчей</span></div>
-        <div><strong>@@ACME_TOURNAMENTS@@</strong><span>турниров</span></div>
-        <div><strong>@@ACME_SEASONS@@</strong><span>сезонов</span></div>
-        <div><strong>@@ACME_PLAYERS@@</strong><span>ников в протоколах</span></div>
-      </section>
-      <h3 class="index-label">Каталог турниров</h3>
-      <div class="filter-panel hub-filters">
-        <label class="search-field"><span>Поиск турнира</span><input id="hubSearch" type="search" placeholder="Название или сезон…" autocomplete="off"></label>
-        <label><span>Тип</span><select id="hubKind"><option value="">Все типы</option></select></label>
-        <label><span>Сезон</span><select id="hubSeason"><option value="">Все сезоны</option></select></label>
-        <label><span>Формат</span><select id="hubFormat"><option value="">Все форматы</option></select></label>
-      </div>
-      <div class="feed-toolbar"><p id="tournamentCount" role="status" aria-live="polite"></p><button type="button" id="resetHubFilters">Сбросить фильтры</button></div>
-      <div class="tournament-grid" id="tournamentGrid"></div>
-      <p class="empty-state" id="tournamentEmpty" hidden>Турниров не найдено. Измените запрос или сбросьте фильтры.</p>
+        <section class="archive-stats" aria-label="Сводка архива">
+          <div><strong>@@ACME_MATCHES@@</strong><span>проверенных матчей</span></div>
+          <div><strong>@@ACME_TOURNAMENTS@@</strong><span>турниров</span></div>
+          <div><strong>@@ACME_SEASONS@@</strong><span>сезонов</span></div>
+          <div><strong>@@ACME_PLAYERS@@</strong><span>ников в протоколах</span></div>
+        </section>
+      </aside>
       <details class="archive-intro">
         <summary>Об архиве ACME</summary>
         <p>Турниры, полные результаты, серии и плей-офф — как в футбольном альманахе. Каждая цифра остаётся привязана к протоколу, а неизвестные личности не выдаются за подтверждённых игроков.</p>
