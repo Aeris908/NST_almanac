@@ -1,0 +1,837 @@
+{
+  "schema_version": 1,
+  "discipline": "basketball",
+  "tournaments": {
+    "t-two-bunnies-one-cup-two-bunnies-one-cup-cup-f15254be": {
+      "title": "Two Bunnies, One Cup",
+      "summary_ru": "Весной 2016 года пары соревновались в футболе и баскетболе: за группами следовали серии на выбывание.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Memori",
+            "Kunio"
+          ],
+          "league": null,
+          "sources": [
+            "5106"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Simulacrum",
+            "Palka Palych"
+          ],
+          "league": null,
+          "sources": [
+            "5106"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "BOP95",
+            "Blade"
+          ],
+          "league": null,
+          "sources": [
+            "5290"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_33381890",
+          "evidence": "Тип турнира - Групповой и на вылет\nВремя проведения - Весна 2016\nДисциплины: Футбол, Баскетбол (Регламент одинаковый)"
+        },
+        "5106": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_33381890?offset=0#post5106",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-33381890#post5106",
+          "evidence": "Финал, баскетбол.\n\nMemori & Kunio vs Simulacrum & Palka Palych - 59:50\nSimulacrum & Palka Palych vs Memori & Kunio - 60:42\nMemori & Kunio vs Simulacrum & Palka Palych - 82:50\nSimulacrum & Palka Palych vs Memori & Kunio - 62:55\nMemori & Kunio vs Simulacrum & Palka Palych - 72:42\n\nСчет в серии - 3:2 в пользу Memori & Kunio"
+        },
+        "5290": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_33381890?offset=0#post5290",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-33381890#post5290",
+          "evidence": "Баскетбол. Матчи за 3-е место.\n\nOutcast Rangers & Alpharushin vs BOP95 & Blade 59:64\nBOP95 & Blade vs Outcast Rangers & Alpharushin 79:51\nOutcast Rangers & Alpharushin vs BOP95 & Blade 75:71\nBOP95 & Blade vs Outcast Rangers & Alpharushin 85:37\n\nСчет в серии 3:1 в пользу BOP95 & Blade"
+        },
+        "rules": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_50368624",
+          "archive_path": "wiki/p50368624.html",
+          "locator": "Регламент полуфиналов и финала"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-team-season-5-team-season-5-team-d1b095d6": {
+      "title": "Tiny Toon/ACME All-Stars Team Season 5",
+      "summary_ru": "Пятый командный сезон объявили на весну–лето 2023 года: футбол и баскетбол, группы и плей-офф.",
+      "summary_sources": [
+        "announcement",
+        "wall-announcement"
+      ],
+      "placements": [
+        {
+          "place": 3,
+          "participants": [
+            "Дядюшка АУ",
+            "Jamlight"
+          ],
+          "league": null,
+          "sources": [
+            "bronze"
+          ]
+        }
+      ],
+      "coverage": "partial",
+      "coverage_note_ru": "В финальном отчёте четыре игры, 2:2; регламент требует три победы. Первое и второе места не установлены.",
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_49760776",
+          "evidence": "Тип турнира - групповой этап + плей-офф\nВремя проведения - весна - лето 2023\nДисциплины: футбол, баскетбол."
+        },
+        "wall-announcement": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_46973",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "46973",
+          "evidence": "Объявляется набор участников на пятый сезон командного турнира по игре Tiny Toon ACME All Stars!"
+        },
+        "29728": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_49760776?offset=0#post29728",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-49760776#post29728",
+          "evidence": "Баскетбол, финал\n\nMemori & Taeda vs Anubis & ruby - 84:70\nAnubis & ruby vs Memori & Taeda - 70:62\nMemori & Taeda vs Anubis & ruby - 73:70\nAnubis & ruby vs Memori & Taeda - 61:80"
+        },
+        "rules": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_53626658",
+          "archive_path": "wiki/p53626658.html",
+          "locator": "Серии до 3 побед; при 2:2 предусмотрена пятая игра."
+        },
+        "bronze": {
+          "type": "vk_match_report_live",
+          "url": "https://m.vk.ru/topic-66162180_49760776?offset=40",
+          "locator": "22 Jul 2023, Memori New",
+          "evidence": "Баскетбол, игра за бронзу\nUcdo153b & Bender vs Дядюшка АУ & Jamlight - 68:64\nДядюшка АУ & Jamlight vs Ucdo153b & Bender - 75:70\nUcdo153b & Bender vs Дядюшка АУ & Jamlight - 61:74\nДядюшка АУ & Jamlight vs Ucdo153b & Bender - 85:64"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-team-season-4-team-season-4-team-471d88df": {
+      "title": "Tiny Toon/ACME All-Stars Team Season 4",
+      "summary_ru": "Четвёртый командный сезон объявили на июнь–сентябрь 2019 года: футбол и баскетбол, группы и плей-офф.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Blade",
+            "ЕвроЦент"
+          ],
+          "league": null,
+          "sources": [
+            "20598"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Memori",
+            "REAL STEEL"
+          ],
+          "league": null,
+          "sources": [
+            "20598"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Bender",
+            "Кирпич57"
+          ],
+          "league": null,
+          "sources": [
+            "20469"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_40367869",
+          "evidence": "Тип турнира - групповой этап + плей-офф\nВремя проведения - июнь - сентябрь 2019\nДисциплины: футбол, баскетбол."
+        },
+        "20598": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_40367869?offset=0#post20598",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-40367869#post20598",
+          "evidence": "Баскетбол, финал\nBlade & ЕвроЦент vs Memori & REAL STEEL - 71:60\nMemori & REAL STEEL vs Blade & ЕвроЦент - 54:63\nBlade & ЕвроЦент vs Memori & REAL STEEL - 75:62"
+        },
+        "20469": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_40367869?offset=0#post20469",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-40367869#post20469",
+          "evidence": "Баскетбол, матч за 3-е место\nBender и Кирпич57 VS дядюшка АУ и Ucdo153b 3:0 (73-72, 81-75, 86-66) \nhttps://www.youtube.com/watch?v=E0lvbiwuNLg"
+        }
+      }
+    },
+    "t-acme-team-season-3-team-season-3-team-3e2970f6": {
+      "title": "ACME Team Season 3",
+      "summary_ru": "Третий командный сезон прошёл с октября 2017 по январь 2018 года. Пары формировали драфтом; в баскетболе выступили восемь команд.",
+      "summary_sources": [
+        "announcement",
+        "wall-announcement",
+        "wall-results"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "IMPACT",
+            "Romario777"
+          ],
+          "league": null,
+          "sources": [
+            "wall-results"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Плюха",
+            "Евроцент"
+          ],
+          "league": null,
+          "sources": [
+            "wall-results"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Memori",
+            "ucdo153b"
+          ],
+          "league": null,
+          "sources": [
+            "wall-results"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_36041067",
+          "evidence": "Тип турнира - Лига + Плей - Офф\nВремя проведения - октябрь - декабрь 2017\nДисциплины: Командный футбол, Командный баскетбол."
+        },
+        "wall-announcement": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_9238",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "9238",
+          "evidence": "Объявляется набор участников на 3-й командный турнир по Tiny Toon Adventures: ACME All Stars (Sega Mega Drive / Genesis)!"
+        },
+        "wall-results": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_10696",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "10696",
+          "evidence": [
+            "1) В турнире приняли участие 10 уникальных команд (рекордные 20 участников для игровых дисциплин в АКМЕ), 7 из которых участвовали в обеих дисциплинах, 2 только в футболе и одна играла только в баскетбол. Итого: 9 команд в футбольном турнире и 8 команд в баскетбольном.",
+            "2) Основным принципом формирования команд стал драфт, целью которого было так свести участников, чтобы все команды получились максимально близкими по классу. Да, идеально не получилось, но все же по сравнению с предыдущими двумя сезонами (в которых, скажем, 2 топа уничтожали двух новичков) матчи стали гораздо более ровными как по счету, так и по содержанию. Приведенная после окончания группового этапа статистика это только подтвержает: упорность борьбы что на футбольном поле, что на баскетбольной площадке увеличилась в 1.5-2 раза!",
+            "8) Ложка дегтя: турнир шел 3 месяца (с 23 октября 2017 г. по 22 января 2018 г.). Конечно, частично в такой задержке вина новогодних праздников. Но в целом, да, согласен, при особом желании и упорстве можно было уложиться и 2017-м годом.",
+            "1-е место: [id110971889|IMPACT] & [id62086403|Romario777]",
+            "2-е место: [id5806944|Плюха] & [id395933655|Евроцент]",
+            "3-е место: [id286855730|Memori] & [id331071448|ucdo153b]"
+          ]
+        },
+        "wiki-results": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_52086209",
+          "archive_path": "wiki/p52086209.html",
+          "locator": "Финал; серия за 3-е место"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-10-season-10-league-04bfd34a": {
+      "title": "Tiny Toon/ACME All-Stars Season 10",
+      "summary_ru": "Юбилейный десятый сольный сезон открыли осенью 2025 года. В баскетболе и футболе за группами следовал плей-офф; в программе был и боулинг.",
+      "summary_sources": [
+        "announcement",
+        "wall-announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Mafia"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "33410"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Дядюшка АУ"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "33410"
+          ]
+        },
+        {
+          "place": 1,
+          "participants": [
+            "ucdo153b"
+          ],
+          "league": "Средняя лига",
+          "sources": [
+            "33407"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Devil_K17"
+          ],
+          "league": "Средняя лига",
+          "sources": [
+            "33407"
+          ]
+        }
+      ],
+      "coverage": "partial",
+      "coverage_note_ru": "Бронза обеих лиг не подтверждена.",
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_54955233",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения – осень 2025\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "33410": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_54955233?offset=0#post33410",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-54955233#post33410",
+          "evidence": "Футбол, высшая лига, бронза\nMafia vs Дядюшка АУ - 3:1\n\nБаскетбол, высшая лига, финал\nMafia vs Дядюшка АУ - 3:0"
+        },
+        "33407": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_54955233?offset=0#post33407",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-54955233#post33407",
+          "evidence": "баскетбол, средняя, финал\nDevil_K17 vs ucdo153b - 2:3"
+        },
+        "wall-announcement": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_52815",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "52815",
+          "evidence": "Открывается регистрация на юбилейный десятый сезон регулярного сольного чемпионата по Tiny Toon Adventures ACME All-Stars!"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-9-season-9-league-60c21368": {
+      "title": "Tiny Toon/ACME All-Stars Season 9",
+      "summary_ru": "Весной 2024 года стартовал девятый сольный сезон: футбол, баскетбол и боулинг. В баскетболе за групповым этапом следовал плей-офф.",
+      "summary_sources": [
+        "announcement",
+        "wall-announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Дядюшка АУ"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "31613"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Memori"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "31613"
+          ]
+        }
+      ],
+      "coverage": "partial",
+      "coverage_note_ru": "Итог средней лиги и бронза высшей не подтверждены.",
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_50527676",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения – весна 2024\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "31613": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_50527676?offset=0#post31613",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-50527676#post31613",
+          "evidence": "Баскетбол, финал, вышка\nMemori vs Дядюшка АУ - 75:79\nДядюшка АУ vs Memori - 97:72\nMemori vs Дядюшка АУ - 83:81\nДядюшка АУ vs Memori - 88:86"
+        },
+        "wall-announcement": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_48399",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "48399",
+          "evidence": "Открывается регистрация на 9 сезон регулярного сольного чемпионата по Tiny Toon Adventures ACME All-Stars!"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-8-season-8-league-27248506": {
+      "title": "Tiny Toon/ACME All-Stars Season 8",
+      "summary_ru": "Восьмой сольный сезон объявили на осень 2022 — зиму 2023 года. Баскетбол и футбол шли по схеме «группы и плей-офф», боулинг начинался с квалификации.",
+      "summary_sources": [
+        "announcement",
+        "wall-announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Memori"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "28822"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Дядюшка АУ"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "28822"
+          ]
+        }
+      ],
+      "coverage": "partial",
+      "coverage_note_ru": "Итог средней лиги и бронза высшей не подтверждены.",
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_49501162",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения – осень 2022 - зима 2023\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "28822": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_49501162?offset=0#post28822",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-49501162#post28822",
+          "evidence": "Баскетбол, высшая лига, финал\nMemori vs Дядюшка АУ - 91:77\nДядюшка АУ vs Memori - 74:87\nMemori vs Дядюшка АУ - 89:81"
+        },
+        "wall-announcement": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_43383",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "43383",
+          "evidence": "Объявляется регистрация на восьмой сезон турнира по Tiny Toon Adventures ACME All-Stars!"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-7-season-7-league-91903d48": {
+      "title": "Tiny Toon/ACME All-Stars Season 7",
+      "summary_ru": "Весенний сезон 2021 года включал футбол, баскетбол и боулинг. В баскетболе после группового этапа играли на выбывание.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "IMPACT"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "25433"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Blade"
+          ],
+          "league": "Высшая лига",
+          "sources": [
+            "25433"
+          ]
+        }
+      ],
+      "coverage": "partial",
+      "coverage_note_ru": "Итог средней лиги и бронза высшей не подтверждены.",
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_47256293",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения – весна 2021\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "25433": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_47256293?offset=0#post25433",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-47256293#post25433",
+          "evidence": "Баскетбол, высшая лига, финал\nBlade vs IMPACT - 95:89\nIMPACT vs Blade - 79:66\nBlade vs IMPACT - 84:81\nIMPACT vs Blade - 86:80\nIMPACT vs Blade - 97:89"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-6-season-6-league-fe0323bf": {
+      "title": "Tiny Toon/ACME All-Stars Season 6",
+      "summary_ru": "Шестой сольный сезон объявили на ноябрь 2019 — январь 2020 года. В баскетболе и футболе за группами следовал плей-офф, а боулинг начинался с квалификации.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [],
+      "coverage": "unverified",
+      "coverage_note_ru": "В импортированном баскетбольном протоколе есть полуфиналы, но нет финала; итоговые места не подтверждены.",
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_40818070",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения - ноябрь 2019 - январь 2020\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "wiki-gap": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_53282642",
+          "archive_path": "wiki/p53282642.html",
+          "locator": "TBA"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-5-season-5-league-b50b4fb1": {
+      "title": "Tiny Toon/ACME All-Stars Season 5",
+      "summary_ru": "Пятый сольный сезон объявили на сентябрь–декабрь 2018 года. В баскетболе и футболе играли в группах и плей-офф, в боулинге — сначала в квалификации.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Blade"
+          ],
+          "league": null,
+          "sources": [
+            "18075"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "IMPACT"
+          ],
+          "league": null,
+          "sources": [
+            "18075"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Memori"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_39343745",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения - сентябрь - декабрь 2018\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "18075": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_39343745?offset=0#post18075",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-39343745#post18075",
+          "evidence": "Баскетбол, финал.\nBlade vs IMPACT - 74:60\nIMPACT vs Blade - 74:46\nBlade vs IMPACT - 74:69\nIMPACT vs Blade - 71:74"
+        },
+        "wiki-results": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_52750753",
+          "archive_path": "wiki/p52750753.html",
+          "locator": "Финал; серия за 3-е место (в пятой игре 78:78, 12:24 ОТ)"
+        }
+      }
+    },
+    "t-acme-season-5-season-5-league-5181b9bc": {
+      "title": "ACME Season 5",
+      "summary_ru": "Пятый сольный сезон объявили на сентябрь–декабрь 2018 года. В баскетболе и футболе играли в группах и плей-офф, в боулинге — сначала в квалификации.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Blade"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "IMPACT"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Memori"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_39343745",
+          "evidence": "Тип турнира - групповой этап + плей-офф (футбол, баскетбол), квалификация + плей-офф (боулинг)\nВремя проведения - сентябрь - декабрь 2018\nДисциплины: футбол, баскетбол, боулинг."
+        },
+        "wiki-results": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_52750753",
+          "archive_path": "wiki/p52750753.html",
+          "locator": "Финал; серия за 3-е место (в пятой игре 78:78, 12:24 ОТ)"
+        }
+      }
+    },
+    "t-tiny-toon-acme-all-stars-season-4-season-4-league-e24e553c": {
+      "title": "Tiny Toon/ACME All-Stars Season 4",
+      "summary_ru": "Четвёртый сольный сезон объявили на апрель–июнь 2017 года. В программе были футбол и баскетбол; за лигой следовал плей-офф.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Blade"
+          ],
+          "league": null,
+          "sources": [
+            "11538"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Memori"
+          ],
+          "league": null,
+          "sources": [
+            "11538"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Palka Palych"
+          ],
+          "league": null,
+          "sources": [
+            "11568"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_35000482",
+          "evidence": "Тип турнира - Лига + Плей-офф\nВремя проведения - апрель-июнь 2017\nДисциплины: Футбол, Баскетбол (сольные)."
+        },
+        "11538": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_35000482?offset=0#post11538",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-35000482#post11538",
+          "evidence": "Баскетбол. Финал.\nMemori vs Blade 2:3 (64:63, 70:97, 90:67, 60:83, 77:85)"
+        },
+        "11568": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_35000482?offset=0#post11568",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-35000482#post11568",
+          "evidence": "Баскетбол. Серия за 3-е место.\nPalka Palych - ISLAMBOLT PORNCE 3:0 (88:42, 101:52, 97:56)"
+        }
+      }
+    },
+    "t-acme-season-4-season-4-league-5df0747b": {
+      "title": "ACME Season 4",
+      "summary_ru": "Четвёртый сольный сезон объявили на апрель–июнь 2017 года. В программе были футбол и баскетбол; за лигой следовал плей-офф.",
+      "summary_sources": [
+        "announcement"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Blade"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Memori"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Palka Palych"
+          ],
+          "league": null,
+          "sources": [
+            "wiki-results"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_35000482",
+          "evidence": "Тип турнира - Лига + Плей-офф\nВремя проведения - апрель-июнь 2017\nДисциплины: Футбол, Баскетбол (сольные)."
+        },
+        "wiki-results": {
+          "type": "archived_wiki",
+          "url": "https://vk.com/page-66162180_51639594",
+          "archive_path": "wiki/p51639594.html",
+          "locator": "Финал; серия за 3-е место"
+        }
+      }
+    },
+    "t-acme-cup-season-1-acme-cup-season-1-cup-5a0bf81a": {
+      "title": "ACME Cup Season 1",
+      "summary_ru": "Первый Кубок ACME прошёл весной 2019 года по футболу и баскетболу с двойным выбыванием. Баскетбольный финал решился броском с сиреной в пятой игре (81:80).",
+      "summary_sources": [
+        "announcement",
+        "wall-results"
+      ],
+      "placements": [
+        {
+          "place": 1,
+          "participants": [
+            "Blade"
+          ],
+          "league": null,
+          "sources": [
+            "wall-results"
+          ]
+        },
+        {
+          "place": 2,
+          "participants": [
+            "Palka Palych"
+          ],
+          "league": null,
+          "sources": [
+            "wall-results"
+          ]
+        },
+        {
+          "place": 3,
+          "participants": [
+            "Outlaw777"
+          ],
+          "league": null,
+          "sources": [
+            "wall-results"
+          ]
+        }
+      ],
+      "coverage": "podium",
+      "coverage_note_ru": null,
+      "sources": {
+        "announcement": {
+          "type": "group_topic_opening_live",
+          "url": "https://m.vk.ru/topic-66162180_40171359",
+          "evidence": "* Тип турнира - Full Double Elimination\n* Время проведения - апрель - май 2019"
+        },
+        "wall-results": {
+          "type": "group_wall_post_cached",
+          "url": "https://vk.com/wall-66162180_16939",
+          "archive_path": "wall_tournaments_posts.json",
+          "locator": "16939",
+          "evidence": [
+            "🥉 [id62086403|Outlaw777]. Продемонстрировал высокий исполнительский класс, пройдясь по многим соперникам в нижней сетке. Победил Бадыча (Секса), что, по сути, определило его попадание в тройку. В финале лузеров против меня сражался как лев, но все же уступил. Тем не менее, стоит отметить как Ромарио (Аутлоу) здорово спрогрессировал в баскете за последние турниры. Поздравляю!",
+            "🥈 [id9313314|Palka Palych]. Сложно. Сложно. По сути, сделал то, что и должен был сделать (если брать задачу минимум). Задачу максимум (обыграть Блейда) не выполнил. В финале виннеров провалился, проиграв серию со счетом 0:3. В главном финале был очень близок к победе, но снова, как и в футболе, последние секунды сыграли не за меня. Тренироваться надо больше, а не организаторскими делами заниматься)",
+            "🥇 [id5806944|Blade]. Действующий чемпион по баскетболу уверенно обыграл всех своих соперников по сетке. Единственная сложная встреча ожидала его в финале, который он затащил на волоске трехочковым броском одновременно с сиреной 81:80 в 5-м решающем матче. Эпичненько было) Поздравляю с очередным золотом! Так держать!"
+          ]
+        },
+        "19689": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_40171359?offset=0#post19689",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-40171359#post19689",
+          "evidence": "Баскетбол. Финал\nBlade vs Palka Palych 3:2 (89:65, 75:76, 83:76, 60:85, 81:80)"
+        },
+        "19675": {
+          "type": "archived_vk_match_report",
+          "url": "https://vk.com/topic-66162180_40171359?offset=0#post19675",
+          "archive_path": "data/acme_basketball.json",
+          "locator": "topic-40171359#post19675",
+          "evidence": "Баскетбол. Финал лузеров\nPalka Palych vs Outlaw777 3:0 (86:78, 78:64, 74:65)"
+        }
+      }
+    }
+  }
+}
