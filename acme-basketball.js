@@ -168,104 +168,49 @@
     if (!box.children.length) box.append(make("p", "empty-state", "Для этого турнира исходные таблицы не сохранились."));
   };
 
-  const seriesCard = (row, compact) => {
-    const card = make("article", "series-card");
-    card.dataset.seriesRef = row.ref;
-    const head = make("div", "series-head");
-    head.append(make("span", "", row.round), make("span", "", row.complete ? "серия сохранена" : "неполная серия"));
-    const sides = make("div", "series-sides");
-    row.sides.forEach((side, index) => {
-      const sideBox = make("div", `series-side${row.winner?.side === index ? " winner" : ""}`);
-      sideBox.append(nameLine(side), make("b", "", row.wins[index]));
-      sides.append(sideBox);
-    });
-    const legs = make("div", "series-legs");
-    row.legs.forEach((leg) => {
-      const game = matchMap.get(leg.ref);
-      if (game) {
-        const score = `${leg.scores[0]}:${leg.scores[1]}`;
-        const link = matchLink(game, "bracket", `${leg.index}. ${score}`, "leg-chip");
-        link.setAttribute("aria-label", `Протокол: игра ${leg.index}, счёт ${score}`);
-        legs.append(link);
-      }
-    });
-    const aggregateText = row.aggregate ? `По серии ${row.aggregate[0]}:${row.aggregate[1]}` : `По сыгранным матчам ${row.wins[0]}:${row.wins[1]} · агрегат источника не подтверждён`;
-    card.append(head, sides, legs, make("div", "series-aggregate", aggregateText));
-    if (!compact && row.league) card.append(make("small", "", row.league));
-    return card;
+  const tournamentViews = globalThis.TournamentViews;
+  const protocolFor = view => (ref, label, cls) => {
+    const game = matchMap.get(ref);
+    return game ? matchLink(game, view, label, cls) : null;
   };
+  let disposeBracket = () => {};
   const renderBracket = (tournament) => {
-    const box = byId("tournamentBracketContent");
-    bracketObserver.disconnect();
-    box.replaceChildren();
-    if (!tournament.brackets.length) { box.append(make("p", "empty-state", "В сохранённых протоколах нет плей-офф.")); return; }
-    tournament.brackets.forEach((bracket) => {
-      const group = make("section", "bracket-group");
-      const heading = make("div", "bracket-group-head");
-      heading.append(make("h4", "", bracket.name), make("span", "", bracket.mode === "tree" ? "Сетка" : "Список серий"));
-      group.append(heading, make("p", "bracket-note", bracket.note),
-        make("p", "bracket-note", "Нажмите на счёт игры, чтобы открыть протокол."));
-      const renderRounds = (tree, cards = new Map()) => {
-        const rounds = make("div", tree ? "bracket-board" : "series-list");
-        bracket.rounds.forEach(round => {
-          const column = make("section", tree ? "bracket-round" : "series-round");
-          column.append(make("h5", "", round.name));
-          round.series.forEach(ref => {
-            const card = seriesCard(seriesMap.get(ref), tree);
-            cards.set(ref, card);
-            column.append(card);
-          });
-          rounds.append(column);
-        });
-        return rounds;
-      };
-      const list = renderRounds(false);
-      if (bracket.mode === "tree") {
-        const cards = new Map(), board = renderRounds(true, cards);
-        const scroll = make("div", "bracket-scroll");
-        scroll.tabIndex = 0;
-        scroll.setAttribute("role", "region");
-        scroll.setAttribute("aria-label", `Сетка: ${bracket.name}`);
-        scroll.append(board);
-        const svg = svgElement("svg");
-        svg.setAttribute("class", "bracket-edges");
-        svg.setAttribute("aria-hidden", "true");
-        board.append(svg);
-        const draw = () => {
-          if (!board.clientWidth) return;
-          const origin = board.getBoundingClientRect();
-          svg.replaceChildren(...bracket.links.map(({ from, to, side }) => {
-            const start = cards.get(from).querySelector(".series-side.winner");
-            const end = cards.get(to).querySelectorAll(".series-side")[side];
-            const a = start.getBoundingClientRect(), b = end.getBoundingClientRect();
-            const x = cards.get(from).getBoundingClientRect().right - origin.left;
-            const targetX = cards.get(to).getBoundingClientRect().left - origin.left;
-            const y = a.top + a.height / 2 - origin.top, targetY = b.top + b.height / 2 - origin.top;
-            const mid = (x + targetX) / 2;
-            const path = svgElement("path");
-            path.setAttribute("d", `M ${x} ${y} H ${mid} V ${targetY} H ${targetX}`);
-            return path;
-          }));
-        };
-        bracketDraw.set(board, draw);
-        bracketObserver.observe(board);
-        list.hidden = true;
-        const hint = make("p", "bracket-note", "Листайте сетку по горизонтали или откройте список.");
-        const toggle = button("Список серий", () => {
-          list.hidden = !list.hidden;
-          scroll.hidden = !list.hidden;
-          toggle.textContent = list.hidden ? "Список серий" : "Показать сетку";
-          hint.hidden = !list.hidden;
-        }, "protocol-button bracket-toggle");
-        group.append(toggle, hint, scroll);
-      }
-      group.append(list);
-      box.append(group);
+    disposeBracket();
+    const groups = tournament.brackets.map(({ name, rounds, edges }) => ({
+      name, edges, // Never consume the old winner-matched `links` field.
+      note: edges?.length ? "Показаны только связи, указанные в источнике." : "Связи между раундами не подтверждены; показаны сохранённые серии.",
+      rounds: rounds.map(round => ({ ...round, series: round.series.map(ref => seriesMap.get(ref)).filter(Boolean) })),
+    }));
+    disposeBracket = tournamentViews.renderBracket(byId("tournamentBracketContent"), groups, {
+      protocolLink: protocolFor("bracket"), renderSide: nameLine,
+      labels: {
+        tree: "Сетка", list: "Список серий", complete: "серия сохранена", partial: "неполная серия",
+        unavailable: "Данные плей-офф для этого турнира недоступны.",
+        aggregate: row => row.aggregate ? `По серии ${row.aggregate.join(":")}` :
+          `По сыгранным матчам ${row.wins.join(":")} · агрегат источника не подтверждён`,
+      },
     });
   };
-  const svgElement = tag => document.createElementNS("http://www.w3.org/2000/svg", tag);
-  const bracketDraw = new WeakMap();
-  const bracketObserver = new ResizeObserver(entries => entries.forEach(({ target }) => bracketDraw.get(target)()));
+  const renderCrosstable = (target, matches) => {
+    const participants = new Map();
+    const games = matches.filter(game => game.scores?.length === 2).flatMap(game => {
+      const sides = game.sides.map(side => JSON.stringify([...side].sort()));
+      if (sides[0] === sides[1]) return [];
+      sides.forEach((id, i) => { if (!participants.has(id)) participants.set(id, { id, label: names(game.sides[i]) }); });
+      const marker = [game.technical && "тех.", game.phase === "overtime" && "ОТ"].filter(Boolean).join(" · ");
+      return [{ ref: game.ref, sides, scores: effectiveScores(game), marker }];
+    });
+    tournamentViews.renderCrosstable(target, {
+      participants: [...participants.values()].sort((a, b) => a.label.localeCompare(b.label, "ru")), games,
+    }, {
+      protocolLink: protocolFor("tables"),
+      labels: {
+        caption: "Кросс-таблица: счёт со стороны строки", rowHeader: "Участник / соперник",
+        diagonal: "Не применимо", unrecorded: "Нет записи", protocol: "Протокол",
+        unavailable: "Сохранённых результатов для кросс-таблицы нет.",
+      },
+    });
+  };
 
   const playerCard = (row) => {
     const card = make("article", "player-card");
@@ -341,6 +286,8 @@
   fillSelect(byId("hubSeason"), seasons);
   fillSelect(byId("hubFormat"), formats, formats.map(formatName));
   const selectTab = (name) => {
+    const matrix = byId("tournamentCrosstable");
+    if (name === "tables" && !matrix.children.length) renderCrosstable(matrix, tournamentMatches);
     byId("tournamentTabs").querySelectorAll("button").forEach((tab) => {
       const active = tab.dataset.tab === name;
       tab.classList.toggle("active", active);
@@ -437,6 +384,7 @@
     byId("tournamentRecent").replaceChildren(...tournamentMatches.slice(0, 6).map(matchCard));
 
     renderStandings("tournamentTablesContent", row.standing_refs);
+    byId("tournamentCrosstable").replaceChildren();
     renderBracket(row);
     renderPlayers("tournamentPlayersContent", row.player_names.map(findPlayer).filter(Boolean));
   };

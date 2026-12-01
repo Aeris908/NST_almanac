@@ -64,9 +64,7 @@ def _leg_scores(game, sides):
     return scores
 
 
-def _side_key(side, identities=None):
-    if identities:
-        return tuple(sorted(identities.get(_fold(name), name) for name in side))
+def _side_key(side):
     return tuple(sorted(side))
 
 
@@ -174,54 +172,16 @@ def _singleton_series(game):
     }
 
 
-def _bracket(series_rows, identities=None):
+def _bracket(series_rows):
     rounds = OrderedDict()
     for row in series_rows:
         rounds.setdefault(row["round_order"], {"name": row["round"], "order": row["round_order"],
                                                "series": []})["series"].append(row["ref"])
-    ordered = sorted(rounds.values(), key=lambda row: row["order"])
-    main = [row for row in ordered if row["order"] != ROUND_NAMES["third"][0]]
-    by_ref = {row["ref"]: row for row in series_rows}
-    links = []
-    complete = len(main) >= 2
-    previous = []
-    for round_row in main:
-        current = [by_ref[ref] for ref in round_row["series"]]
-        if not all(row["complete"] and row["winner"] for row in current):
-            complete = False
-            break
-        if previous:
-            winners = {_side_key(row["winner"]["names"], identities): row["ref"] for row in previous}
-            if len(winners) != len(previous):
-                complete = False
-                break
-            consumed = []
-            for row in current:
-                for side_index, side in enumerate(row["sides"]):
-                    source = winners.get(_side_key(side, identities))
-                    if not source:
-                        complete = False
-                        break
-                    links.append({"from": source, "to": row["ref"], "side": side_index})
-                    consumed.append(_side_key(side, identities))
-                if not complete:
-                    break
-            if not complete or len(consumed) != len(set(consumed)) or set(consumed) != set(winners):
-                complete = False
-                break
-        previous = current
-    if not complete:
-        links = []
-    return {
-        "mode": "tree" if complete else "list",
-        "rounds": ordered,
-        "links": links,
-        "note": ("Связь раундов восстановлена по победителям сохранённых серий." if complete else
-                 "Связь раундов восстановлена не полностью; показаны сохранённые серии без выдуманных пар."),
-    }
+    # The current carrier records playoff rounds and results, not advancement slots.
+    return {"rounds": sorted(rounds.values(), key=lambda row: row["order"]), "edges": []}
 
 
-def _build_tournaments(matches, standings, identities=None):
+def _build_tournaments(matches, standings):
     grouped = OrderedDict()
     for game in matches:
         grouped.setdefault(_tournament_key(game), []).append(game)
@@ -253,7 +213,7 @@ def _build_tournaments(matches, standings, identities=None):
         bracket_groups = OrderedDict()
         for row in all_series:
             bracket_groups.setdefault(row.get("league") or "Общая сетка", []).append(row)
-        brackets = [{"name": league, **_bracket(rows, identities)} for league, rows in bracket_groups.items()]
+        brackets = [{"name": league, **_bracket(rows)} for league, rows in bracket_groups.items()]
         tournaments.append({
             "id": tournament_id, "name": name, "season": season, "kind": kind,
             "kind_label": kind_label, "formats": formats, "format_label": format_label,
@@ -328,7 +288,7 @@ def build_archive(carrier):
     matches = [game for game in carrier.get("matches", []) if not game.get("review")]
     aliases = carrier.get("player_aliases") or {}
     identities = _identity_index(aliases)
-    tournaments = _build_tournaments(matches, carrier.get("standings", []), identities)
+    tournaments = _build_tournaments(matches, carrier.get("standings", []))
     series = []
     for tournament in tournaments:
         tournament_matches = [game for game in matches if _tournament_id(game) == tournament["id"]]

@@ -179,10 +179,20 @@ def test_acme_page_escapes_source_text_inside_json():
     assert embedded_data(page)["matches"][0]["source_text"] == hostile
 
 
-def test_acme_page_and_assets_are_in_build_bundle():
+def test_acme_page_and_assets_are_in_build_bundle(tmp_path, monkeypatch):
     assert "build_acme_basketball_page.py" in dict(build_all.BUILDERS).values()
     assert "acme-basketball.html" in build_all.PAGES
     assert {"archive-shell.css", "acme-basketball.css", "acme-basketball.js"} <= set(build_all.ASSETS)
+    source, output = tmp_path / "source", tmp_path / "output"
+    source.mkdir()
+    assets = ("tournament-views.js", "tournament-views.css")
+    for asset in assets:
+        (source / asset).write_bytes((ROOT / asset).read_bytes())
+    monkeypatch.setattr(build_all, "ROOT", source)
+    monkeypatch.setattr(build_all, "DEPLOY_DIR", output)
+    build_all.copy_to_deploy()
+    for asset in assets:
+        assert (output / asset).read_bytes() == (ROOT / asset).read_bytes()
 
 
 def test_landing_promotes_acme_and_removes_coming_soon_placeholder():

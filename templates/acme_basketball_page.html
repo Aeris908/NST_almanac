@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="audio-player.css">
   <link rel="stylesheet" href="archive-shell.css">
+  <link rel="stylesheet" href="tournament-views.css">
   <link rel="stylesheet" href="acme-basketball.css">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
@@ -136,6 +137,7 @@
       <div class="tab-panel" id="tournamentTables" data-panel="tables" role="tabpanel" aria-labelledby="tab-tables" hidden>
         <div class="section-heading"><div><p class="eyebrow">Отдельный источник</p><h3>Турнирные таблицы</h3></div><p>Таблицы показаны так, как опубликованы, и не пересчитаны из матчей.</p></div>
         <div id="tournamentTablesContent"></div>
+        <div id="tournamentCrosstable"></div>
       </div>
       <div class="tab-panel" id="tournamentBracket" data-panel="bracket" role="tabpanel" aria-labelledby="tab-bracket" hidden>
         <div class="section-heading"><div><p class="eyebrow">Только подтверждённые связи</p><h3>Плей-офф</h3></div><p>Если источник не сохранил всю сетку, раздел честно показывает список серий.</p></div>
@@ -231,6 +233,7 @@
   <dialog id="protocolModal" class="acme-dialog" aria-labelledby="protocolTitle"><button type="button" class="dialog-close" data-close="protocolModal" aria-label="Закрыть протокол">✕</button><div id="protocolBody"></div></dialog>
   <dialog id="playerModal" class="acme-dialog player-dialog" aria-labelledby="playerModalTitle"><button type="button" class="dialog-close" data-close="playerModal" aria-label="Закрыть досье">✕</button><div id="playerModalBody"></div></dialog>
   <script>const ACME = @@ACME_JSON@@;</script>
+  <script src="tournament-views.js"></script>
   <script src="acme-basketball.js"></script>
   <script src="audio/playlist-manifest.js"></script>
   <script src="audio-player.js"></script>
