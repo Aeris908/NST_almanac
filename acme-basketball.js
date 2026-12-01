@@ -631,16 +631,96 @@
     byId("matchCount").textContent = `${rows.length} матчей · показаны все`;
     byId("emptyState").hidden = rows.length !== 0; byId("matchFeed").hidden = rows.length === 0;
   };
-  const leaders = byId("leadersBody");
-  (data.leaders || []).slice(0, 12).forEach((row, index) => {
-    const tr = make("tr");
-    [index + 1, row.player, row.matches, row.wins, row.losses, row.points_for, `${row.point_diff > 0 ? "+" : ""}${row.point_diff}`].forEach((value, cellIndex) => {
-      const td = make("td", cellIndex === 0 ? "leader-rank" : "", value);
-      if (cellIndex === 1) td.replaceChildren(playerLink(value, "inline-player"));
-      tr.append(td);
+  const careerButtons = [...document.querySelectorAll("[data-career-sort]")];
+  const careerKeys = careerButtons.map(node => node.dataset.careerSort);
+  const defaultDirection = key => key === "player" ? "asc" : "desc";
+  const careerSort = params => {
+    const sort = careerKeys.includes(params.get("sort")) ? params.get("sort") : "points_for";
+    const dir = params.get("dir");
+    return [sort, ["asc", "desc"].includes(dir) ? dir : defaultDirection(sort)];
+  };
+  const renderCareer = params => {
+    const [sort, dir] = careerSort(params);
+    const rows = [...(data.leaders || [])];
+    rows.sort((a, b) => (dir === "asc" ? 1 : -1) * (sort === "player"
+      ? a.player.localeCompare(b.player, "ru") : a[sort] - b[sort]));
+    careerButtons.forEach(node => {
+      if (node.dataset.careerSort === sort) node.parentElement.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
+      else node.parentElement.removeAttribute("aria-sort");
     });
-    leaders.append(tr);
+    byId("careerCount").textContent = `${rows.length} ников`;
+    byId("leadersBody").replaceChildren(...rows.map((row, index) => {
+      const tr = make("tr");
+      const nickname = make("td");
+      nickname.append(playerLink(row.player, "inline-player"));
+      tr.append(make("td", "leader-rank", index + 1), nickname,
+        ...[row.matches, row.wins, row.losses, row.points_for,
+          `${row.point_diff > 0 ? "+" : ""}${row.point_diff}`].map(value => make("td", "", value)));
+      return tr;
+    }));
+  };
+  careerButtons.forEach(node => node.addEventListener("click", () => {
+    const params = new URLSearchParams(location.hash.split("?")[1]);
+    const [previous, dir] = careerSort(params);
+    const sort = node.dataset.careerSort;
+    params.set("sort", sort);
+    params.set("dir", previous === sort ? (dir === "asc" ? "desc" : "asc") : defaultDirection(sort));
+    history.replaceState(null, "", `#/tables?${params}`);
+    renderCareer(params);
+    updateShareLink();
+  }));
+
+  // Do not infer honors from regular-season ranks, single legs, or bracket labels
+  // such as winners/losers finals. Require a recorded, decisive series.
+  const finalStages = ["финал", "высшая лига, финал", "финал, вышка", "финал, баскетбол"];
+  const thirdStages = ["серия за 3-е место", "матчи за 3-е место"];
+  const seenHonors = new Set();
+  const honorRows = [];
+  archive.tournaments.forEach(tournament => {
+    if (!["league", "team", "cup"].includes(tournament.kind)) return;
+    tournament.series_refs.map(ref => seriesMap.get(ref)).forEach(series => {
+      const stage = fold(series.stage);
+      const final = finalStages.includes(stage);
+      if ((!final && !thirdStages.includes(stage)) || series.source_type !== "series" ||
+          !series.complete || !series.winner || series.wins[series.winner.side] < 3) return;
+      const games = series.match_refs.map(ref => matchMap.get(ref));
+      const urls = games.map(game => game ? primaryLink(game) : "");
+      if (urls.some(url => !url)) return;
+      const winner = series.winner.side;
+      const orderedSides = [series.sides[winner], series.sides[1 - winner]];
+      // Wiki and VK can carry the same season under different tournament names.
+      // Compare exact original names and every score, oriented from the winner.
+      const signature = JSON.stringify([tournament.season, tournament.kind, final,
+        orderedSides.map(side => [...side].sort()), series.legs.map(leg => [leg.scores[winner], leg.scores[1 - winner]])]);
+      if (seenHonors.has(signature)) return;
+      seenHonors.add(signature);
+      for (const [index, side] of (final ? orderedSides : orderedSides.slice(0, 1)).entries()) {
+        const tr = make("tr");
+        const event = make("td");
+        const eventLink = make("a", "inline-player", `${tournament.name} · ${series.stage}`);
+        eventLink.href = tournamentHref(tournament, "bracket");
+        event.append(eventLink);
+        const people = make("td");
+        people.append(nameLine(side));
+        const proof = make("td");
+        proof.append(matchLink(games[0], "matches", "Протокол", "honor-protocol"));
+        [...new Set(urls)].forEach((sourceUrl, i) => {
+          const link = make("a", "honor-source", i ? `Источник ${i + 1} ↗` : "Источник ↗");
+          link.href = sourceUrl;
+          link.target = "_blank";
+          link.rel = "noopener";
+          proof.append(link);
+        });
+        tr.append(event, make("td", "", final ? index + 1 : 3), people, proof);
+        honorRows.push(tr);
+      }
+    });
   });
+  byId("hofBody").replaceChildren(...honorRows);
+  byId("honorCount").textContent = `${honorRows.length} призовых мест`;
+  byId("hofEmpty").hidden = honorRows.length !== 0;
+  byId("hofTable").hidden = honorRows.length === 0;
+
   const standingsList = byId("standingsList");
   byId("standingsCount").textContent = `${(data.standings || []).length} таблиц`;
   (data.standings || []).forEach((standing) => standingsList.append(standingCard(standing)));
@@ -666,7 +746,8 @@
     players: { nodes: ["players"], title: "playersTitle", fields: { search: "playerSearch", sort: "playerSort", identity: "playerIdentity" }, defaults: { sort: "matches" }, render: renderPlayerCatalog, reset: "resetPlayerFilters" },
     h2h: { nodes: ["duelView"], title: "duelTitle" },
     matches: { nodes: ["archive"], title: "archiveTitle", fields: { search: "acmeSearch", tournament: "tournamentFilter", season: "seasonFilter", format: "formatFilter" }, render: renderFeed, reset: "resetFilters" },
-    tables: { nodes: ["archiveTables"], title: "leadersTitle" },
+    tables: { nodes: ["archiveTables"], title: "leadersTitle", render: renderCareer },
+    hof: { nodes: ["hof"], title: "hofTitle" },
     sources: { nodes: ["sources", "reviewQueue"], title: "sourcesTitle" },
   };
   const legacy = { archive: ["matches"], players: ["players"], standings: ["tables", "standingsTitle"], sources: ["sources"], reviewQueue: ["sources", "reviewTitle"] };
@@ -793,7 +874,7 @@
         field.value = params.get(key) ?? fallback;
         if (field.tagName === "SELECT" && field.selectedIndex < 0) field.value = fallback;
       });
-      shelf.render?.();
+      shelf.render?.(params);
       let duelGame;
       if (currentShelf === "h2h") {
         [["duelFirst", "p1"], ["duelSecond", "p2"]].forEach(([id, key]) => {

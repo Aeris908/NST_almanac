@@ -37,7 +37,8 @@
         <a class="nav-btn" href="#/players" data-section="players">👤 Карточки игроков</a>
         <a class="nav-btn" href="#/h2h" data-section="h2h">⚔️ Личные встречи</a>
         <a class="nav-btn" href="#/matches" data-section="matches">🎮 Протоколы</a>
-        <a class="nav-btn" href="#/tables" data-section="tables">🏆 Таблицы и лидеры</a>
+        <a class="nav-btn" href="#/tables" data-section="tables">🏆 Рейтинг и таблицы</a>
+        <a class="nav-btn" href="#/hof" data-section="hof">🏛️ Зал славы</a>
         <a class="nav-btn" href="#/sources" data-section="sources">📚 Источники</a>
       </nav>
     </div>
@@ -189,9 +190,9 @@
 
     <div class="archive-grid" id="archiveTables">
       <section class="panel leaders-panel" aria-labelledby="leadersTitle">
-        <div class="panel-heading"><div><p class="eyebrow">По суммарным очкам</p><h2 id="leadersTitle" tabindex="-1">Лидеры архива</h2></div><span>Топ-12</span></div>
-        <p class="panel-note">В командном матче очки и результат засчитываются каждому участнику стороны.</p>
-        <div class="table-scroll"><table><thead><tr><th>#</th><th>Игрок</th><th>М</th><th>В</th><th>П</th><th>Очки</th><th>±</th></tr></thead><tbody id="leadersBody"></tbody></table></div>
+        <div class="panel-heading"><div><p class="eyebrow">Все форматы</p><h2 id="leadersTitle" tabindex="-1">Карьерный рейтинг</h2></div><span id="careerCount"></span></div>
+        <p class="panel-note">По исходным никам, без объединения псевдонимов. В командном матче очки стороны и результат засчитываются каждому её участнику.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="leadersTitle"><table><thead><tr><th scope="col">#</th><th scope="col"><button type="button" data-career-sort="player" aria-label="Сортировать: Игрок">Игрок</button></th><th scope="col"><button type="button" data-career-sort="matches" aria-label="Сортировать: Матчи">М</button></th><th scope="col"><button type="button" data-career-sort="wins" aria-label="Сортировать: Победы">В</button></th><th scope="col"><button type="button" data-career-sort="losses" aria-label="Сортировать: Поражения">П</button></th><th scope="col"><button type="button" data-career-sort="points_for" aria-label="Сортировать: Очки">Очки</button></th><th scope="col"><button type="button" data-career-sort="point_diff" aria-label="Сортировать: Разница очков">±</button></th></tr></thead><tbody id="leadersBody"></tbody></table></div>
       </section>
 
       <section class="panel standings-panel" id="standings" aria-labelledby="standingsTitle">
@@ -200,6 +201,13 @@
         <div id="standingsList"></div>
       </section>
     </div>
+
+    <section class="panel hof-panel" id="hof" aria-labelledby="hofTitle" hidden>
+      <div class="panel-heading"><div><p class="eyebrow">Только подтверждённые результаты</p><h2 id="hofTitle" tabindex="-1">Зал славы ACME</h2></div><span id="honorCount"></span></div>
+      <p class="panel-note">Финалы и серии за третье место с опубликованными счётами игр. Командные результаты показаны целиком. Групповые таблицы, одиночные записи и неполные серии не считаются наградами. Совпадающие записи одной серии показаны один раз.</p>
+      <p class="empty-state" id="hofEmpty" hidden>Нет подтверждённых серий за призовые места.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="hofTitle" id="hofTable"><table><thead><tr><th scope="col">Турнир · этап</th><th scope="col">Место</th><th scope="col">Участники</th><th scope="col">Подтверждение</th></tr></thead><tbody id="hofBody"></tbody></table></div>
+    </section>
 
     <section class="source-section" id="sources" aria-labelledby="sourcesTitle">
       <div class="section-heading">

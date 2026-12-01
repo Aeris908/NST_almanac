@@ -126,6 +126,14 @@ th { padding: 10px 8px; color: var(--muted); border-bottom: 1px solid var(--line
 td { padding: 11px 8px; border-bottom: 1px solid rgba(41, 68, 94, .65); white-space: nowrap; }
 th:not(:nth-child(2)), td:not(:nth-child(2)) { text-align: right; }
 tbody tr:hover { background: rgba(255, 255, 255, .025); }
+.leaders-panel th button { font: inherit; letter-spacing: inherit; color: var(--paper); background: transparent; border: 0; cursor: pointer; padding: 8px 0; white-space: nowrap; }
+.leaders-panel th button::after { content: " ↕"; }
+.leaders-panel th[aria-sort="ascending"] button::after { content: " ↑"; color: var(--orange-soft); }
+.leaders-panel th[aria-sort="descending"] button::after { content: " ↓"; color: var(--orange-soft); }
+.hof-panel :is(th, td) { text-align: left; }
+.hof-panel td:first-child { white-space: normal; min-width: 13em; }
+.hof-panel td a { color: var(--orange-soft); }
+.hof-panel td:last-child a { margin-inline-end: 1em; }
 .leader-rank { color: var(--orange-soft); font-family: var(--mono); }
 .leaders-panel td a { color: var(--paper); text-decoration: none; }
 .leaders-panel td a:hover { color: var(--orange-soft); text-decoration: underline; }
