@@ -4,9 +4,76 @@
    Активируется только по `?edit=1` — без него ни одной кнопки, ни одного запроса. */
 
 (() => {
-  const params = new URLSearchParams(location.search);
+  const LOCAL_APIS = ["http://127.0.0.1:8090", "http://localhost:8090", "http://[::1]:8090"];
+  const isLoopback = (url) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const invalidApi = () => new Error("Недоверенный адрес API редактора. Уберите параметр api из адреса страницы и проверьте настройку nst-editor-api.");
+
+  function editorEnabled(search) {
+    const values = new URLSearchParams(search).getAll("edit");
+    return values.length === 1 && values[0] === "1";
+  }
+
+  // Конфигурация задаёт корень перед /api/*, а не адрес отдельной ручки.
+  function normalizeApiBase(raw, page) {
+    if (raw === ".") raw = "/";
+    if (typeof raw !== "string" || !/^(https?:\/\/|\/(?!\/))/i.test(raw)
+        || /[\s\\?#\u0000-\u001f\u007f]/.test(raw)) throw invalidApi();
+    const authority = raw.match(/^https?:\/\/([^/]+)/i);
+    if (authority?.[1].includes("@")) throw invalidApi();
+    const rawPath = authority ? raw.slice(authority[0].length) : raw;
+    let decodedPath;
+    try { decodedPath = decodeURIComponent(rawPath); } catch (_) { throw invalidApi(); }
+    // Не полагаемся на неодинаковую нормализацию путей браузером и reverse proxy.
+    if (rawPath.includes("//") || /%(2f|5c|25)/i.test(rawPath)
+        || /[\s\\\u0000-\u001f\u007f]/.test(decodedPath)
+        || decodedPath.split("/").some((part) => part === "." || part === "..")) throw invalidApi();
+    let url;
+    try { url = new URL(raw, page.origin + "/"); } catch (_) { throw invalidApi(); }
+    if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password) throw invalidApi();
+    return url.origin + url.pathname.replace(/\/+$/, "");
+  }
+
+  function resolveEditorApi(pageHref, rawMeta = "") {
+    const page = new URL(pageHref);
+    if (!["http:", "https:"].includes(page.protocol) || page.username || page.password) throw invalidApi();
+    const local = isLoopback(page);
+    let configured = rawMeta ? normalizeApiBase(rawMeta, page) : null;
+    if (configured) {
+      const target = new URL(configured);
+      // Локальный адрес по умолчанию попадает в обычную сборку: публично используем свой origin.
+      if (!local && LOCAL_APIS.includes(configured)) configured = page.origin;
+      else if ((!local && isLoopback(target))
+               || (target.protocol !== "https:" && target.origin !== page.origin
+                   && !(local && isLoopback(target)))) throw invalidApi();
+    }
+    const allowed = new Set([page.origin, ...(local ? LOCAL_APIS : []), ...(configured ? [configured] : [])]);
+    const overrides = page.searchParams.getAll("api");
+    if (overrides.length > 1) throw invalidApi();
+    const selected = overrides.length ? normalizeApiBase(overrides[0], page)
+      : configured || (local ? LOCAL_APIS[0] : page.origin);
+    // Query выбирает только уже доверенный корень, включая точный prefix path из meta.
+    if (!allowed.has(selected)) throw invalidApi();
+    return selected;
+  }
+
+  function editorRequest(base, path, token, body) {
+    if (typeof path !== "string" || !/^\/api\/[a-z][a-z0-9-]*(\?[^#\\\s]*)?$/.test(path)) throw invalidApi();
+    return {url: base + path, options: {
+      method: body === undefined ? "GET" : "POST",
+      redirect: "error",  // Токен не должен уходить вслед за перенаправлением даже на своём origin.
+      headers: {"Content-Type": "application/json", Authorization: "Bearer " + token},
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }};
+  }
+
+  // Чистый интерфейс для Node-проверок: загрузка модуля не требует DOM и не читает токен.
+  if (typeof module === "object" && module.exports) {
+    module.exports = {editorEnabled, resolveEditorApi, editorRequest};
+    return;
+  }
+
   const entry=document.getElementById('editorEntry');
-  if (!params.has("edit")) {
+  if (!editorEnabled(location.search)) {
     const updateEntry=()=>{if(entry){const url=new URL(location.href);url.searchParams.set('edit','1');entry.href=url.href;}};
     updateEntry();
     for(const event of ['click','pointerdown','focus','contextmenu'])entry?.addEventListener(event,updateEntry);
@@ -14,12 +81,17 @@
     return;
   }
 
-  const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   const rawMeta = document.querySelector('meta[name="nst-editor-api"]')?.content || "";
-  const metaApi = (rawMeta === "." || (!isLocal && rawMeta.includes("127.0.0.1"))) ? "" : rawMeta;
-  const API_BASE = params.get("api")
-    || metaApi
-    || (isLocal ? "http://127.0.0.1:8090" : "");
+  let API_BASE;
+  try { API_BASE = resolveEditorApi(location.href, rawMeta); }
+  catch (error) {
+    const notice = document.createElement("div");
+    notice.className = "nst-edit-bar";
+    notice.setAttribute("role", "alert");
+    notice.textContent = "Редактор отключён: " + error.message;
+    document.body.appendChild(notice);
+    return;  // До этой точки нельзя даже читать сохранённый токен.
+  }
 
   const state = { token: sessionStorage.getItem("nstEditorToken") || localStorage.getItem("nstEditorToken") || "", revision: null, row: null,
     publish: [] };
@@ -37,11 +109,8 @@
   }
 
   async function rawCall(path, body) {
-    const response = await fetch(API_BASE + path, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.token },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const {url, options} = editorRequest(API_BASE, path, state.token, body);
+    const response = await fetch(url, options);
     const answer = await response.json().catch(() => ({ ok: false, error: "сервер ответил не JSON" }));
     if (!response.ok || answer.ok === false) throw new Error(answer.error || ("HTTP " + response.status));
     return answer;
