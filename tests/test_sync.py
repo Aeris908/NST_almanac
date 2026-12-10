@@ -126,20 +126,69 @@ def test_push_does_not_commit_truncate_before_copy_finishes(db_path, monkeypatch
 
 
 def test_postgres_preview_clones_server_rows(db_path, tmp_path, monkeypatch):
+    from collections import namedtuple
+    from unittest.mock import Mock, call
+
+    from db import pg
+
+    Column = namedtuple("Column", "name")
+
+    class PreviewPostgres(FakePostgres):
+        """Локальная адаптация двойника к настоящим PgConnection/PgCursor."""
+
+        def query(self, sql):
+            rows, description = super().query(
+                re.sub(r"\bfrom\b", "FROM", sql, flags=re.IGNORECASE))
+            return rows, [Column(column[0]) for column in description]
+
     remote_path = tmp_path / "remote.db"
     shutil.copy(db_path, remote_path)
     con = store.connect(remote_path)
     con.execute("UPDATE players SET nick = 'Серверный ник' WHERE id = (SELECT min(id) FROM players)")
     con.commit()
     con.close()
-    monkeypatch.setattr(store, "DB_PATH", db_path)
-    monkeypatch.setattr(sync.psycopg, "connect", lambda _: Remote(remote_path))
+    remote = PreviewPostgres(remote_path)
+    pg_url = "postgresql://test"
+    missing_local = tmp_path / "not-present.db"
+    connect = Mock(wraps=store.connect)
+    driver_connect = Mock(return_value=remote)
+    read_snapshot = Mock(wraps=api.transactions.read_snapshot)
+    source_close = Mock(wraps=remote.close)
+    pull = Mock(side_effect=AssertionError("Предпросмотр не должен вызывать sync.pull"))
+    monkeypatch.setattr(store, "DB_PATH", missing_local)
+    monkeypatch.setattr(store, "connect", connect)
+    monkeypatch.setattr(sync.psycopg, "connect", driver_connect)
+    monkeypatch.setattr(api.transactions, "read_snapshot", read_snapshot)
+    monkeypatch.setattr(remote, "close", source_close)
+    monkeypatch.setattr(sync, "pull", pull)
     before = contents(db_path)
-    with api._preview_db("postgresql://test") as clone:
-        assert contents(clone) == contents(remote_path)
+    server_before = contents(remote_path)
+    assert not missing_local.exists()
+    with api._preview_db(pg_url) as clone:
+        assert clone.is_file()
+        assert contents(clone) == server_before
         assert contents(clone) != before
+    source_calls = [attempt for attempt in connect.call_args_list
+                    if attempt.args and store.is_pg(attempt.args[0])]
+    assert source_calls == [call(pg_url)]
+    driver_connect.assert_called_once_with(pg_url)
+    read_snapshot.assert_called_once()
+    source = read_snapshot.call_args.args[0]
+    assert isinstance(source, pg.PgConnection)
+    assert source._raw is remote
+    snapshot_sql = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+    assert remote.statements[0] == snapshot_sql
+    assert [sql for sql in remote.statements
+            if sql.startswith(("SET TRANSACTION", "BEGIN"))] == [snapshot_sql]
+    assert remote.rollbacks == 1
+    source_close.assert_called_once_with()
+    assert remote.closed
+    pull.assert_not_called()
+    assert contents(remote_path) == server_before
     assert contents(db_path) == before
     assert not clone.exists()
+    assert not clone.parent.exists()
+    assert not missing_local.exists()
 
 
 def test_pull_cli_dispatches(monkeypatch, capsys):

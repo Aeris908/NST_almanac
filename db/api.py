@@ -45,6 +45,7 @@ sys.path.insert(0, str(ROOT))
 from db import (
     edit,
     store,
+    transactions,
     wiki,
 )
 from portal.build_soccer import compose_payload
@@ -58,14 +59,14 @@ HEAVY_FIELDS = ("match_history",)
 # Поле, по которому список словарей однозначен: один элемент — один ключ.
 IDENTITY_FIELDS = ("player", "id", "name", "doc_key", "rivalry", "club", "team", "stage")
 
-REVISION_MATCHES_SQL = """
-select m.id, m.status, m.hidden_by, m.duplicate_of, m.manual
-from matches m order by m.id
-"""
-REVISION_SCORES_SQL = """
-select s.match_id, s.score from match_sides s
-order by s.match_id, s.side_index
-"""
+# Ревизия охватывает все редактируемые данные, не только счёт. Неиспользуемая стадия,
+# оставшаяся после undo, не относится к срезу матчей; номера пересобранных мест игроков тоже.
+REVISION_TABLES = (
+    "disciplines", "tournaments", "stages", "series", "tournament_docs", "players",
+    "player_aliases", "matches", "match_sides", "side_players", "match_links", "incoming",
+    "corrections",
+)
+REVISION_IGNORED = {"created_at", "updated_at", "imported_at", "fetched_at", "reverted_at"}
 
 
 def wiki_articles(query="", status="", limit=50, offset=0, db_path=DB_PATH):
@@ -105,27 +106,49 @@ def wiki_recover(article_id, editor, expect=None, db_path=DB_PATH):
 
 
 def revision(db_path=DB_PATH):
-    """Отпечаток того, что правится: статус матча, его скрытость, метка ручной правки и счета сторон.
+    """Согласованный отпечаток матчевого архива и действующих намерений из журнала.
 
-    По содержимому, а не по часам: две правки в одну секунду дали бы одинаковый `updated_at`, а
-    пересборка неизменного содержимого ревизию не сдвигает. Строку склеивает Python, а не
-    `group_concat`: у второго порядок зависит от плана запроса и от версии SQLite, а ревизия,
-    которая прыгает без правки, ломает optimistic lock — панель начинает отказывать в записи сама
-    у себя.
+    Часы и отменённые записи не входят в отпечаток. Внутри записи API используется то же
+    вычисление на соединении, уже удерживающем блокировку, а не новое чтение по пути к базе.
     """
     con = store.connect(db_path)
     con.row_factory = sqlite3.Row
     try:
-        scores = {}
-        for match_id, score in con.execute(REVISION_SCORES_SQL):
-            if score is not None:  # пустой счёт источника в склейку не входит, как и раньше
-                scores.setdefault(match_id, []).append(str(score))
-        lines = [f"{row['id']}|{row['status']}|{row['hidden_by'] or ''}|{row['duplicate_of'] or ''}"
-                 f"|{row['manual']}|{'/'.join(scores.get(row['id'], []))}"
-                 for row in con.execute(REVISION_MATCHES_SQL)]
+        with transactions.read_snapshot(con):
+            return _revision(con)
     finally:
         con.close()
-    return hashlib.sha256(";".join(lines).encode()).hexdigest()[:16]
+
+
+def _revision(con):
+    """Отпечаток на существующем согласованном соединении без открытия второй транзакции."""
+    digest = hashlib.sha256()
+    for table in REVISION_TABLES:
+        where = ""
+        if table == "stages":
+            where = " where exists (select 1 from matches m where m.stage_id = stages.id)"
+        elif table == "corrections":
+            # Намерение исключить уже нерейтинговый матч (0 → 0) меняет расчёт Elo.
+            where = " where reverted_at is null"
+        rows = []
+        for row in con.execute(f"select * from {table}{where} order by id"):
+            content = {key: row[key] for key in row.keys()  # noqa: SIM118 — Row перебирает значения
+                       if key not in REVISION_IGNORED and not (table == "side_players" and key == "id")}
+            rows.append(json.dumps(content, ensure_ascii=False, sort_keys=True,
+                                   separators=(",", ":"), default=str))
+        digest.update(json.dumps([table, sorted(rows)], ensure_ascii=False,
+                                 separators=(",", ":")).encode())
+    return digest.hexdigest()[:16]
+
+
+def _check_expect(con, expect):
+    """Отклонить устаревшее намерение до любого изменения или записи журнала."""
+    base = _revision(con)
+    if expect is not None and expect != base:
+        raise edit.EditError(
+            f"база изменилась с момента предпросмотра: ожидалась {expect}, сейчас {base}. "
+            f"Пересмотри правку.")
+    return base
 
 
 @contextlib.contextmanager
@@ -598,13 +621,13 @@ def _apply(con, operation, editor, args):
 
 def _clone(db_path, target):
     if store.is_pg(db_path):
-        from db.sync import pull
-        # Локальный файл даёт только схему: данные предпросмотра должны быть из той же
-        # серверной базы, чью ревизию подтвердил редактор, а не из старой сборки сайта.
-        if not store.DB_PATH.is_file():
-            raise edit.EditError("нет локального шаблона data/nst.db для предпросмотра Postgres")
-        _clone(store.DB_PATH, target)
-        pull(target, pg_url=str(db_path))
+        source = store.connect(db_path)
+        try:
+            # Предпросмотр читает один серверный срез; схема копии берётся из schema.sql.
+            with transactions.read_snapshot(source):
+                _copy_connection(source, target)
+        finally:
+            source.close()
         return
     source = store.connect(db_path)
     destination = store.connect(target)
@@ -615,13 +638,47 @@ def _clone(db_path, target):
         source.close()
 
 
+def _copy_connection(source, target):
+    """Материализовать текущий срез соединения, включая ещё не зафиксированную правку.
+
+    backup() SQLite не завершится на своём активном писателе, а второе соединение не видит
+    незакоммиченные строки ни в SQLite, ни в Postgres. Перенос по канонической схеме даёт
+    пересчёту отдельный файл и не требует commit ради чтения. Секреты/синхронизация не нужны.
+    """
+    fresh = not Path(target).exists()
+    destination = store.connect(target)
+    try:
+        if fresh:
+            destination.executescript((ROOT / "db" / "schema.sql").read_text(encoding="utf-8"))
+        destination.execute("PRAGMA foreign_keys = OFF")
+        tables = [row[0] for row in destination.execute(
+            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]
+        with destination:
+            for table in tables:
+                destination.execute(f'delete from "{table}"')
+            for table in tables:
+                columns = [row[1] for row in destination.execute(f'pragma table_info("{table}")')]
+                names = ", ".join(f'"{column}"' for column in columns)
+                placeholders = ", ".join("?" for _ in columns)
+                rows = source.execute(f'select {names} from "{table}" order by id').fetchall()
+                destination.executemany(f'insert into "{table}" ({names}) values ({placeholders})',
+                                        [tuple(row) for row in rows])
+            if destination.execute("PRAGMA foreign_key_check").fetchall():
+                raise edit.EditError("Не удалось получить целостный срез правки: нарушены внешние ключи")
+    finally:
+        destination.close()
+
+
 @contextlib.contextmanager
-def _preview_db(db_path):
+def _preview_db(db_path, *, connection=None):
     """Копия базы в temp: предпросмотр правит её, живой файл остаётся нетронутым."""
     folder = Path(tempfile.mkdtemp(prefix="nst-preview-"))
     target = folder / "nst.db"
     try:
-        _clone(db_path, target)
+        if connection is None:
+            _clone(db_path, target)
+        else:
+            _copy_connection(connection, target)
         yield target
     finally:
         for leftover in folder.glob("*"):
@@ -629,48 +686,67 @@ def _preview_db(db_path):
         folder.rmdir()
 
 
+def _apply_rows(con, operation, editor, args):
+    """Применить операцию и прочитать её карточки на том же соединении пакета."""
+    reviewing = operation in ("review-task", "review-existing")
+    planned = args.get("games", []) if operation == "review-task" else [args]
+    previous = {row["match_id"]: match_row(con, row["match_id"])
+                for row in (planned if isinstance(planned, list) else [])
+                if reviewing and isinstance(row, dict) and row.get("match_id")}
+    result = _apply(con, operation, editor, args)
+    if reviewing:
+        ids = result.get("created", []) if operation == "review-task" else [result["match_id"]]
+        result["comparison"] = [{"before": previous.get(mid), "after": match_row(con, mid)} for mid in ids]
+    match_id = result.get("match_id")
+    return result, match_row(con, match_id) if match_id else None
+
+
 def _apply_and_snapshot(target, operation, editor, args):
-    con = edit.connect(target)
-    try:
-        reviewing=operation in ('review-task','review-existing')
-        planned=args.get('games',[]) if operation=='review-task' else [args]
-        previous={r['match_id']:match_row(con,r['match_id']) for r in (planned if isinstance(planned,list) else []) if reviewing and isinstance(r,dict) and r.get('match_id')}
-        result = _apply(con, operation, editor, args)
-        if reviewing:
-            ids=result.get('created',[]) if operation=='review-task' else [result['match_id']]
-            result['comparison']=[{'before':previous.get(mid),'after':match_row(con,mid)} for mid in ids]
-        match_id = result.get("match_id")
-        row = match_row(con, match_id) if match_id else None
-        after = snapshot(target)
-    finally:
-        con.close()
-    return result, row, after
+    """Применение на preview-копии с тем же транзакционным ядром, что и запись."""
+    with contextlib.closing(edit.connect(target)) as con, transactions.atomic(con) as transaction:
+        result, row = _apply_rows(transaction, operation, editor, args)
+        with _preview_db(target, connection=transaction) as captured:
+            after = snapshot(captured)
+        return result, row, after
 
 
 def mutate(operation, args, editor, *, persist=False, expect=None, db_path=DB_PATH):
     """Предпросмотр или запись правки + дельта по затронутым числам.
 
-    Снимок берётся ДО правки — на живой базе для записи и на копии для предпросмотра: смотреть
-    «что сдвинется» надо на том же коде, который потом публикует страницу.
+    При persist блокировка берётся до проверки expect и удерживается до подготовки ответа.
+    Мутация, журнал, grouped undo и пересчёт либо завершаются вместе, либо целиком откатываются.
+    Снимки считаются с изолированного среза этой же транзакции; preview правит только копию.
     """
     if not editor:
         raise edit.EditError("не указан редактор: правка без подписи не записывается")
 
     started = time.perf_counter()
-    base = revision(db_path)
-    if expect is not None and expect != base:
-        raise edit.EditError(
-            f"база изменилась с момента предпросмотра: ожидалась {expect}, сейчас {base}. "
-            f"Пересмотри правку.")
-
-    before = snapshot(db_path)
     if persist:
-        target = db_path if store.is_pg(db_path) else Path(db_path)
-        result, row, after = _apply_and_snapshot(target, operation, editor, args)
-    else:
-        with _preview_db(db_path) as clone:
-            result, row, after = _apply_and_snapshot(clone, operation, editor, args)
+        with contextlib.closing(edit.connect(db_path)) as con, transactions.atomic(con) as transaction:
+            base = _check_expect(transaction, expect)
+            with _preview_db(db_path, connection=transaction) as captured:
+                before = snapshot(captured)
+                result, row = _apply_rows(transaction, operation, editor, args)
+                _copy_connection(transaction, captured)
+                after = snapshot(captured)
+                return _mutation_result(operation, editor, persist, base, _revision(transaction),
+                                        result, row, before, after, started)
 
+    with _preview_db(db_path) as clone:
+        # Ревизия и before принадлежат самой копии, а не двум разным чтениям живой базы.
+        base = revision(clone)
+        if expect is not None and expect != base:
+            raise edit.EditError(
+                f"база изменилась с момента предпросмотра: ожидалась {expect}, сейчас {base}. "
+                f"Пересмотри правку.")
+        before = snapshot(clone)
+        result, row, after = _apply_and_snapshot(clone, operation, editor, args)
+        return _mutation_result(operation, editor, persist, base, revision(db_path),
+                                result, row, before, after, started)
+
+
+def _mutation_result(operation, editor, persist, base, revision_after, result, row, before, after, started):
+    """Подготовить ответ до commit: ошибка сравнения также не оставит записанную правку."""
     changed = diff(before["view"], after["view"])
     _attach_history(changed, before, after)
 
@@ -680,7 +756,7 @@ def mutate(operation, args, editor, *, persist=False, expect=None, db_path=DB_PA
         "persisted": persist,
         "editor": editor,
         "revision": base,
-        "revision_after": revision(db_path),
+        "revision_after": revision_after,
         "changes": [{"table": table, "row_id": row_id, "field": field, "old": old, "new": new}
                     for table, row_id, field, old, new in result.get("changes", [])],
         "journal": result.get("journal", []) if persist else [],

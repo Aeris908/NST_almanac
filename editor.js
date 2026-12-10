@@ -95,6 +95,15 @@
 
   const state = { token: sessionStorage.getItem("nstEditorToken") || localStorage.getItem("nstEditorToken") || "", revision: null, row: null,
     publish: [] };
+  const readRevisions = new WeakMap();
+  let panelRevision = null;
+  let preview = null;
+  let formVersion = 0;
+
+  // Эти формы уже имеют отдельную кнопку предпросмотра: запись требует именно его основания.
+  const PREVIEW_REQUIRED = new Set(["set-score", "set-players", "set-source", "set-rating",
+    "set-place", "set-date", "set-phase", "set-provenance", "set-doc", "add-match",
+    "add-tournament", "rename-player"]);
 
   const el = (tag, cls, html) => {
     const node = document.createElement(tag);
@@ -105,7 +114,17 @@
 
   // Единый вход всех запросов: занятость ставится и снимается в одной точке, на любом ответе.
   async function call(path, body) {
-    return pending(requestLabel(path), () => rawCall(path, body));
+    const revision = state.revision;
+    return pending(requestLabel(path), async () => {
+      const answer = await rawCall(path, body);
+      // Чтение не атомарно с /state: более раннее основание безопасно, более новое — нет.
+      readRevisions.set(answer, revision);
+      for (const row of [...(answer.candidates || []), ...(answer.rows || []),
+                         ...(answer.tasks || []).map(task => task.row), answer.doc]) {
+        if (row) readRevisions.set(row, revision);
+      }
+      return answer;
+    });
   }
 
   async function rawCall(path, body) {
@@ -122,6 +141,17 @@
   const panel = el("div", "nst-edit-panel");
   panel.hidden = true;
   bar.id="nst-editor-toolbar";bar.setAttribute("role","region");bar.setAttribute("aria-label","Инструменты редактора");
+
+  function invalidatePreview(message) {
+    preview = null;
+    const delta = panel.querySelector(".nst-edit-delta");
+    if (message && delta) delta.textContent = message;
+  }
+
+  for (const event of ["input", "change"]) panel.addEventListener(event, () => {
+    formVersion += 1;
+    if (preview) invalidatePreview("Форма изменена. Выполните новый предпросмотр перед записью.");
+  });
 
   function say(message, kind = "info") {
     lastStatus = {message, kind};
@@ -429,7 +459,10 @@
 
   /* ── что показать редактору ──────────────────────────────────────────── */
 
-  function openPanel(title, bodyNode) {
+  function openPanel(title, bodyNode, revision = state.revision) {
+    invalidatePreview();
+    formVersion += 1;
+    panelRevision = revision;
     panel.setAttribute("role","region");panel.setAttribute("aria-label",title);
     panel.innerHTML = "";
     const head = el("div", "nst-edit-head");
@@ -437,7 +470,7 @@
     const close = el("button", "nst-edit-close", "×");
     close.type = "button";
     // Закрытие панели во время запроса выбросило бы дельту, которую сервер уже считает.
-    close.onclick = () => { panel.hidden = true; state.row = null; };
+    close.onclick = () => { panel.hidden = true; state.row = null; invalidatePreview(); panelRevision = null; };
     head.appendChild(close);
     panel.appendChild(head);
     panel.appendChild(bodyNode);
@@ -664,7 +697,7 @@
       "«снять с зачёта» прячет игру на витрине и не трогает архив; «удалить» стирает строку вместе "
       + "со сторонами, составом и ссылками — и только пока на неё не ссылается другая (дубли)"));
     box.appendChild(el("div", "nst-edit-delta"));
-    openPanel(`правка строки #${row.id}`, box);
+    openPanel(`правка строки #${row.id}`, box, readRevisions.get(row) ?? null);
   }
 
   /* ── детали строки: где лежит, когда играли, чем закончилось и откуда взялось */
@@ -952,9 +985,31 @@
 
   async function run(request) {
     if (!state.token) return say("введите токен редактора в панели слева", "error");
+    const key = JSON.stringify([request.operation, request.args]);
+    const version = formVersion;
+    let expect;
+    if (request.persist) {
+      if (PREVIEW_REQUIRED.has(request.operation)) {
+        if (!preview || preview.key !== key || preview.version !== version) {
+          invalidatePreview("Выполните новый предпросмотр этой правки перед записью.");
+          return say("Выполните новый предпросмотр этой правки перед записью.", "error");
+        }
+        expect = preview.revision;
+      } else {
+        // Видео, откат и подтверждённое удаление опираются на прочитанную панель,
+        // а не на /state, обновлённый после показа её содержимого.
+        expect = panelRevision;
+      }
+      if (!expect) return say("Заново откройте панель после обновления состояния базы.", "error");
+    }
+    invalidatePreview();
     return pending(editLabel(request), async () => {
       try {
-        const answer = await call("/api/edit", { ...request, expect: request.persist ? state.revision : undefined });
+        const answer = await call("/api/edit", { ...request, expect });
+        if (request.persist) {
+          panelRevision = answer.revision_after || null;
+          state.revision = panelRevision;
+        }
         if (!panel.querySelector(".nst-edit-delta")) {
           // Откат пришёл из журнала: дельту показывать некуда, зато список записей устарел.
           say(answer.persisted ? `откатлено записей: ${(answer.reverted || []).length}`
@@ -962,12 +1017,22 @@
           return showLog();
         }
         renderDelta(answer);
+        if (!request.persist && version === formVersion) {
+          if (!answer.revision) throw new Error("Сервер не вернул ревизию предпросмотра.");
+          preview = {key, revision: answer.revision, version};
+        } else if (!request.persist) {
+          invalidatePreview("Форма изменена. Выполните новый предпросмотр перед записью.");
+        }
         await refreshState();
         return answer;
       } catch (error) {
+        invalidatePreview();
+        if (/изменилась с момента/.test(error.message)) {
+          panelRevision = null;
+          invalidatePreview("База изменилась. Выполните новый предпросмотр; для действий без него заново откройте панель.");
+          await refreshState();
+        }
         say(error.message, "error");
-        // Ревизия устарела: панель должна показать новую, а не слать правку по старой картинке.
-        if (/изменилась с момента/.test(error.message)) return refreshState();
       }
     });
   }
@@ -1112,7 +1177,7 @@
       "турнир удаляется только пустой: пока в нём есть игры, база откажет и назовёт их число — "
       + "сначала удали игры или заведи их в другой контейнер"));
     box.appendChild(el("div", "nst-edit-delta"));
-    openPanel(`рамка турнира ${doc.title}`, box);
+    openPanel(`рамка турнира ${doc.title}`, box, readRevisions.get(doc) ?? null);
   }
 
   /* ── карточки игроков: переименование и слияние двойников ──────────────── */
@@ -1393,7 +1458,7 @@
           box.appendChild(row);
         }
       }
-      return openPanel("журнал правок", box);
+      return openPanel("журнал правок", box, readRevisions.get(answer) ?? null);
     } catch (error) {
       return say(error.message, "error");
     }
@@ -1499,7 +1564,7 @@
     publishBox = el("div", "nst-edit-publish-queue");
     box.appendChild(publishBox);
     box.appendChild(el("div", "nst-edit-delta"));
-    openPanel(`очередь публикаций: ждёт ${openPublishCount(state.publish)}`, box);
+    openPanel(`очередь публикаций: ждёт ${openPublishCount(state.publish)}`, box, readRevisions.get(answer) ?? null);
     return paintPublishQueue();
   }
 
@@ -1509,7 +1574,7 @@
   function setEditorVisible(visible) {
     if(isBusy())return say('Дождитесь завершения текущего действия.');
     document.body.classList.toggle('nst-edit-on',visible);bar.hidden=!visible;
-    if(!visible){panel.hidden=true;state.row=null;}
+    if(!visible){panel.hidden=true;state.row=null;invalidatePreview();panelRevision=null;}
     if(entry){entry.textContent=visible?'✎ Скрыть редактор':'✎ Редактор';entry.setAttribute('aria-expanded',String(visible));entry.setAttribute('aria-controls',bar.id);}
   }
   entry?.addEventListener('click',event=>{event.preventDefault();setEditorVisible(bar.hidden);});

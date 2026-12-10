@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from db.fields import outcome_of  # noqa: E402
-from db import store  # noqa: E402
+from db import store, transactions  # noqa: E402
 
 DB_PATH = store.DB_PATH
 TABLES = ("matches", "match_sides", "players", "tournaments", "stages", "match_links",
@@ -122,7 +122,8 @@ def restore_row(con, entry):
         con.execute(f"delete from {table} where id = ?", (row_id,))
         return
     row = json.loads(entry["old_value"])
-    known = {column[1] for column in con.execute(f"pragma table_info({table})")}
+    # PRAGMA адаптер Postgres пропускает; описание пустого SELECT есть у обоих движков.
+    known = {column[0] for column in con.execute(f"select * from {table} where 1 = 0").description}
     columns = [name for name in row if name != "id" and name in known]
     con.execute(f"insert into {table}(id, {', '.join(columns)}) "
                 f"values (?, {', '.join('?' * len(columns))})",
@@ -218,6 +219,7 @@ def pair_ids(con, match_id):
     return found
 
 
+@transactions.operation
 def set_score(con, match_id, s1, s2, editor):
     """Новый счёт игры: стороны и их исходы пересчитываются, правка идёт по всей связке строк."""
     sides_by_match = {}
@@ -327,6 +329,7 @@ def shown_by_label(con, match_id):
     return row["doc_id"] is not None or row["source"] == "cup_tables"
 
 
+@transactions.operation
 def set_players(con, match_id, sides, editor):
     """Кто играл на каждой стороне: одна подпись человека — и два следствия в базе.
 
@@ -423,6 +426,7 @@ def twin_match(con, container, place, names, s1, s2):
     return None
 
 
+@transactions.operation
 def add_match(con, spec, editor):
     """Новая игра там, где её не принёс источник: строка, стороны, игроки, ссылки.
 
@@ -529,6 +533,7 @@ def plan_links(con, match_id, links):
     return changes
 
 
+@transactions.operation
 def set_source(con, match_id, editor, note=None, links=None):
     """Что источник говорит об игре: её подпись в таблице и ссылки-доказательства.
 
@@ -548,6 +553,7 @@ def set_source(con, match_id, editor, note=None, links=None):
     return _write(con, editor, "set-source", match_id, changes, linked)
 
 
+@transactions.operation
 def add_video(con, match_id, url, editor):
     """Добавить видео, не заменяя другие источники; операция журналируется и отменяется."""
     from urllib.parse import urlsplit
@@ -565,6 +571,7 @@ def add_video(con, match_id, url, editor):
     return result
 
 
+@transactions.operation
 def add_tournament(con, spec, editor):
     """Новый турнир: рамка-документ с пустым списком игр.
 
@@ -597,6 +604,7 @@ def add_tournament(con, spec, editor):
     return _write(con, editor, "add-tournament", doc_id, changes, [])
 
 
+@transactions.operation
 def set_doc(con, doc_key, editor, title=None, frame=None):
     """Рамка турнира словами человека: заголовок, описание, хроника, итоговые таблицы.
 
@@ -669,6 +677,7 @@ def unrateable_reason(con, match_id):
     return None
 
 
+@transactions.operation
 def set_rating(con, match_id, rated, editor):
     """Брать ли партию в расчёт Elo: флаг `in_rating_pool` по всей связке строк."""
     linked = pair_ids(con, match_id)
@@ -691,6 +700,7 @@ def set_rating(con, match_id, rated, editor):
     return _write(con, editor, "set-rating", match_id, changes, linked)
 
 
+@transactions.operation
 def set_rating_scope(con, rated, editor, season=None, doc_key=None):
     """Флаг рейтинга сразу для всего сезона или всего турнира — и отказ по строкам-кандидатам.
 
@@ -724,13 +734,14 @@ def set_rating_scope(con, rated, editor, season=None, doc_key=None):
         elif not rated and not con.execute("select 1 from corrections where table_name='matches' "
                 "and row_id=? and field='in_rating_pool' and new_value='0' and reverted_at is null limit 1",(current,)).fetchone():
             changes.append(('matches',current,'in_rating_pool',0,0))
-    result = _write(con, editor, "set-rating", rows[0] if rows else 0, changes,
+    result = _write(con, editor, "set-rating", rows[0]["id"] if rows else 0, changes,
                     [change[1] for change in changes])
     result["skipped"] = skipped
     result["scope"] = {"season": season, "doc_key": doc_key, "rows": len(rows)}
     return result
 
 
+@transactions.operation
 def set_place(con, match_id, editor, tour=None, league=None, stage=None):
     """Где игра лежала: тур, дивизион и этап. Правка идёт по всей связке строк.
 
@@ -792,6 +803,7 @@ def _date_shape(value):
     return None, None
 
 
+@transactions.operation
 def set_date(con, match_id, editor, played_on=None, source_date_raw=None):
     """Когда играли: дата человека и дата, как её записал источник.
 
@@ -839,6 +851,7 @@ def phase_problem(s1, s2, outcome_a, outcome_b, phase):
     return None
 
 
+@transactions.operation
 def set_phase(con, match_id, editor, phase=None, playoff=None):
     """Цена результата: овертайм, буллиты и то, плей-офф это или регулярка.
 
@@ -881,6 +894,7 @@ def descendants(con, match_id):
     return out
 
 
+@transactions.operation
 def drop_match(con, match_id, editor):
     """Удалить игру вместе со сторонами, составом и ссылками; откат возвращает всё.
 
@@ -920,6 +934,7 @@ def drop_match(con, match_id, editor):
     return _write(con, editor, "drop-match", match_id, changes, [])
 
 
+@transactions.operation
 def drop_tournament(con, doc_key, editor):
     """Удалить турнир-документ, в котором не осталось игр."""
     doc = con.execute("select id, title from tournament_docs where doc_key = ?", (doc_key,)).fetchone()
@@ -933,6 +948,7 @@ def drop_tournament(con, doc_key, editor):
     return _write(con, editor, "drop-tournament", doc["id"], changes, [])
 
 
+@transactions.operation
 def rename_player(con, player_id, nick, editor):
     """Новое написание ника у той же карточки: партии, ссылки и история остаются на месте.
 
@@ -959,6 +975,7 @@ def rename_player(con, player_id, nick, editor):
     return _write(con, editor, "rename-player", 0, changes, [])
 
 
+@transactions.operation
 def merge_player(con, keep_id, drop_id, editor):
     """Слить две карточки в одну: партии переезжают, ушедшее написание становится алиасом.
 
@@ -1010,6 +1027,7 @@ def merge_player(con, keep_id, drop_id, editor):
     return _write(con, editor, "merge-player", 0, changes, [])
 
 
+@transactions.operation
 def set_provenance(con, match_id, editor, source=None, source_ref=None, source_locator=None,
                    source_page=None, source_text=None):
     """Что и откуда взялось: источник, его ключ, где искать и как он это описал.
@@ -1043,6 +1061,7 @@ def set_provenance(con, match_id, editor, source=None, source_ref=None, source_l
     return _write(con, editor, "set-provenance", match_id, changes, linked)
 
 
+@transactions.operation
 def set_status(con, match_id, status, editor, reason=""):
     """Снять игру с зачёта (`void`) или вернуть её (`played`) — по всей связке строк."""
     linked = pair_ids(con, match_id)
@@ -1058,6 +1077,7 @@ def set_status(con, match_id, status, editor, reason=""):
     return _write(con, editor, "set-status", match_id, changes, linked)
 
 
+@transactions.operation
 def unhide(con, match_id, editor):
     """Вернуть на витрину строку, скрытую как второй показ той же игры.
 
@@ -1073,7 +1093,9 @@ def unhide(con, match_id, editor):
 
 
 def _write(con, editor, operation, match_id, changes, match_ids=None, after=None):
-    """Один шаг правки: журнал, применение, commit. Пустой `changes` — законное «ничего не менять».
+    """Один шаг правки: журнал и применение внутри транзакции вызывающей операции.
+
+    Пустой `changes` — законное «ничего не менять»; commit принадлежит transactions.operation.
 
     `match_ids` — вся связка строк, которой принадлежит правка (см. `pair_ids`): все они получают
     `manual = 1`, иначе импортёр пересоздаст половину игры и правка разъедется с данными источника.
@@ -1087,7 +1109,6 @@ def _write(con, editor, operation, match_id, changes, match_ids=None, after=None
     ids = journal(con, editor, changes, linked, op) if changes else []
     if changes and after:
         after()
-    con.commit()
     return {"operation": operation, "match_id": match_id, "changes": changes,
             "journal": ids, "linked": linked, "op": op}
 
@@ -1336,19 +1357,10 @@ def _live_entries(con, op):
                        " order by id desc", (op,)).fetchall()
 
 
+@transactions.operation
 def undo(con, what):
     """Проверка конфликтов и откат выполняются в одной транзакции."""
-    try:
-        if hasattr(con, '_raw'):
-            con.execute('LOCK TABLE corrections IN SHARE ROW EXCLUSIVE MODE')
-        elif not con.in_transaction:
-            con.execute('BEGIN IMMEDIATE')
-        result = _undo(con, what)
-        con.commit()
-        return result
-    except Exception:
-        con.rollback()
-        raise
+    return _undo(con, what)
 
 
 def _undo(con, what):
@@ -1405,12 +1417,16 @@ def _undo(con, what):
     for entry in sorted(restores, key=lambda item: (RESTORE_ORDER.get(item["table_name"], 9),
                                                     item["id"])):
         restore_row(con, entry)
+    column_types = {}
     for entry in updates:
         if entry["field"] == EXISTS:
             restore_row(con, entry)  # созданную правкой строку откат удаляет
         else:
+            table = entry["table_name"]
+            if table not in column_types:
+                column_types[table] = _column_types(con, table)
             con.execute(f"update {entry['table_name']} set {entry['field']} = ? where id = ?",
-                        (_restore(entry["old_value"]), entry["row_id"]))
+                        (_restore(entry["old_value"], column_types[table][entry["field"]]), entry["row_id"]))
     for entry in entries:
         con.execute("update corrections set reverted_at = ? where id = ?", (_now(), entry["id"]))
         affected.append(_entry_match_id(con, entry))
@@ -1419,7 +1435,6 @@ def _undo(con, what):
     # касаться одной. Здесь достаточно матчей, названных в журнале.
     resync_rosters(con, touched)
     released = release_unedited(con, touched)
-    con.commit()
     return {
         "operation": "undo",
         "entries": [{"id": e["id"], "table": e["table_name"], "row_id": e["row_id"],
@@ -1468,11 +1483,21 @@ def cmd_undo(con, args):
     return 0
 
 
-def _restore(value):
-    if value is None or value == "None":
+def _column_types(con, table):
+    """Типы колонок журнала: текст «001» или «None» нельзя угадывать как число/NULL."""
+    if hasattr(con, "_raw"):
+        return dict(con.execute(
+            "select column_name, data_type from information_schema.columns "
+            "where table_schema = current_schema() and table_name = ?", (table,)))
+    return {row[1]: row[2] for row in con.execute(f"pragma table_info({table})")}
+
+
+def _restore(value, column_type="TEXT"):
+    """Восстановить число только в числовой колонке; текст возвращается дословно."""
+    if value is None:
         return None
-    if value.isdigit() or (value.startswith("-") and value[1:].isdigit()):
-        return int(value)
+    if column_type.lower() in ("integer", "bigint", "smallint"):
+        return None if value == "None" else int(value)
     return value
 
 

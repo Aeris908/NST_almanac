@@ -12,6 +12,7 @@ import json
 import shutil
 from email.message import Message
 from urllib.parse import urlencode
+from uuid import UUID
 
 import pytest
 from api import handler as transport
@@ -356,12 +357,15 @@ def test_function_carries_no_copy_of_the_edit_contract():
     assert {name for name in dir(transport.handler) if name.startswith("do_")} == verbs
 
 
-def test_write_through_the_function_matches_the_local_server(con, find, db_path, tmp_path):
+def test_write_through_the_function_matches_the_local_server(con, find, db_path, tmp_path, monkeypatch):
     """Запись через функцию даёт тот же ответ и ту же базу, что запись через `db/serve.py`.
 
     Дважды одну правку не сверить: вторая уже не находит изменений, поэтому эталон пишется в
     зеркальную копию, открытую тем же `bind_database`.
     """
+    # Ревизия учитывает живой журнал, включая op: зеркалам нужна одна и та же метка,
+    # иначе сравнивались бы две разные операции, а не два транспорта одной операции.
+    monkeypatch.setattr(edit.uuid, "uuid4", lambda: UUID("9a53d829-02b9-4ac2-8fe6-012f3e6be1c4"))
     mirror = tmp_path / "зеркало.db"
     shutil.copy(db_path, mirror)
     match_id = find(SCOREFUL, what="матч с числами")
