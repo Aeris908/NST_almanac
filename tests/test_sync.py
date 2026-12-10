@@ -2,8 +2,10 @@
 
 import re
 import shutil
+import sqlite3
 
 import pytest
+from test_content_fingerprint import FakePostgres
 
 from db import api, store, sync
 
@@ -144,4 +146,93 @@ def test_pull_cli_dispatches(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(sync, "pull", lambda *args: calls.append(args))
     sync.main(["pull", "--sqlite", "local.db", "--url", "postgresql://test"])
+    assert calls == [("local.db", "postgresql://test")]
+
+
+def test_status_accepts_same_content_with_different_pg_row_order(db_path, monkeypatch, capsys):
+    remote = FakePostgres(db_path)
+    monkeypatch.setattr(sync.psycopg, "connect", lambda _: remote)
+    assert sync.status(db_path, "postgresql://test") == 0
+    output = capsys.readouterr().out
+    assert "справочно" in output
+    assert "DIFF" not in output
+    assert "SQLite SHA-256:" in output
+    assert remote.statements[0] == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+    assert remote.closed
+
+
+def test_status_detects_changed_score_with_identical_row_counts(db_path, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "score.db"
+    shutil.copy(db_path, path)
+    con = store.connect(path)
+    con.execute("UPDATE match_sides SET score = score + 1 WHERE id = "
+                "(SELECT min(id) FROM match_sides WHERE score IS NOT NULL)")
+    con.commit()
+    con.close()
+    assert {table: len(rows) for table, rows in contents(db_path).items()} == {
+        table: len(rows) for table, rows in contents(path).items()}
+    monkeypatch.setattr(sync.psycopg, "connect", lambda _: FakePostgres(path))
+    assert sync.status(db_path, "postgresql://test") == 1
+    output = capsys.readouterr().out
+    assert re.search(r"^match_sides\s+(\d+)\s+\1\s+DIFF$", output, re.MULTILINE)
+    assert re.search(r"^matches\s+(\d+)\s+\1\s+OK$", output, re.MULTILINE)
+
+
+@pytest.mark.parametrize("ddl,table", [
+    ("DROP TABLE wiki_revisions", "wiki_revisions"),
+    ("CREATE TABLE extra_data(id INTEGER)", "extra_data"),
+])
+def test_status_detects_missing_or_extra_table(db_path, tmp_path, monkeypatch, capsys, ddl, table):
+    path = tmp_path / "schema.db"
+    shutil.copy(db_path, path)
+    con = store.connect(path)
+    con.execute(ddl)
+    con.close()
+    monkeypatch.setattr(sync.psycopg, "connect", lambda _: FakePostgres(path))
+    assert sync.status(db_path, "postgresql://test") == 1
+    assert re.search(rf"^{table}\s+.*DIFF$", capsys.readouterr().out, re.MULTILINE)
+
+
+@pytest.mark.parametrize("failure", ["connect", "read"])
+def test_status_propagates_unavailable_pg_and_closes_local(db_path, monkeypatch, failure):
+    opened = []
+    connect = store.connect
+
+    def local(path):
+        con = connect(path)
+        opened.append(con)
+        return con
+
+    def remote(_):
+        if failure == "connect":
+            raise sync.psycopg.OperationalError("Postgres недоступен")
+        return FakePostgres(db_path, fail_table="match_sides")
+
+    monkeypatch.setattr(sync.store, "connect", local)
+    monkeypatch.setattr(sync.psycopg, "connect", remote)
+    with pytest.raises((sync.psycopg.OperationalError, RuntimeError)):
+        sync.status(db_path, "postgresql://test")
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        opened[0].execute("SELECT 1")
+
+
+def test_status_does_not_create_missing_local_database(tmp_path, monkeypatch):
+    path = tmp_path / "missing.db"
+
+    def forbidden(_):
+        pytest.fail("При отсутствующей SQLite подключаться к PG нельзя")
+
+    monkeypatch.setattr(sync.psycopg, "connect", forbidden)
+    with pytest.raises(FileNotFoundError):
+        sync.status(path, "postgresql://test")
+    assert not path.exists()
+
+
+def test_status_cli_propagates_content_difference(monkeypatch):
+    calls = []
+    monkeypatch.setattr(sync, "status", lambda *args: calls.append(args) or 1)
+    with pytest.raises(SystemExit) as error:
+        sync.main(["status", "--sqlite", "local.db", "--url", "postgresql://test"])
+    assert error.value.code == 1
     assert calls == [("local.db", "postgresql://test")]

@@ -3,7 +3,7 @@
 Команды:
   python db/sync.py init    — накат структуры (таблицы, вьюхи) из db/pg.py: schema() в Neon
   python db/sync.py push    — перенос всех данных из SQLite в Neon с обновлением последовательностей
-  python db/sync.py status  — сверка количества строк в SQLite и Neon
+  python db/sync.py status  — сверка содержимого SQLite и Neon (количества — справочно)
   python db/sync.py pull    — выгрузка правок из Neon в локальную базу
 """
 
@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from db import pg, store
+from db.content_fingerprint import database_fingerprint
 from portal.env_file import secret
 
 TABLES_ORDER = (
@@ -210,27 +211,35 @@ def pull(sqlite_path=None, pg_url=None):
 
 
 def status(sqlite_path=None, pg_url=None):
-    """Сверяет количество строк в SQLite и Postgres."""
-    sqlite_con = store.connect(sqlite_path)
+    """Сверить содержимое двух согласованных срезов; количества строк — только справка.
+
+    Каждый движок читается в своём snapshot: общей распределённой транзакции нет.
+    Недоступность Postgres или ошибка чтения не превращается в успешную сверку.
+    """
+    target = Path(sqlite_path or store.DB_PATH)
+    if not target.is_file():
+        raise FileNotFoundError(f"Нет локальной базы: {target}")
     url = get_pg_url(pg_url)
+    with contextlib.closing(store.connect(target)) as local, psycopg.connect(url) as remote:
+        sqlite_state = database_fingerprint(local)
+        pg_state = database_fingerprint(remote)
 
-    print(f"{'Таблица':18s} {'SQLite':>8s} {'Postgres':>10s} {'Статус':>8s}")
-    print("-" * 48)
-
+    print("Сверка SHA-256 содержимого; количества строк приведены справочно.")
+    print(f"{'Таблица':22s} {'SQLite':>8s} {'Postgres':>10s} {'Статус':>8s}")
+    print("-" * 52)
+    local_tables, remote_tables = sqlite_state["tables"], pg_state["tables"]
+    extra = sorted((local_tables.keys() | remote_tables.keys()) - set(TABLES_ORDER))
     all_ok = True
-    with psycopg.connect(url) as pg_con, pg_con.cursor() as cur:
-        for table in TABLES_ORDER:
-            s_cnt = sqlite_con.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-            cur.execute(f'SELECT count(*) FROM "{table}"')
-            p_cnt = cur.fetchone()[0]
-
-            match = s_cnt == p_cnt
-            status_str = "OK" if match else "DIFF"
-            if not match:
-                all_ok = False
-            print(f"{table:18s} {s_cnt:8d} {p_cnt:10d} {status_str:>8s}")
-
-    sqlite_con.close()
+    for table in (*TABLES_ORDER, *extra):
+        left, right = local_tables.get(table), remote_tables.get(table)
+        match = left is not None and right is not None and left == right
+        all_ok = all_ok and match
+        s_cnt = str(left["rows"]) if left is not None else "—"
+        p_cnt = str(right["rows"]) if right is not None else "—"
+        status_str = "OK" if match else "DIFF"
+        print(f"{table:22s} {s_cnt:>8s} {p_cnt:>10s} {status_str:>8s}")
+    print(f"SQLite SHA-256:   {sqlite_state['sha256']}")
+    print(f"Postgres SHA-256: {pg_state['sha256']}")
     return 0 if all_ok else 1
 
 
