@@ -177,9 +177,11 @@ def main():
         second = Path(temporary) / "second.db"
         # Разные процессы и hash seed выявляют зависимость от set/hash-порядка и кэшей импорта.
         for seed, path in enumerate((first, second), 1):
+            # sitecustomize наследует guard. Повторный запуск runner как __main__
+            # создаёт второй модуль и рекурсивный SQLite-authorizer.
             subprocess.run([
-                sys.executable, "-B", str(ROOT / "tests" / "run_offline.py"),
-                "--script", "tests/fixture_db.py", "--output", str(path),
+                sys.executable, "-B", str(ROOT / "tests" / "fixture_db.py"),
+                "--output", str(path),
             ], cwd=ROOT, env={**os.environ, "PYTHONHASHSEED": str(seed)}, check=True)
         assert logical_digest(first) == logical_digest(second), "Содержимое срезов различается"
         assert first.read_bytes() == second.read_bytes(), "Файлы тестовой БД не воспроизводятся побайтово"
