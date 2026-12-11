@@ -1,9 +1,79 @@
 # 09. Тесты и качество
 
+> **Уточнение от 2026-12-09:** численность прогонов ниже — исторические результаты,
+> не приёмка незакоммиченной реализации `PLAN.md`. Свежий протокол и блокеры —
+> [раздел 15](15-plan-execution.md). Рабочая БД больше не является тестовой fixture.
+
+## Актуальная изоляция проверок
+
+Для DOM-проверок нужен Node и locked-зависимости вики-админки. Подготовка окружения
+с разрешённым доступом к npm выполняется отдельно, до offline-прогона:
+
+```text
+npm --prefix wiki/admin ci --ignore-scripts --no-audit --no-fund
+```
+
+Эта установка добавлена в offline-job CI. При текущей локальной приёмке сеть и
+установка пакетов не запускались: использована уже установленная зависимость.
+
+```text
+python -B tests/run_offline.py <профильные тесты> -o addopts= -q
+python -B tests/run_offline.py --clean-tree -ra --junitxml=scratch/offline-clean-tree.xml
+```
+
+`tests/conftest.py` включает sandbox **до collection**, строит воспроизводимую
+fixture из закоммиченных носителей и перенаправляет `store.DB_PATH` и ранее
+загруженные module-level пути в тестовый каталог. Каждый тест правит отдельную
+копию. Отсутствие нужного состояния теперь ошибка, а не незаметный skip.
+
+Sandbox запрещает чтение рабочей `data/nst.db` и `.env`, внешний DNS/соединения,
+очищает унаследованные секреты и передаёт ограничения дочернему Python через
+временный `sitecustomize`. Loopback остаётся доступным для настоящих локальных
+HTTP-проверок. Явная альтернатива `NST_TEST_DB` должна быть тестовым срезом,
+а не рабочей базой. Не запускать live/Postgres без отдельного разрешения.
+
+**Граница гарантии:** audit-hook не является OS sandbox. Независимое ревью
+09.12 обнаружило обходы ATTACH/hardlink, непокрытые socket-вызовы и неполную
+очистку окружения. Независимый повтор подтвердил исправления R1–R5 в Windows:
+56 passed, авторские границы33passed/1Windows-skip и совместимость30passed.
+Linux-native sendmsg остаётся BLOCKED отсутствием Linux-среды; dispatch-проверка
+не заменяет реальный syscall. Нельзя считать Python guard защитой от враждебного кода,
+Python `-S`, native-процессов или намеренной подмены bootstrap.
+
+Регрессия неизвестного счёта включена в pytest через
+`tests/test_ui_unknown_score.py`: оба существующих Node-теста исполняют настоящий
+`openPlayerModal` на syntheticDATA, без DOM браузера или рабочей БД. Независимая
+приёмка UI:31assertions/8targetedpytestpassed; реальный браузер и mobile layout
+проверяются отдельно, а не выводятся из VM-успеха.
+
+`--clean-tree` проверяет копию исходников без SQLite и `deploy/`, не перемещая
+исходную базу. Отчёт остаётся в исходном `scratch/`; не путать fixture-срез
+с рабочими ручными правками. Браузерные команды и границы стенда:
+[`tests/browser/README.md`](../../tests/browser/README.md).
+
+Текущий runner материализует в чистую копию runtime-цепочку `jsdom` из
+`wiki/admin/package-lock.json` (сейчас 28 пакетов), сверяя manifest и установленные
+версии; исходники продолжают исполняться из копии. Не копируются произвольные
+extraneous-пакеты, ссылки и код другого checkout. Унаследованные `NODE_PATH` и
+`NODE_OPTIONS` очищаются; Node получает проверенный preload ограничения модулей.
+Отсутствующая или несовпадающая зависимость — явная ошибка, не skip. Это проверка
+metadata доверенной локальной установки, не переисчисление npm-tarball integrity.
+Промежуточные junction и ancestor-resolution закрыты; пять последующих регрессий
+Node API получили независимый APPROVE на Node26/Windows (10passed/8deselected).
+Guard ограничивает загрузку модулей, native filesystem/network API не изолирует.
+Полные актуальные результаты и пределы приёмки — в разделе15; Node22, Linux-native
+sendmsg и настоящий Actions run отдельно не подтверждены. Учитывать `jsdom` engines.
+
+Регрессии `tests/test_hosted_startup.py` проверяют импорт настоящего hosted handler
+без чтения локальной SQLite, доступность сезонов и смену legacy-кэша db_a→db_b→db_a.
+PG-preview тест в `tests/test_sync.py` проходит через настоящий `PgConnection` над
+локальным double: один connect/snapshot, отсутствие `sync.pull`, закрытие и очистка.
+Это не проверка живой PostgreSQL. Точечный clean-tree набор от11.12:5passed.
+
 ## Стек
 
 - **Pytest** для Python-тестов;
-- `tests/conftest.py` копирует `data/nst.db` в `tmp_path`, чтобы тесты не правили рабочую базу; wiki-таблицы в тестовой копии очищаются перед wiki-тестами;
+- `tests/conftest.py` копирует построенную fixture в `tmp_path`, не читая рабочую БД; wiki-таблицы в тестовой копии очищаются перед wiki-тестами;
 - тестовый fingerprint включает `wiki_articles` и `wiki_revisions`; это не глобальный editor `revision()`/`publication_revision()`;
 - strict markers;
 - marker `live` для внешней БД;

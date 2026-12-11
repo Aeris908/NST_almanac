@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="@@NICK@@ — сохранённые записи карьеры NST, турниры, охват архива и источники.">
+  <title>@@NICK@@ · Игрок · NST Альманах</title>
+  <link rel="canonical" href="@@CANONICAL@@">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../player-pages.css">
+  <link rel="stylesheet" href="../audio-player.css">
+</head>
+<body data-discipline="player-archive">
+  <a class="skip-link" href="#main">К содержанию</a>
+  <div class="page-wrap">
+    <header class="site-header">
+      <a class="site-brand" href="../index.html"><span class="site-badge">NST</span> Альманах</a>
+      <nav aria-label="Разделы альманаха">
+        <a href="../players.html">Игроки</a>
+        <a href="../soccer.html">Футбол</a>
+        <a href="../acme-basketball.html">ACME</a>
+        <a href="../wiki/index.html">Вики</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="player-hero" aria-labelledby="player-title">
+        <div class="player-mark" aria-hidden="true">@@PLAYER_MARK@@</div>
+        <div class="hero-copy">
+          <p class="eyebrow">Архивное досье · постоянная страница</p>
+          <h1 id="player-title">@@NICK@@</h1>
+          <p class="discipline-line">@@DISCIPLINES@@</p>
+          <p class="aliases">Написания в БД: @@ALIASES@@</p>
+        </div>
+      </section>
+
+      <nav class="profile-links" aria-label="Существующие профили игрока">
+        <a class="profile-link" href="@@CATALOG_URL@@">Найти в каталоге</a>
+        @@PROFILE_LINKS@@
+      </nav>
+
+      <section class="clean-card overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Карьера в сохранённом архиве</h2>
+        <dl class="stat-grid">
+          <div><dt>Матчевых записей</dt><dd>@@MATCHES@@</dd></div>
+          <div><dt>Турниров с матчем / таблицей</dt><dd>@@TOURNAMENTS@@</dd></div>
+          <div><dt>Записей со ссылкой</dt><dd>@@WITH_LINKS@@</dd></div>
+        </dl>
+        <p>@@RECORD@@</p>
+        <p class="scope-note">Это учёт строк БД, а не замена статистики старого профиля или Elo.
+          Командная встреча считается один раз для участника; В–Н–П — исход его стороны.
+          Серии и отдельные игры не сворачиваются повторно. Личные голы и титулы из этого списка не выводятся.</p>
+      </section>
+
+      <section class="clean-card coverage" aria-labelledby="coverage-title">
+        <h2 id="coverage-title">Охват и пробелы</h2>
+        <p>Всего привязанных матчевых строк: @@CANDIDATES@@. Не включено: @@EXCLUDED@@.</p>
+        <p>Включены сыгранные и технические строки без меток дубля/скрытия, кроме демонстрационных.
+          Технических: @@TECHNICAL@@; они входят в В–Н–П только при сохранённом исходе.
+          Неизвестный исход не восстанавливается по счёту.</p>
+        <details>
+          <summary>Правила отбора и исключения</summary>
+          <p>Участие — только по связям side_players → players или standing_row_players → players.
+            Имена в свободной подписи не склеиваются. Причины исключения могут пересекаться.</p>
+          <ul class="exclusions">@@EXCLUSION_ITEMS@@</ul>
+          <p>Неподдерживаемых адресов в учтённых матчевых строках: @@REJECTED_LINKS@@.
+            Публикуются только сохранённые HTTP(S)-ссылки; из идентификаторов URL не придумываются.</p>
+        </details>
+        <p>С точной датой: @@EXACT_DATES@@ из @@MATCHES@@.
+          Диапазон сохранённых точных дат: @@DATE_RANGE@@ — это не границы карьеры.</p>
+        <p>Привязанных строк итоговых таблиц: @@STANDING_ROWS@@, со ссылкой: @@STANDING_LINKS@@.
+          Они показаны отдельно: матчи из сумм таблицы не восстанавливаются, место состава не объявляется личным титулом.</p>
+      </section>
+
+      <section class="career" aria-labelledby="career-title">
+        <div class="section-heading">
+          <h2 id="career-title">Турнирный след</h2>
+          <p>По известному году турнира; турниры без года — в конце. Год не выводится из названия сезона.</p>
+        </div>
+        <ol class="career-list">@@CAREER@@</ol>
+      </section>
+    </main>
+
+    <footer>
+      <p>Nekketsu Sports Tournaments · архив сообщества</p>
+      <p>Страница — производная текущего среза БД. Полнота карьеры и доступность внешнего источника не гарантируются.</p>
+      <a href="../players.html">Вернуться к игрокам</a>
+    </footer>
+  </div>
+  <script type="application/json" id="player-page-data">@@PAGE_JSON@@</script>
+  <script src="../audio/playlist-manifest.js"></script>
+  <script src="../audio-player.js"></script>
+</body>
+</html>

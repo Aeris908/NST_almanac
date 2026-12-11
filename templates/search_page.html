@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Общий поиск по игрокам, турнирам, опубликованным статьям и цитатам NST Almanac.">
+  <title>Общий поиск · NST Альманах</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="audio-player.css">
+  <link rel="stylesheet" href="search.css">
+  <script src="search.js" defer></script>
+</head>
+<body data-discipline="search">
+  <a class="skip-link" href="#searchQuery">К поиску</a>
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="logo-badge">NST</span><span>Альманах<small>Nekketsu Sports Tournaments</small></span></a>
+    <nav aria-label="Разделы альманаха">
+      <a href="index.html">Главная</a><a href="soccer.html">Футбол</a>
+      <a href="players.html">Игроки</a><a href="quotes.html">Цитатник</a><a href="wiki/index.html">Вики</a><a href="timeline.html">Хронология</a>
+      <a href="search.html" aria-current="page">Поиск</a>
+    </nav>
+  </header>
+
+  <main id="siteSearch" data-index-url="@@INDEX_URL@@">
+    <section class="search-intro" aria-labelledby="searchHeading">
+      <p class="eyebrow">Указатель архива / NST</p>
+      <h1 id="searchHeading">Найти в Альманахе</h1>
+      <p class="lede">Игрок, турнир, статья или знакомая фраза — один запрос для всего архива.</p>
+      <dl class="index-counts" aria-label="Состав поискового указателя">
+        <div><dt>Игроки</dt><dd>@@PLAYERS@@</dd></div><div><dt>Турниры</dt><dd>@@TOURNAMENTS@@</dd></div>
+        <div><dt>Статьи</dt><dd>@@ARTICLES@@</dd></div><div><dt>Цитаты</dt><dd>@@QUOTES@@</dd></div>
+      </dl>
+    </section>
+
+    <section class="search-panel clean-card" aria-label="Параметры поиска">
+      <form id="searchForm" role="search" method="get" action="search.html">
+        <div class="query-field"><label for="searchQuery">Что ищем?</label>
+          <input id="searchQuery" name="q" type="search" maxlength="200" autocomplete="off" placeholder="Ник, алиас, название или цитата…" aria-describedby="searchHelp" aria-controls="searchResults">
+        </div>
+        <div class="kind-field"><label for="searchKind">Где искать</label>
+          <select id="searchKind" name="type" aria-controls="searchResults">
+            <option value="all">Во всём архиве</option><option value="player">Игроки</option>
+            <option value="tournament">Турниры</option><option value="article">Статьи</option><option value="quote">Цитаты</option>
+          </select>
+        </div>
+        <button class="filter-btn primary" type="submit">Найти</button>
+        <button class="filter-btn" id="searchReset" type="button">Сбросить</button>
+      </form>
+      <p id="searchHelp" class="search-help">Enter запускает поиск. Регистр и «ё/е» не важны; все слова запроса должны встретиться. Можно выбрать раздел без запроса.</p>
+    </section>
+
+    <section class="results-section" aria-labelledby="resultsHeading">
+      <div class="results-heading"><h2 id="resultsHeading">Результаты</h2><p id="searchStatus" role="status" aria-live="polite" aria-atomic="true">Введите запрос или выберите раздел. Индекс загрузится только для поиска.</p></div>
+      <div id="searchError" class="error-state clean-card" role="alert" hidden>
+        <p id="searchErrorText"></p><button id="searchRetry" type="button" class="filter-btn">Повторить загрузку</button>
+      </div>
+      <p id="searchEmpty" class="empty-state clean-card" hidden>Ничего не найдено. Попробуйте короче, проверьте написание или выберите «Во всём архиве».</p>
+      <ol id="searchResults" class="search-results" aria-busy="false"></ol>
+      <button id="searchMore" class="filter-btn more-button" type="button" hidden>Показать ещё</button>
+    </section>
+
+    <aside class="scope-note clean-card" aria-labelledby="scopeHeading">
+      <h2 id="scopeHeading">Что попало в указатель</h2>
+      <p>Имена и алиасы игроков, названия турниров из базы, названия последних опубликованных версий статей и тексты замороженного цитатника. Демо-турниры исключены. Черновики, полнотекст вики и протоколы матчей не загружаются.</p>
+      <p>Игрок открывается в каталоге. Цитата показана здесь целиком; ссылка ведёт в цитатник. Если у турнира нет отдельного маршрута, ссылка открывает его раздел. Даты и итоги поиск не восстанавливает.</p>
+      <p>Поиск работает в браузере без API. Для чтения страницы по адресу <code>file://</code> загрузка JSON может быть запрещена: используйте локальную HTTP-раздачу или опубликованный сайт.</p>
+    </aside>
+    <noscript><p class="error-state clean-card">Для общего поиска нужен JavaScript. Без него доступны <a href="players.html">каталог игроков</a>, <a href="soccer.html">турниры</a>, <a href="wiki/index.html">вики</a> и <a href="quotes.html">цитатник</a>.</p></noscript>
+  </main>
+  <footer>NEKKETSU SPORTS TOURNAMENTS · Статический указатель архива · <a href="index.html">На главную</a></footer>
+  <script src="audio/playlist-manifest.js"></script>
+  <script src="audio-player.js"></script>
+</body>
+</html>

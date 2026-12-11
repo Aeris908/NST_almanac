@@ -7,12 +7,18 @@
 Исход стороны берётся из `outcome`/статуса базы, а не из подстроки в подписи.
 """
 
+import hashlib
+import json
 import shutil
 import sqlite3
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 
 from portal.players_dataset import build_players_dataset, get_match_result
+
+ROOT = Path(__file__).resolve().parents[1]
 
 CANONICAL_MATCHES = """
 select count(distinct m.id) from matches m
@@ -21,7 +27,7 @@ join disciplines d on d.id = t.discipline_id
 join match_sides ms on ms.match_id = m.id
 join side_players sp on sp.side_id = ms.id
 join players p on p.id = sp.player_id
-where m.status <> 'void' and m.hidden_by is null
+where m.status in ('played', 'technical') and m.hidden_by is null
   and m.duplicate_of is null and m.source <> 'demo'
 """
 
@@ -71,7 +77,7 @@ def test_дубли_не_удваивают_счёт(catalog_db, catalog_ids):
 
 
 def test_всего_матчей_равно_канонической_выборке_базы(dataset, catalog_db):
-    """Сводка считает ровно канонические строки: не void, не скрытые, не дубли, не демо."""
+    """Сводка считает состоявшиеся результаты: без расписания, void, скрытых, дублей и демо."""
     con = sqlite3.connect(str(catalog_db))
     expected = con.execute(CANONICAL_MATCHES).fetchone()[0]
     con.close()
@@ -138,3 +144,115 @@ def test_флаги_периода_из_фазы():
     assert period_flags("overtime_penalties") == (True, True)
     assert period_flags("regular") == (False, False)
     assert period_flags(None) == (False, False)
+
+
+def isolated_catalog(tmp_path, monkeypatch, *, status="played", source="special_data",
+                     scores=(4, 2), outcomes=("win", "loss"), series=None,
+                     title="Проверочный турнир", note="4:2", document=True, teams=False):
+    """Один вымышленный результат, без реальных источников и футбольной сборки."""
+    from portal import players_dataset
+
+    monkeypatch.setattr(players_dataset, "compose_payload", lambda _: {"profiles": []})
+    path = tmp_path / "каталог.db"
+    with closing(sqlite3.connect(path)) as con:
+        con.executescript((ROOT / "db/schema.sql").read_text(encoding="utf-8"))
+        con.execute("insert into disciplines(id,slug,name) values (1,'soccer','Футбол')")
+        con.execute("insert into tournaments(id,discipline_id,season,kind,name) values (1,1,'Season 9','special',?)", (title,))
+        con.execute("insert into stages(id,tournament_id,name,order_index) values (1,1,'Финал',0)")
+        if document:
+            con.execute("insert into tournament_docs(id,kind,doc_key,title,payload,match_field,match_keys) "
+                        "values (1,'special','test',?,?,'matches',?)",
+                        (title, json.dumps({"id": "test", "title": title, "matches": []}),
+                         json.dumps(["p1", "p2", "score"])))
+        con.execute("insert into matches(id,tournament_id,stage_id,row_set,status,phase,source,source_ref,"
+                    "series_detail,doc_id,note) values (1,1,1,'special',?,'regular',?,'test:1',?,?,?)",
+                    (status, source, series, 1 if document else None, note))
+        for index, names in enumerate((("A", "C"), ("B", "D")) if teams else (("A",), ("B",))):
+            side = index + 1
+            con.execute("insert into match_sides(id,match_id,side_index,score,outcome,label) values (?,1,?,?,?,?)",
+                        (side, index, scores[index], outcomes[index], " & ".join(names)))
+            for seat, name in enumerate(names):
+                pid = con.execute("insert into players(slug,nick) values (?,?)", (name.lower(), name)).lastrowid
+                con.execute("insert into side_players(side_id,player_id,seat_index) values (?,?,?)", (side, pid, seat))
+        con.commit()
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    result = build_players_dataset(path)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+    return result
+
+
+@pytest.mark.parametrize("fields", [
+    {"status": "technical", "scores": (5, 0), "outcomes": ("win", "none")},
+    {"source": "cup_tables", "scores": (3, 0)},
+    {"series": "4:2, 1:2, 3:0", "scores": (2, 1)},
+    {"title": "Контрольный турнир пенальти", "scores": (7, 6)},
+    {"note": "Победа A", "scores": (1, 0)},
+    {"scores": (None, 2)},
+])
+def test_non_goal_units_are_excluded_from_all_three_catalog_totals(tmp_path, monkeypatch, fields):
+    """Один и тот же фильтр голов применяется к карьере, дисциплине и турниру обеих сторон."""
+    result = isolated_catalog(tmp_path, monkeypatch, **fields)
+    for card in result["players"]:
+        assert card["career"]["matches"] == 1
+        for total in (card["career"], card["disciplines"][0], card["tournaments"][0]):
+            assert (total["goals_for"], total["goals_against"]) == (0, 0)
+        assert not card["matches"][0]["has_goal_score"]
+
+
+@pytest.mark.parametrize("scores", [(0, 0), (None, None)])
+def test_both_technical_none_sides_lose_without_goals(tmp_path, monkeypatch, scores):
+    """ТП обеим сторонам — два формальных поражения, не две ничьи."""
+    result = isolated_catalog(tmp_path, monkeypatch, status="technical", scores=scores,
+                              outcomes=("none", "none"))
+    for card in result["players"]:
+        for total in (card["career"], card["disciplines"][0], card["tournaments"][0]):
+            assert (total["matches"], total["wins"], total["draws"], total["losses"]) == (1, 0, 0, 1)
+            assert total["goals_for"] == total["goals_against"] == 0
+
+
+def test_schedule_is_not_a_result_in_any_catalog_aggregate(tmp_path, monkeypatch):
+    """Даже заполненный плановый счёт не попадает в карьеру и её знаменатель."""
+    result = isolated_catalog(tmp_path, monkeypatch, status="scheduled")
+    assert result["stats"]["total_matches"] == 0
+    for card in result["players"]:
+        assert card["career"]["matches"] == card["career"]["wins"] == 0
+        assert not card["matches"] and not card["disciplines"] and not card["tournaments"]
+
+
+def test_team_goal_score_is_counted_once_per_participant_not_split(tmp_path, monkeypatch):
+    """Командная карьера хранит участие в счёте стороны, не долю личных голов."""
+    result = isolated_catalog(tmp_path, monkeypatch, teams=True)
+    for card in result["players"]:
+        expected = (4, 2) if card["nick"] in ("A", "C") else (2, 4)
+        for total in (card["career"], card["disciplines"][0], card["tournaments"][0]):
+            assert (total["goals_for"], total["goals_against"]) == expected
+        assert card["matches"][0]["has_goal_score"]
+
+
+def test_plain_match_note_does_not_cancel_actual_goal_score(tmp_path, monkeypatch):
+    """Вне документа note — комментарий, не нечисловая ячейка счёта."""
+    result = isolated_catalog(tmp_path, monkeypatch, document=False, note="Победа после камбэка")
+    card = next(card for card in result["players"] if card["nick"] == "A")
+    for total in (card["career"], card["disciplines"][0], card["tournaments"][0]):
+        assert (total["goals_for"], total["goals_against"]) == (4, 2)
+
+
+@pytest.mark.parametrize("note,expected", [
+    ("победа A", (1, 0, 0)), ("победа B", (0, 0, 1)),
+    ("победа Неизвестного", (0, 0, 0)),
+])
+def test_source_text_does_not_become_a_service_draw_in_catalog(tmp_path, monkeypatch, note, expected):
+    """Текстовый исход имеет одинаковую семантику в карьере, дисциплине и турнире."""
+    result = isolated_catalog(tmp_path, monkeypatch, note=note, scores=(0, 0), outcomes=("draw", "draw"))
+    card = next(card for card in result["players"] if card["nick"] == "A")
+    for total in (card["career"], card["disciplines"][0], card["tournaments"][0]):
+        assert (total["wins"], total["draws"], total["losses"]) == expected
+        assert total["goals_for"] == total["goals_against"] == 0
+
+
+def test_text_winner_uses_only_existing_aliases_and_never_substrings():
+    """Tymoschuk — штатный алиас Bubnov; частичное совпадение A/AA не доказательство."""
+    from portal.player_records import text_outcomes
+
+    assert text_outcomes("победа Tymoschuk", ["Bubnov", "Other"]) == ["win", "loss"]
+    assert text_outcomes("победа A", ["AA", "B"]) == ["none", "none"]

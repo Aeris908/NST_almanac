@@ -234,6 +234,18 @@ def test_overtime_period_score_is_added_and_displayed_in_series_legs():
     assert series["winner"] == {"side": 1, "names": ["B"]}
 
 
+def test_final_database_scores_do_not_reapply_archival_overtime_to_manual_draw():
+    match = game("manual-ot", "ACME Cup", "Season 1", "Финал", [["A"], ["B"]], (70, 70),
+                 scores_final=True, phase="overtime", overtime_score=(12, 24),
+                 note="78:78 (12:24 ОТ)")
+    assert acme_archive.effective_scores(match) == (70, 70)
+    assert build_statistics({"matches": [match]})["summary"]["total_points"] == 140
+    archive = build_archive({"matches": [match]})
+    assert archive["series"][0]["legs"][0]["scores"] == [70, 70]
+    assert archive["series"][0]["winner"] is None
+    assert all(row["stats"]["draws"] == 1 for row in archive["players"])
+
+
 def test_real_carrier_builds_all_tournaments_matches_and_player_cards():
     carrier = json.loads((ROOT / "data/acme_basketball.json").read_text(encoding="utf-8"))
     carrier["player_aliases"] = {"Taeda": ["Таёда"]}

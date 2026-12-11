@@ -1,5 +1,7 @@
 """Season rosters, community membership lists and hall-of-fame annotations."""
 
+from portal.avatars import fallback_avatar
+
 SEASON_ROSTERS = {
     "1": {
         "Высшая (Единая) лига": [
@@ -120,18 +122,13 @@ SEASON_ROSTERS = {
         ]
     }
 }
+# Локальные пиксельные заглушки вместо внешних URL: страница не ждёт сеть при load.
 DEFAULT_AVATARS = {
-    "Transistor": "https://api.dicebear.com/7.x/bottts/svg?seed=Transistor&backgroundColor=183c5c",
-    "mafuta": "https://api.dicebear.com/7.x/bottts/svg?seed=Mafuta&backgroundColor=183c5c",
-    "WiSe": "https://api.dicebear.com/7.x/bottts/svg?seed=WiSe&backgroundColor=183c5c",
-    "RVD (МГБ)": "https://api.dicebear.com/7.x/bottts/svg?seed=RVD&backgroundColor=183c5c",
-    "Huba Buba": "https://api.dicebear.com/7.x/bottts/svg?seed=HubaBuba&backgroundColor=183c5c",
-    "izzzotope": "https://api.dicebear.com/7.x/bottts/svg?seed=Izzzotope&backgroundColor=183c5c",
-    "Yuliy_Cezar": "https://api.dicebear.com/7.x/bottts/svg?seed=YuliyCezar&backgroundColor=183c5c",
-    "BOР95": "https://api.dicebear.com/7.x/bottts/svg?seed=Vor95&backgroundColor=183c5c",
-    "Kipriot": "https://api.dicebear.com/7.x/bottts/svg?seed=Kipriot&backgroundColor=183c5c",
-    "LiptOn": "https://api.dicebear.com/7.x/bottts/svg?seed=LiptOn&backgroundColor=183c5c",
-    "Bubnov": "https://api.dicebear.com/7.x/bottts/svg?seed=Bubnov&backgroundColor=183c5c",
+    name: fallback_avatar(name)
+    for name in (
+        "Transistor", "mafuta", "WiSe", "RVD (МГБ)", "Huba Buba",
+        "izzzotope", "Yuliy_Cezar", "BOР95", "Kipriot", "LiptOn", "Bubnov",
+    )
 }
 CORE_ACTIVE_COMMUNITY = [
     "ectoPower", "PacnyTHuK", "Romix", "Kunio", "Cyneprepou4uk", "Rock",
@@ -145,15 +142,16 @@ HALL_OF_FAME_LEGENDS = [
     "Bubnov"
 ]
 HOF_REASONS = {
-    # Тексты живут по проверенным местам: чемпионаты и Кубки взяты из подиумов сезонов,
-    # места в Сезоне 1 — из таблиц дивизионов и сетки плей-офф темы 32593813.
+    # Редакционная биографическая справка, не пересчёт текущих достижений.
+    # Места в Сезоне 1 — из таблиц дивизионов и сетки плей-офф темы 32593813.
     "mafuta": "Двукратный чемпион Высшей лиги (Сезоны 2 и 3), финалист Сезонов 4 и 7 и трёхкратный "
               "обладатель Кубка Лиги. 100 побед в элите — первый GOAT сообщества.",
     "Transistor": "Чемпион Высшей лиги Season 4, совершивший главный апсет в истории — разгром Kunio "
                   "4:0 и свержение непобедимого Мафуты в финале. Финалист Season 6. Космический "
                   "винрейт 81.8% в элите.",
     "RVD (МГБ)": "Легендарный первопроходец Сезонов 2, 5, 7 и 8 (в S2 выступал под ником FieryKelsen), "
-                 "двукратный обладатель Кубка Лиги (S5 и S7). Более 60% побед в противостояниях с "
+                 "обладатель Кубка Лиги S5. Победитель Кубка S7 спорный: recap называет RVD, "
+                 "кубковый подиум — ectoPower; эта награда не подтверждена. Более 60% побед в противостояниях с "
                  "титанами сцены.",
     "Huba Buba": "Один из самых грозных форвардов золотой эпохи. 68 матчей в Высшей лиге (40 побед, "
                  "58.8% WR), финалист мейджоров и постоянный участник топ-4.",

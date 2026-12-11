@@ -82,9 +82,14 @@ desktop.ini
 # Хранилище пересоздаёт python db/build_db.py, живые выгрузки VK занимают 109 МБ —
 # в git попадают только носители из data/*.json, которые питают импортёры.
 data/nst.db
+data/nst.*.db
+data/acme_*snapshot.json
+data/acme_import_summary.json
+data/acme_semantic_after_*.json
 data/backups/
 data/vk_dump_*/
 
 # Локальные артефакты браузерных проверок
+.browser-check/
 .playwright-cli/
 output/playwright/

@@ -2,6 +2,7 @@
 
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 from db.pool import pool_from_db
 
@@ -279,7 +280,41 @@ def enrich_recaps_with_chronicles(recaps):
     return recaps
 
 
-player_matches, player_stats_addon = build_player_stats(pool_from_db())
+_LEGACY_STATS_CACHE = {}
+
+
+def _legacy_cache_key(path):
+    """Ключ SQLite — разрешённый абсолютный Path; URL — точная строка."""
+    from db import store
+
+    if store.is_pg(path):
+        # URL сохраняем непрозрачным; нормализация нужна только локальным путям.
+        return "postgres", str(path)
+    return "sqlite", Path(path).resolve(strict=False)
+
+
+def legacy_player_stats(db_path=None):
+    """Собрать старые истории игроков только при явном обращении к ним."""
+    # API может импортироваться в hosted-среде без локального SQLite. Путь берём
+    # в момент вызова, чтобы локальная сборка и тестовая копия видели актуальный срез.
+    from db import store
+
+    path = db_path if db_path is not None else store.DB_PATH
+    cache_key = _legacy_cache_key(path)
+    if cache_key not in _LEGACY_STATS_CACHE:
+        _LEGACY_STATS_CACHE[cache_key] = build_player_stats(pool_from_db(path))
+    return _LEGACY_STATS_CACHE[cache_key]
+
+
+def __getattr__(name):
+    """Сохранить старые module-level имена без бессрочного снимка DB_PATH."""
+    if name == "player_matches":
+        return legacy_player_stats()[0]
+    if name == "player_stats_addon":
+        return legacy_player_stats()[1]
+    raise AttributeError(name)
+
+
 seasons_data = enrich_recaps_with_chronicles(SEASON_RECAPS)
 
 print("Data structures ready!", file=sys.stderr)

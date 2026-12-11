@@ -36,6 +36,10 @@ def _season_key(value):
 
 def effective_scores(game):
     scores = tuple(game.get("scores") or (0, 0))
+    # Читатель БД уже вернул итог. Исторический протокол не должен отменять
+    # редакторскую правку, даже если человек поставил равный счёт в ОТ.
+    if game.get("scores_final"):
+        return scores
     overtime = game.get("overtime_score")
     if overtime and scores[0] == scores[1]:
         return scores[0] + overtime[0], scores[1] + overtime[1]

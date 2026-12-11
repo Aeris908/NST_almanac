@@ -12,6 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from portal import elo
+from portal.statistics_rules import has_goal_score
 from portal.master_tables import (
     COMMUNITY_URL,
     CURRENT_YEAR,
@@ -113,8 +114,6 @@ def replay(matches):
             # Ни Elo, ни поражение снявшегося игрока сюда не попадают намеренно.
             tally.wins[winner] += 1
             tally.matches_played[winner] += 1
-            tally.goals_for[winner] += (s1 if winner == p1 else s2)
-            tally.goals_against[winner] += (s2 if winner == p1 else s1)
             tally.last_active_year[winner] = season_year
             continue
 
@@ -123,7 +122,7 @@ def replay(matches):
         tally.last_played_season[p1]=season;tally.last_played_season[p2]=season
         tally.matches_played[p1] += 1
         tally.matches_played[p2] += 1
-        actual_goals=not match.get('is_series')
+        actual_goals = has_goal_score(match)
         g1,g2=(s1,s2) if actual_goals else (0,0)
         tally.goals_for[p1] += g1
         tally.goals_against[p1] += g2
@@ -330,7 +329,7 @@ def build_payload(matches):
     active_elo, penalties = decay(tally)
     profiles = build_profiles(tally, active_elo, penalties)
     clutch, defensive, offensive, spectacle = build_indexes(profiles)
-    scored_matches=[m for m in matches if not m.get('is_series')]
+    scored_matches = [m for m in matches if has_goal_score(m)]
     total_goals = sum(m["s1"] + m["s2"] for m in scored_matches)
 
     return {

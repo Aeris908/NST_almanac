@@ -127,6 +127,11 @@ h1 em { color: var(--orange); font-style: normal; }
 .match-source:hover { text-decoration: underline; }
 .load-more { display: block; margin: 20px auto 0; padding: 12px 28px; }
 .empty-state { padding: 45px 20px; color: var(--muted); text-align: center; border: 1px dashed var(--line); }
+.data-status { margin: 0; padding: 20px; color: var(--muted); border: 1px dashed var(--line); font-size: 13px; }
+.data-status + .filter-btn { margin: 12px 0; padding: 10px 18px; color: var(--ink); background: var(--orange-soft); border: 1px solid var(--orange); font-weight: 700; }
+.lazy-state { padding: 24px; background: var(--ink-soft); border: 1px solid var(--line); }
+.lazy-state h2 { margin: 0 0 16px; font: 28px var(--title); }
+.standing-content > .protocol-button { margin: 12px; }
 [hidden] { display: none !important; }
 
 .archive-grid { display: grid; grid-template-columns: .85fr 1.15fr; gap: 22px; margin-top: 90px; }

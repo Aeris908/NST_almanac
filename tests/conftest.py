@@ -1,6 +1,6 @@
-"""Общая обвязка тестов на правку базы: копия боевой базы на каждый тест.
+"""Общая обвязка: воспроизводимый срез из носителей и копия на каждый тест.
 
-Живой `data/nst.db` тесты не трогают вообще — `edit.connect` открывает копию во временном каталоге, и операция,
+Рабочий `data/nst.db` тесты не читают — `edit.connect` открывает копию во временном каталоге, и операция,
 которая что-то сломает, останется внутри одного теста. Копия стоит доли секунды (база ~2 МБ),
 поэтому соблашна «открыть одну базу на весь прогон» сознательно не было: общее соединение прятало
 бы следы правки между тестами.
@@ -9,8 +9,10 @@
 пересоздаёт каждая сборка, и тест с номером строки протух бы в тот день, когда он нужнее всего.
 """
 
+import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -18,9 +20,12 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from db import build_db, edit  # noqa: E402
+from run_offline import install_sandbox
 
-LIVE_DB = ROOT / "data" / "nst.db"
+install_sandbox()
+
+from fixture_db import build_fixture, copy_source, youth_archive_root
+
 # `updated_at` правка меняет всегда (журнал его пишется), поэтому в сверку «до ↔ после отката»
 # он входить не должен — иначе каждый тест падал бы на колонке, которая и не обещала возврата.
 VOLATILE = {"updated_at"}
@@ -33,15 +38,51 @@ FINGERPRINT_TABLES = ("tournaments", "stages", "players", "player_aliases", "tou
                       "wiki_articles", "wiki_revisions")
 
 
+def pytest_configure(config):
+    """До collection все пути по умолчанию указывают на тестовый, а не рабочий файл."""
+    directory = ROOT / "scratch"
+    directory.mkdir(exist_ok=True)
+    temporary = tempfile.TemporaryDirectory(prefix="nst-pytest-", dir=directory)
+    config.add_cleanup(temporary.cleanup)
+    target = Path(temporary.name) / "source.db"
+    source = os.environ.get("NST_TEST_DB")
+    config._nst_source_db = copy_source(source, target) if source else build_fixture(target)
+    from db import store
+
+    # Импортёры уже загружены helper'ом; остальные модули импортируются после этого hook.
+    # Параметры по умолчанию старых функций остаются на том же временном файле.
+    store.DB_PATH = target
+    for module in list(sys.modules.values()):
+        if getattr(module, "__name__", "").startswith(("db.", "portal.")) and hasattr(module, "DB_PATH"):
+            module.DB_PATH = target
+
+
 @pytest.fixture(scope="session")
-def source_db():
-    if not LIVE_DB.exists():
-        pytest.skip(f"нет {LIVE_DB.relative_to(ROOT)} — сначала python build_all.py")
-    return LIVE_DB
+def source_db(pytestconfig):
+    """Полный временный срез; NST_TEST_DB допускает явную локальную альтернативу."""
+    return pytestconfig._nst_source_db
+
+
+@pytest.fixture(scope="module", autouse=True)
+def archived_youth_comments(request, source_db):
+    """Старый тест ищет ignored dump: даём ему тот же исходный текст из носителя Git.
+
+    Подменяется только корень поиска файлов, не group_stage и не результат разбора.
+    Рабочие дампы не читаются; CSV календаря и сводки остаются закоммиченными.
+    """
+    if Path(request.module.__file__).name != "test_youth_group.py":
+        yield
+        return
+    directory = youth_archive_root(source_db.parent / "youth-source")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(request.module, "ROOT", directory)
+        yield
 
 
 @pytest.fixture
 def db_path(tmp_path, source_db):
+    from db import build_db
+
     target = tmp_path / "nst.db"
     shutil.copy(source_db, target)
     con = build_db.open_db(target)
@@ -55,6 +96,8 @@ def db_path(tmp_path, source_db):
 
 @pytest.fixture
 def con(db_path):
+    from db import edit
+
     connection = edit.connect(db_path)
     try:
         yield connection
@@ -64,11 +107,11 @@ def con(db_path):
 
 @pytest.fixture
 def find(con):
-    """Первая строка по запросу или честный skip: «в базе нет такого» — не «тест упал»."""
+    """Тестовый срез обязан покрывать запрос; отсутствие данных — ошибка, не skip."""
     def _find(sql, params=(), what="нужная строка"):
         row = con.execute(sql, params).fetchone()
         if row is None:
-            pytest.skip(f"в копии базы нет: {what}")
+            pytest.fail(f"в тестовой БД нет: {what}")
         return row[0] if len(row) == 1 else tuple(row)
     return _find
 
@@ -112,6 +155,8 @@ def undone(con, fingerprint, unchanged):
     `manual` и `roster` снимаются самим откатом (`release_unedited`), поэтому возврат сверяется
     по всему срезу данных, а не по одному полю.
     """
+    from db import edit
+
     baseline={r[0] for r in con.execute("select id from corrections where reverted_at is null")}
     def _undone(before):
         result = edit.undo(con, "last")

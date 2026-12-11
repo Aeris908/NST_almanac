@@ -110,7 +110,7 @@ Wiki admin применяет более строгое правило: `?api=` 
 | Локальная сборка | SQLite `data/nst.db` | Импорт, аналитика, тесты, локальный редактор | Один файл; копии и блокировки должны контролироваться |
 | Vercel editor | PostgreSQL через `NST_POSTGRES_URL` | Hosted `/api/*` | Требует psycopg и полной совместимости SQL |
 | Vercel с `NST_DB_PATH` | Явный SQLite path | Исключительная конфигурация Function | Serverless filesystem не является долговечным сетевым диском; не считать production persistence без проверки |
-| Preview | Временная SQLite-копия | Любой preview | На PostgreSQL сначала берётся локальная SQLite-схема, затем серверные данные копируются во временную базу |
+| Preview | Временная SQLite-копия | Любой preview | PostgreSQL читается из одного read-only snapshot; схема копии создаётся из `db/schema.sql`, локальный `data/nst.db` не требуется |
 
 `db/store.py` выбирает подключение, `db/pg.py` переводит часть SQLite SQL/DDL в PostgreSQL. Это адаптер, а не полная независимость от SQLite: в `db/publish.py` и восстановлении удалённых строк остались SQLite-specific конструкции.
 

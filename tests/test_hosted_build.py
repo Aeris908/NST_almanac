@@ -1,8 +1,11 @@
 """Публикация использует сохранённые решения редактора; локальный from-store не заменяется."""
-from pathlib import Path
 import subprocess
+from pathlib import Path
+
 import pytest
+
 import build_all
+
 
 def calls(monkeypatch):
     result=[]
@@ -31,3 +34,34 @@ def test_failed_server_snapshot_stops_before_publishing_stale_pages(monkeypatch)
     monkeypatch.setattr(build_all.subprocess,'run',fail)
     with pytest.raises(subprocess.CalledProcessError):build_all.build_pages()
     assert 'build_master_table.py' not in [name for name,args in seen]
+
+
+def test_hosted_pull_and_all_builders_use_only_explicit_workspace(monkeypatch, tmp_path):
+    seen = []
+    workspace = tmp_path / 'workspace'
+    environment = {'VERCEL': '1', 'NST_EDITOR_API': '.'}
+
+    def record(command, **kwargs):
+        seen.append((command, kwargs))
+
+    monkeypatch.setattr(build_all.subprocess, 'run', record)
+    monkeypatch.setattr(build_all, 'secret', lambda *args: pytest.fail('используется переданная конфигурация'))
+    build_all.build_pages(root=workspace, environment=environment, postgres_url='тестовый_маркер')
+
+    for command, options in seen:
+        assert Path(command[1]).is_relative_to(workspace)
+        assert options['cwd'] == workspace
+        assert options['check'] is True
+        if Path(command[1]).name == 'sync.py':
+            assert options['env']['NST_POSTGRES_URL'] == 'тестовый_маркер'
+        else:
+            assert 'NST_POSTGRES_URL' not in options['env']
+    assert 'NST_POSTGRES_URL' not in environment
+
+
+def test_offline_hosted_build_never_reads_secret_or_pulls(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(build_all, 'secret', lambda *args: pytest.fail('offline не читает секреты'))
+    monkeypatch.setattr(build_all.subprocess, 'run', lambda command, **kwargs: seen.append(command))
+    build_all.build_pages(root=tmp_path, environment={'VERCEL': '1'}, offline=True)
+    assert all(Path(command[1]).name != 'sync.py' for command in seen)

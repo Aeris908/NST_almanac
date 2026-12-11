@@ -11,13 +11,17 @@ import sqlite3
 from collections import defaultdict
 
 from db.store import DB_PATH, connect
+from portal.avatars import fallback_avatar
 from portal.build_soccer import compose_payload
+from portal.player_pages import player_page_index
+from portal.player_records import text_outcomes
 from portal.roster_tables import (
     CORE_ACTIVE_COMMUNITY,
     DEFAULT_AVATARS,
     HALL_OF_FAME_LEGENDS,
     HOF_REASONS,
 )
+from portal.statistics_rules import has_goal_score, score_facts
 
 HOF_FALLBACK_REASON = "Легендарный ветеран Высшей лиги NST."
 
@@ -27,7 +31,6 @@ DISCIPLINE_ICONS = {
     "hockey": "🏒",
     "dodgeball": "🏐",
 }
-AVATAR_FALLBACK = "https://api.dicebear.com/7.x/bottts/svg?seed={name}&backgroundColor=183c5c"
 
 
 def parse_score_value(val):
@@ -45,7 +48,7 @@ def get_match_result(score_for, score_opp, outcome=None, status=None):
     is_tech = status == "technical"
     if outcome == "win":
         return ("ТП (ПОБЕДА)" if is_tech else "ПОБЕДА"), "win"
-    if outcome == "loss":
+    if outcome == "loss" or (is_tech and outcome == "none"):
         return ("ТП (ПОРАЖЕНИЕ)" if is_tech else "ПОРАЖЕНИЕ"), "loss"
     if outcome == "draw":
         return "НИЧЬЯ", "draw"
@@ -67,6 +70,7 @@ def period_flags(phase):
 def build_players_dataset(db_path=DB_PATH):
     from portal.ux_data import player_aliases
     aliases = player_aliases(db_path)
+    page_urls = player_page_index(db_path)
     con = connect(str(db_path))
     con.row_factory = sqlite3.Row
 
@@ -94,7 +98,8 @@ def build_players_dataset(db_path=DB_PATH):
     matches_map = {}
     match_query = """
     select m.id, m.tournament_id, m.stage_id, m.row_set, m.status, m.tour, m.league,
-           m.played_on, m.source_ref, m.note, m.is_playoff, m.phase,
+           m.played_on, m.source, m.source_ref, m.note, m.is_playoff, m.phase,
+           m.doc_id, m.series_detail, td.title as doc_title,
            t.name as tour_name, t.season, t.discipline_id,
            d.slug as disc_slug, d.name as disc_name,
            st.name as stage_name,
@@ -103,11 +108,12 @@ def build_players_dataset(db_path=DB_PATH):
     from matches m
     join tournaments t on t.id = m.tournament_id
     join disciplines d on d.id = t.discipline_id
+    left join tournament_docs td on td.id = m.doc_id
     left join stages st on st.id = m.stage_id
     join match_sides ms on ms.match_id = m.id
     join side_players sp on sp.side_id = ms.id
     join players p on p.id = sp.player_id
-    where m.status <> 'void' and m.hidden_by is null
+    where m.status in ('played', 'technical') and m.hidden_by is null
       and m.duplicate_of is null and m.source <> 'demo'
     order by m.played_on nulls last, m.id
     """
@@ -142,7 +148,7 @@ def build_players_dataset(db_path=DB_PATH):
         sp = soccer_profiles.get(nick, {})
         
         # Личные данные
-        avatar = sp.get("avatar") or DEFAULT_AVATARS.get(nick) or AVATAR_FALLBACK.format(name=nick)
+        avatar = sp.get("avatar") or DEFAULT_AVATARS.get(nick) or fallback_avatar(nick)
         vk_name = sp.get("vk_name") or nick
         vk_id = sp.get("vk_id")
         vk_domain = sp.get("vk_domain")
@@ -180,7 +186,20 @@ def build_players_dataset(db_path=DB_PATH):
             info = mdata["info"]
             note = info["note"] or ""
 
-            result_str, res_type = get_match_result(score_for, score_opp, outcome, info["status"])
+            text_result = text_outcomes(note, [my_side["label"] or "", opp_side["label"] or ""],
+                                        [my_side["outcome"], opp_side["outcome"]]) if (
+                info["doc_id"] is not None and info["status"] != "technical"
+            ) else None
+            if text_result is not None:
+                outcome = text_result[0]
+            result_str, res_type = ("НЕИЗВЕСТНО", "none") if text_result == ["none", "none"] else (
+                get_match_result(score_for, score_opp, outcome, info["status"])
+            )
+            facts = score_facts(info["source"], info["series_detail"], (score_for, score_opp),
+                                title=info["doc_title"] or info["tour_name"],
+                                **({"text": info["note"]} if info["doc_id"] is not None else {}))
+            scored = has_goal_score({**facts, "status": info["status"],
+                                     "score_for": score_for, "score_against": score_opp})
             
             # Партнеры (для 2х2)
             partners = [p for p in my_side["players"] if p != nick]
@@ -213,9 +232,8 @@ def build_players_dataset(db_path=DB_PATH):
                 ds["draws"] += 1
             elif res_type == "loss":
                 ds["losses"] += 1
-            if score_for is not None:
+            if scored:
                 ds["goals_for"] += score_for
-            if score_opp is not None:
                 ds["goals_against"] += score_opp
             tid = info["tournament_id"]
             ds["tournaments"].add(tid)
@@ -245,9 +263,8 @@ def build_players_dataset(db_path=DB_PATH):
                 tentry["draws"] += 1
             elif res_type == "loss":
                 tentry["losses"] += 1
-            if score_for is not None:
+            if scored:
                 tentry["goals_for"] += score_for
-            if score_opp is not None:
                 tentry["goals_against"] += score_opp
             stage_val = info["tour"] or info["stage_name"] or ""
             if stage_val and stage_val not in tentry["stages"]:
@@ -268,6 +285,9 @@ def build_players_dataset(db_path=DB_PATH):
                 "score_display": f"{score_for}:{score_opp}" if score_for is not None and score_opp is not None else (note or "—"),
                 "result": result_str,
                 "res_type": res_type,
+                "status": info["status"],
+                "has_goal_score": scored,
+                **facts,
             }
             if partner_str:
                 m_record["partner"] = partner_str
@@ -289,8 +309,8 @@ def build_players_dataset(db_path=DB_PATH):
         total_w = sum(1 for m in player_matches if m["res_type"] == "win")
         total_d = sum(1 for m in player_matches if m["res_type"] == "draw")
         total_l = sum(1 for m in player_matches if m["res_type"] == "loss")
-        total_gf = sum(m["score_for"] for m in player_matches if m["score_for"] is not None)
-        total_ga = sum(m["score_opp"] for m in player_matches if m["score_opp"] is not None)
+        total_gf = sum(m["score_for"] for m in player_matches if m["has_goal_score"])
+        total_ga = sum(m["score_opp"] for m in player_matches if m["has_goal_score"])
         win_rate = round((total_w / total_m * 100), 1) if total_m > 0 else 0.0
 
         # Разбивка по дисциплинам в удобном формате
@@ -344,6 +364,7 @@ def build_players_dataset(db_path=DB_PATH):
             "nick": nick,
             "aliases": aliases.get(nick, []),
             "slug": prow["slug"],
+            "page_url": page_urls.get(prow["slug"]),
             "vk_name": vk_name,
             "avatar": avatar,
             "vk_id": vk_id,

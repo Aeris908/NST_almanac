@@ -118,7 +118,7 @@
 
 **Причина:** показать реальную дельту до записи без риска для живого среза.
 
-**Цена:** копирование/Elo snapshot стоит времени; PostgreSQL preview зависит от локального schema template.
+**Цена:** копирование/Elo snapshot стоит времени; PostgreSQL preview переносит один согласованный read-only срез во временную SQLite по `db/schema.sql`.
 
 ### Полевой журнал и grouped `op`
 

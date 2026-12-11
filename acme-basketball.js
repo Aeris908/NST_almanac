@@ -16,6 +16,18 @@
     canonicalPlayers.get(row.canonical_player).push(row);
   });
   const standingMap = new Map((data.standings || []).map((row) => [row.ref, row]));
+  const rememberMatch = (row) => {
+    const existing = matchMap.get(row.ref);
+    if (!existing) { matchMap.set(row.ref, row); return row; }
+    const loaded = !existing.lazy_url;
+    Object.assign(existing, row);
+    if (loaded) delete existing.lazy_url;
+    return existing;
+  };
+  const rememberDetails = (row) => {
+    (row.matches || []).forEach(rememberMatch);
+    (row.series || []).forEach((item) => seriesMap.set(item.ref, item));
+  };
   const byId = (id) => document.getElementById(id);
   const make = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -28,6 +40,8 @@
   const formatName = (value) => ({ "1x1": "1×1", "2x2": "2×2", "3x3": "3×3" }[value] || value || "—");
   const kindName = (value) => ({ league: "Лига", team: "Командный", cup: "Кубок", special: "Специальный" }[value] || value || "Матч");
   const effectiveScores = (game) => {
+    if (game.scores_final) return game.scores || [0, 0];
+    if (game.display_scores) return game.display_scores;
     const score = game.scores || [0, 0];
     if (game.overtime_score && score[0] === score[1]) {
       return [score[0] + game.overtime_score[0], score[1] + game.overtime_score[1]];
@@ -63,6 +77,119 @@
     node.type = "button";
     node.addEventListener("click", action);
     return node;
+  };
+  const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+    && !["__proto__", "prototype", "constructor"].some((key) => Object.hasOwn(value, key));
+  const text = (value) => typeof value === "string";
+  const texts = (value) => Array.isArray(value) && value.every(text);
+  const number = (value) => typeof value === "number" && Number.isFinite(value);
+  const pair = (value) => Array.isArray(value) && value.length === 2 && value.every((cell) => cell === null || number(cell));
+  const sides = (value) => Array.isArray(value) && value.length === 2 && value.every(texts);
+  const optional = (row, key, check) => !Object.hasOwn(row, key) || row[key] === null || check(row[key]);
+  const matchShape = (row) => record(row) && text(row.ref) && row.ref.length > 0
+    && sides(row.sides) && pair(row.scores)
+    && optional(row, "display_scores", pair) && optional(row, "overtime_score", pair)
+    && (!Object.hasOwn(row, "scores_final") || typeof row.scores_final === "boolean")
+    && optional(row, "links", (value) => Array.isArray(value)
+      && value.every((link) => Array.isArray(link) && link.length === 2 && link.every(text)));
+  const rowsShape = (rows, check) => Array.isArray(rows) && rows.every(check);
+  const sameRefs = (refs, rows) => texts(refs) && new Set(refs).size === refs.length
+    && rows.length === refs.length && new Set(rows.map((row) => row.ref)).size === refs.length
+    && rows.every((row) => refs.includes(row.ref));
+  const historyShape = (row) => rowsShape(row.matches, matchShape) && sameRefs(row.match_refs, row.matches);
+  const winnerShape = (winner) => record(winner) && [0, 1].includes(winner.side) && texts(winner.names);
+  const seriesShape = (row) => record(row) && text(row.ref) && row.ref.length > 0
+    && text(row.round) && typeof row.complete === "boolean" && sides(row.sides) && pair(row.wins)
+    && optional(row, "stage", text) && optional(row, "league", text)
+    && optional(row, "winner", winnerShape) && optional(row, "aggregate", pair)
+    && rowsShape(row.legs, (leg) => record(leg) && text(leg.ref) && leg.ref.length > 0
+      && number(leg.index) && Number.isInteger(leg.index) && leg.index > 0 && pair(leg.scores));
+  const bracketShape = (bracket, seriesRefs) => record(bracket) && text(bracket.name)
+    && text(bracket.note) && ["tree", "list"].includes(bracket.mode)
+    && rowsShape(bracket.rounds, (round) => record(round) && text(round.name) && texts(round.series)
+      && round.series.every((ref) => seriesRefs.has(ref)))
+    && rowsShape(bracket.links, (link) => record(link) && text(link.from) && text(link.to)
+      && [0, 1].includes(link.side) && seriesRefs.has(link.from) && seriesRefs.has(link.to));
+  const fullText = (row) => Object.hasOwn(row, "source_text") && (row.source_text === null || text(row.source_text));
+  const statsShape = (row, keys) => record(row) && keys.every((key) => number(row[key]));
+  const chunkShape = (row, kind, item) => {
+    if (!record(row) || Object.hasOwn(row, "lazy_url")) return false;
+    if (kind === "index") return rowsShape(row.matches, matchShape)
+      && new Set(row.matches.map((game) => game.ref)).size === row.matches.length
+      && (!number(item.count) || row.matches.length === item.count);
+    if (kind === "protocol") return matchShape(row) && row.ref === item.ref && fullText(row);
+    if (kind === "standing") return row.ref === item.ref && rowsShape(row.rows, record) && fullText(row);
+    if (!historyShape(row)) return false;
+    if (kind === "tournament") {
+      if (row.id !== item.id || ![row.name, row.season, row.kind, row.kind_label, row.format_label, row.description].every(text)
+          || ![row.formats, row.source_pages, row.standing_refs, row.player_names].every(texts)
+          || !rowsShape(row.facts, (fact) => record(fact) && text(fact.label)
+            && (text(fact.value) || number(fact.value)))
+          || !rowsShape(row.stages, (stage) => record(stage) && text(stage.name) && texts(stage.match_refs)
+            && stage.match_refs.every((ref) => row.match_refs.includes(ref)))
+          || !rowsShape(row.series, seriesShape) || !sameRefs(row.series_refs, row.series)) return false;
+      // Игра серии должна быть в этом чанке, а не случайно в общем matchMap.
+      const matchRefs = new Set(row.match_refs);
+      if (!row.series.every((series) => series.legs.every((leg) => matchRefs.has(leg.ref)))) return false;
+      const seriesRefs = new Set(row.series_refs);
+      return rowsShape(row.brackets, (bracket) => bracketShape(bracket, seriesRefs));
+    }
+    if (kind === "dossier") return row.player === item.player && texts(row.tournament_ids)
+      && optional(row, "aliases", texts) && record(row.tournament_counts)
+      && Object.values(row.tournament_counts).every(number)
+      && statsShape(row.stats, ["matches", "wins", "draws", "losses", "points_for", "points_against", "point_diff", "overtime"])
+      && rowsShape(row.rivals, (rival) => record(rival) && text(rival.player)
+        && statsShape(rival, ["matches", "wins", "draws", "losses"]));
+    return false;
+  };
+  // Общий NSTData проверяет лишь объект и не умеет сбрасывать уже успешный {}.
+  // ACME хранит обещание отдельно: форма проверяется до кэширования и слияния.
+  const chunkRequests = new Map();
+  const loadChunk = async (item, kind) => {
+    const url = item.lazy_url, key = `${kind}:${url}`;
+    let request = chunkRequests.get(key);
+    if (!request) {
+      request = fetch(url).then((response) => {
+        if (!response.ok) throw Error("Ошибка загрузки чанка ACME");
+        return response.json();
+      }).then((row) => {
+        if (!chunkShape(row, kind, item)) throw Error("Неверный формат чанка ACME");
+        return row;
+      });
+      chunkRequests.set(key, request);
+    }
+    let row;
+    try {
+      row = await request;
+      if (!chunkShape(row, kind, item)) throw Error("Неверный формат чанка ACME");
+    } catch (error) {
+      if (chunkRequests.get(key) === request) chunkRequests.delete(key);
+      throw error;
+    }
+    Object.assign(item, row);
+    delete item.lazy_url;
+  };
+  let loadGeneration = 0;
+  const lazyReady = (item, kind, host, render, current = () => true, title) => {
+    if (!item?.lazy_url) { delete host.dataset.loadKey; return true; }
+    const key = String(++loadGeneration);
+    host.dataset.loadKey = key;
+    const active = () => host.isConnected && host.dataset.loadKey === key && current();
+    const status = make("p", "data-status", "Загружаем протоколы…");
+    status.setAttribute("role", "status");
+    host.replaceChildren(status);
+    loadChunk(item, kind).then(() => { if (active()) render(); }).catch(() => {
+      if (!active()) return;
+      status.textContent = "Протоколы не загрузились. Повторите запрос или обновите страницу.";
+      host.append(button("Повторить загрузку", () => { if (active()) render(); }, "filter-btn"));
+    });
+    if (title) {
+      const heading = make("h2", "", title.text);
+      heading.id = title.id;
+      heading.tabIndex = -1;
+      host.prepend(heading);
+    }
+    return false;
   };
   const playerLink = (name, className) => {
     const link = make("a", className || "", name);
@@ -105,6 +232,19 @@
     const details = make("details", "standing-card");
     const summary = make("summary", "", `${standing.tournament} · ${standing.league || standing.stage}`);
     summary.append(make("span", "", standing.season));
+    const content = make("div", "standing-content");
+    const render = () => {
+      if (!lazyReady(standing, "standing", content, render, () => details.open)) return;
+      content.replaceChildren(standingTable(standing), button("Исходная таблица", () => openProtocol({
+        ...standing, sides: [[standing.league || standing.stage], [standing.tournament]], scores: ["—", "—"], links: [],
+      }), "protocol-button"));
+    };
+    details.append(summary, content);
+    details.addEventListener("toggle", () => { if (details.open) render(); });
+    if (!standing.lazy_url) render();
+    return details;
+  };
+  const standingTable = (standing) => {
     const rows = standing.rows || [];
     const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
     const labels = { rank: "#", label: "Игрок", games: "И", wins: "В", overtime_wins: "ВО", overtime_losses: "ПО", losses: "П", point_diff: "РЗН", points: "О" };
@@ -126,10 +266,7 @@
     table.append(head, body);
     const scroller = make("div", "table-scroll");
     scroller.append(table);
-    details.append(summary, scroller, button("Исходная таблица", () => openProtocol({
-      ...standing, sides: [[standing.league || standing.stage], [standing.tournament]], scores: ["—", "—"], links: [],
-    }), "protocol-button"));
-    return details;
+    return scroller;
   };
   const renderStandings = (target, refs) => {
     const box = byId(target);
@@ -161,7 +298,7 @@
     return card;
   };
   const renderBracket = (tournament) => {
-    const box = byId("tournamentBracket");
+    const box = byId("tournamentBracketContent");
     box.replaceChildren();
     if (!tournament.brackets.length) { box.append(make("p", "empty-state", "В сохранённых протоколах нет плей-офф.")); return; }
     tournament.brackets.forEach((bracket) => {
@@ -289,6 +426,7 @@
     tabs[next].focus();
   });
   const renderTournament = (row) => {
+    rememberDetails(row);
     const tournamentMatches = row.match_refs.map((ref) => matchMap.get(ref)).filter(Boolean);
     byId("tournamentEyebrow").textContent = row.kind_label;
     byId("tournamentTitle").textContent = row.name;
@@ -312,7 +450,7 @@
     }));
     renderStandings("tournamentTablesContainer", row.standing_refs);
     renderBracket(row);
-    renderPlayers("tournamentPlayers", row.player_names.map(findPlayer).filter(Boolean));
+    renderPlayers("tournamentPlayersGrid", row.player_names.map(findPlayer).filter(Boolean));
     selectTab("overview");
   };
 
@@ -334,7 +472,7 @@
     tournaments.append(make("h3", "", "Турниры"));
     row.tournament_ids.forEach((id) => {
       const tournament = tournamentMap.get(id); if (!tournament) return;
-      const count = row.match_refs.filter((ref) => tournament.match_refs.includes(ref)).length;
+      const count = row.tournament_counts?.[id] ?? row.match_refs.filter((ref) => tournament.match_refs?.includes(ref)).length;
       const chip = make("a", "dossier-chip", `${tournament.name} · ${count}`); chip.href = tournamentHref(tournament); chips.append(chip);
     });
     tournaments.append(chips); root.append(tournaments);
@@ -352,10 +490,23 @@
     feed.append(...(full ? historyMatches : historyMatches.slice(0, 6)).map(matchCard)); history.append(feed); root.append(history);
     return root;
   };
-  const openPlayerQuick = (name) => { const row = findPlayer(name); if (!row) return; byId("playerModalBody").replaceChildren(dossier(row, false)); byId("playerModal").showModal(); };
+  const openPlayerQuick = (name) => {
+    const row = findPlayer(name); if (!row) return;
+    const dialog = byId("playerModal"), box = byId("playerModalBody");
+    if (!dialog.open) dialog.showModal();
+    if (!lazyReady(row, "dossier", box, () => openPlayerQuick(name), () => dialog.open, { id: "playerModalTitle", text: name })) return;
+    rememberDetails(row);
+    box.replaceChildren(dossier(row, false));
+  };
   const renderPlayerView = (name) => {
     const rows = matchingPlayers(name), box = byId("playerDossier");
-    if (rows.length === 1) { box.replaceChildren(dossier(rows[0], true)); return; }
+    if (rows.length === 1) {
+      const route = location.hash;
+      if (!lazyReady(rows[0], "dossier", box, () => { renderPlayerView(name); reveal("playerTitle"); }, () => location.hash === route, { id: "playerTitle", text: name })) return;
+      rememberDetails(rows[0]);
+      box.replaceChildren(dossier(rows[0], true)); return;
+    }
+    delete box.dataset.loadKey;
     if (rows.length > 1) {
       const chooser = make("article", "dossier"), title = make("h2", "", name);
       title.id = "playerTitle";
@@ -371,6 +522,11 @@
   };
 
   const openProtocol = (game) => {
+    const dialog = byId("protocolModal"), protocolBox = byId("protocolBody");
+    if (!dialog.open) dialog.showModal();
+    if (!lazyReady(game, "protocol", protocolBox, () => openProtocol(game), () => dialog.open, {
+      id: "protocolTitle", text: `${names(game.sides?.[0])} — ${names(game.sides?.[1])}`,
+    })) return;
     const box = byId("protocolBody"), scores = effectiveScores(game), title = make("h2", "", `${names(game.sides?.[0])} — ${names(game.sides?.[1])}`);
     title.id = "protocolTitle";
     box.replaceChildren();
@@ -401,10 +557,8 @@
       links.append(link);
     });
     if (links.children.length) box.append(links);
-    byId("protocolModal").showModal();
   };
 
-  const tableContainer = make("div"); tableContainer.id = "tournamentTablesContainer"; byId("tournamentTables").append(tableContainer);
   document.querySelectorAll("[data-close]").forEach((node) => node.addEventListener("click", () => byId(node.dataset.close).close()));
   byId("playerModalBody").addEventListener("click", (event) => {
     if (event.target.closest('a[href^="#/"]')) byId("playerModal").close();
@@ -416,7 +570,7 @@
   }));
 
   const filters = { search: byId("acmeSearch"), tournament: byId("tournamentFilter"), season: byId("seasonFilter"), format: byId("formatFilter") };
-  const matchTournaments = [...new Set(matches.map((row) => row.tournament))], matchSeasons = [...new Set(matches.map((row) => row.season))], matchFormats = [...new Set(matches.map((row) => row.format))];
+  const matchTournaments = [...new Set(archive.tournaments.map((row) => row.name))], matchSeasons = data.seasons || [...new Set(matches.map((row) => row.season))], matchFormats = data.formats ? data.formats.map((row) => row.value) : [...new Set(matches.map((row) => row.format))];
   fillSelect(filters.tournament, matchTournaments); fillSelect(filters.season, matchSeasons); fillSelect(filters.format, matchFormats, matchFormats.map(formatName));
   const filteredMatches = () => {
     const query = fold(filters.search.value.trim());
@@ -424,10 +578,20 @@
       if (filters.tournament.value && game.tournament !== filters.tournament.value) return false;
       if (filters.season.value && game.season !== filters.season.value) return false;
       if (filters.format.value && game.format !== filters.format.value) return false;
-      return !query || fold([game.tournament, game.season, game.stage, game.league, game.note, names(game.sides?.[0]), names(game.sides?.[1])].join(" ")).includes(query);
+      return !query || fold([game.tournament, game.season, game.stage, game.league, game.search_note ?? game.note, names(game.sides?.[0]), names(game.sides?.[1])].join(" ")).includes(query);
     });
   };
+  let feedLoaded = !data.match_index, feedStarted = !data.match_index;
   const renderFeed = () => {
+    feedStarted = true;
+    byId("loadMore").hidden = true;
+    byId("emptyState").hidden = true;
+    byId("matchFeed").hidden = false;
+    if (!feedLoaded) {
+      if (!lazyReady(data.match_index, "index", byId("matchFeed"), renderFeed)) return;
+      matches.splice(0, matches.length, ...(data.match_index.matches || []).map(rememberMatch));
+      feedLoaded = true;
+    }
     const rows = filteredMatches();
     byId("matchFeed").replaceChildren(...rows.map(matchCard));
     byId("matchCount").textContent = `${rows.length} матчей · показаны все`;
@@ -444,6 +608,19 @@
     Object.values(filters).forEach((control) => { control.value = ""; });
     renderFeed(); filters.search.focus();
   });
+  byId("loadMore").addEventListener("click", renderFeed);
+  if (!feedStarted) {
+    byId("matchCount").textContent = `${data.match_index.count} матчей · список загружается при открытии`;
+    byId("loadMore").hidden = false;
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (!feedStarted) renderFeed();
+      });
+      observer.observe(byId("archive"));
+    }
+  }
 
   const leaders = byId("leadersBody");
   (data.leaders || []).slice(0, 12).forEach((row, index) => {
@@ -485,7 +662,14 @@
     element.focus({ preventScroll: true });
   };
   const renderRoute = () => {
-    if (!location.hash.startsWith("#/")) return;
+    const expectedHash = location.hash;
+    if (!expectedHash.startsWith("#/")) {
+      byId("tournamentHub").hidden = false;
+      byId("tournamentView").hidden = true;
+      byId("playerView").hidden = true;
+      if (expectedHash === "#archive" && !feedStarted) renderFeed();
+      return;
+    }
     [byId("protocolModal"), byId("playerModal")].forEach((dialog) => { if (dialog.open) dialog.close(); });
     const route = location.hash.slice(2), slash = route.indexOf("/");
     const section = slash < 0 ? route : route.slice(0, slash);
@@ -497,9 +681,22 @@
     if (section === "tournament") {
       const row = tournamentMap.get(value);
       if (row) {
-        renderTournament(row);
         document.title = `${row.name} • ACME Basketball • NST`;
-        reveal("tournamentTitle");
+        const content = byId("tournamentContent"), status = byId("tournamentLoad");
+        const show = () => {
+          if (location.hash !== expectedHash) return;
+          if (!lazyReady(row, "tournament", status, show, () => location.hash === expectedHash, { id: "tournamentLoadingTitle", text: row.name })) {
+            content.hidden = true;
+            status.hidden = false;
+            reveal("tournamentLoadingTitle");
+            return;
+          }
+          renderTournament(row);
+          content.hidden = false;
+          status.hidden = true;
+          reveal("tournamentTitle");
+        };
+        show();
       } else {
         byId("tournamentView").hidden = true;
         byId("tournamentHub").hidden = false;
@@ -513,8 +710,11 @@
       document.title = "ACME Basketball • Архив турниров • NST";
       if (section === "players") reveal("playersTitle");
       else if (section === "tournaments") reveal("hubTitle");
+      else if (section === "archive") { renderFeed(); reveal("archiveTitle"); }
     }
   };
   window.addEventListener("hashchange", renderRoute);
-  renderTournamentHub(); renderPlayerCatalog(); renderFeed(); renderRoute();
+  renderTournamentHub(); renderPlayerCatalog();
+  if (feedStarted) renderFeed();
+  renderRoute();
 })();

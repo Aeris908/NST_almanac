@@ -1,0 +1,93 @@
+/* Самостоятельная архивная тема NST: пиксельная ось, без внешних зависимостей. */
+:root {
+  --nes-bg: #091728;
+  --nes-bg-dark: #050d18;
+  --nes-card-bg: #0d1e32;
+  --nes-panel-border: 1px solid #234568;
+  --nes-gold: #ffcb05;
+  --nes-cyan: #38bdf8;
+  --nes-purple: #c084fc;
+  --text: #e8eef6;
+  --muted: #a9bdd1;
+  --font-title: "Russo One", "Arial Black", sans-serif;
+  --font-body: "Rubik", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; text-shadow: none !important; }
+html { scroll-padding-top: 1.5rem; }
+body { margin: 0; background: var(--nes-bg); color: var(--text); font: 1rem/1.65 var(--font-body); }
+a { color: var(--nes-cyan); text-underline-offset: .2em; overflow-wrap: anywhere; }
+a:hover { color: var(--nes-gold); }
+:focus-visible { outline: 3px solid var(--nes-cyan); outline-offset: 4px; }
+h1, h2, h3 { font-family: var(--font-title); line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+h1 { margin: .5rem 0 1rem; font-size: clamp(2rem, 5vw, 3.25rem); }
+h2 { font-size: clamp(1.25rem, 3vw, 1.75rem); }
+h3 { font-size: clamp(1.1rem, 2.4vw, 1.4rem); margin: .8rem 0; }
+h4 { margin-bottom: .5rem; }
+p { margin: .75rem 0; }
+ul, ol { padding-left: 1.3rem; }
+li + li { margin-top: .4rem; }
+code { font-family: var(--font-mono); color: #d4e9fb; overflow-wrap: anywhere; }
+.timeline-wrap { width: min(72rem, 100%); padding: 0 clamp(1rem, 4vw, 3rem); margin-inline: auto; }
+.skip-link { position: absolute; left: 1rem; top: 1rem; transform: translateY(-180%); padding: .75rem; background: var(--nes-bg-dark); z-index: 2; }
+.skip-link:focus { transform: none; }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; flex-wrap: wrap; padding: 1.5rem 0; border-bottom: var(--nes-panel-border); }
+.site-brand { display: inline-flex; gap: .75rem; align-items: center; text-decoration: none; font-family: var(--font-title); color: var(--text); }
+.logo-badge { padding: .2rem .5rem; border: 2px solid var(--nes-gold); color: var(--nes-gold); font-family: var(--font-mono); font-weight: 800; box-shadow: 3px 3px 0 #234568; }
+.header-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.header-links a { padding: .4rem 0; }
+.timeline-hero { padding: clamp(1.5rem, 5vw, 3.5rem) 0 1.5rem; }
+.eyebrow { font: .75rem/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .2em; color: var(--nes-gold); }
+.lede { font-size: 1.2rem; }
+.timeline-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin: 1.75rem 0 0; }
+.timeline-stats > div { border: var(--nes-panel-border); background: var(--nes-bg-dark); padding: 1rem; }
+.timeline-stats dt { color: var(--muted); font-size: .85rem; }
+.timeline-stats dd { font: 700 1.8rem/1.5 var(--font-mono); color: var(--nes-gold); margin: .4rem 0 0; }
+.clean-card { border: var(--nes-panel-border); background: var(--nes-card-bg); border-radius: .4rem; padding: clamp(1rem, 3vw, 1.75rem); }
+.archive-key { border-left: 4px solid var(--nes-gold); }
+.archive-key h2, .methodology h2 { margin-top: 0; }
+.year-nav { display: flex; flex-wrap: wrap; gap: .5rem; padding: 1.5rem 0; }
+.year-nav a { font-family: var(--font-mono); border: var(--nes-panel-border); padding: .4rem .75rem; background: var(--nes-bg-dark); }
+.year-section { margin: 1.5rem 0 3rem; }
+.year-section > h2 { color: var(--nes-gold); }
+.timeline-list { list-style: none; margin: 1.5rem 0 0 .4rem; padding: 0 0 0 1.5rem; border-left: 3px solid #386087; }
+.timeline-item { position: relative; margin: 0 0 1.25rem; }
+.timeline-item::before { position: absolute; left: -2rem; top: 1.6rem; width: .75rem; height: .75rem; border: 2px solid var(--nes-bg); background: var(--nes-cyan); content: ""; }
+.event-meta { display: flex; align-items: start; flex-wrap: wrap; gap: .5rem; }
+.event-type, .precision { padding: .15rem .45rem; border: 1px solid #536a86; font: .75rem/1.6 var(--font-mono); }
+.event-type { color: #dfc7ff; border-color: #8862aa; }
+.precision { color: var(--nes-gold); }
+.event-date { font: 700 .9rem/1.6 var(--font-mono); color: var(--nes-cyan); margin-top: 1rem; }
+.event-season, .muted, .section-note { color: var(--muted); }
+.muted { font-size: .85rem; }
+.uncertainty { border-left: 2px solid var(--nes-gold); padding-left: 1.4rem; font-size: .9rem; }
+details { border-top: var(--nes-panel-border); margin-top: 1rem; padding-top: .75rem; }
+summary { cursor: pointer; color: var(--nes-cyan); padding: .25rem 0; min-height: 2.75rem; }
+summary:hover { color: var(--nes-gold); }
+.provenance { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr); font: .8rem/1.7 var(--font-mono); padding: .8rem; border: var(--nes-panel-border); background: var(--nes-bg-dark); }
+.provenance dt, .provenance dd { overflow-wrap: anywhere; }
+.provenance dt { color: var(--muted); }
+.provenance dd { margin-left: 1rem; }
+.source-links { font-family: var(--font-mono); font-size: .8rem; }
+.carrier-note { padding: .75rem; border-left: 2px solid var(--nes-purple); }
+.methodology { margin-block: 2rem; }
+.empty-state { border: var(--nes-panel-border); padding: 1rem; color: var(--muted); }
+footer { padding: 1.5rem 0 2.5rem; border-top: var(--nes-panel-border); color: var(--muted); }
+@media (max-width: 36rem) {
+  .timeline-list { margin-left: 0; padding-left: 1rem; }
+  .timeline-item::before { left: -1.5rem; }
+  .provenance { grid-template-columns: minmax(0, 1fr); }
+  .provenance dd { margin: 0 0 .65rem; }
+  .event-meta { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+@media print {
+  body { background: white; color: black; }
+  .clean-card, .timeline-stats > div { background: white; color: black; border-color: #777; }
+  .year-nav, .skip-link { display: none; }
+  a, .event-date, .year-section > h2, .timeline-stats dd, .event-type, .precision, .muted, .section-note, .event-season { color: #222; }
+  .event-card { break-inside: avoid; }
+}

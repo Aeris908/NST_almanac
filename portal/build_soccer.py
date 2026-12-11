@@ -11,7 +11,11 @@ from portal import dataset, master_table
 from portal.env_file import secret
 from portal.league_analytics import build as build_analytics
 from portal.player_profiles import build as build_profiles
-from portal.player_records import build as build_records
+from portal.statistics_rules import (
+    apply_public_statistics,
+    attach_database_facts,
+    build_player_records as build_records,
+)
 from portal.quotes import player_quotes_by_author
 from portal.season_pages import build as build_seasons
 from portal.season_pages import without_mislabelled_cup_rows
@@ -53,9 +57,10 @@ def compose_payload(db_path=DB_PATH):
     """
     data = dataset.load(db_path)
     data = replace(data, master_db=master_table.build_payload(data.base_matches))
-    combined_matches = without_mislabelled_cup_rows(
-        catalog_from_db(db_path) + cup_rows_from_db(db_path)
-    )
+    catalog = catalog_from_db(db_path)
+    cups = cup_rows_from_db(db_path)
+    attach_database_facts(db_path, catalog, cups, data)
+    combined_matches = without_mislabelled_cup_rows(catalog + cups)
     player_matches, player_stats_addon = build_records(data, combined_matches)
     profiles = build_profiles(
         data, player_matches, player_stats_addon, player_quotes_by_author(data.quotes)
@@ -69,6 +74,7 @@ def compose_payload(db_path=DB_PATH):
     seasons = build_seasons(data, combined_matches, profiles)
     analytics = build_analytics(profiles, seasons["seasons_list"])
     payload=build_payload(data, seasons["combined_matches"], profiles, seasons, analytics)
+    apply_public_statistics(payload)
     from portal import elo
     payload['rating_policy']={'model':elo.MODEL_VERSION,'rated_matches':len(data.base_matches),
         'bases':elo.DIVISION_BASE,'provisional_games':elo.LEARNING_WINDOW,'inactivity_deduction':False}

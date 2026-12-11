@@ -1,0 +1,107 @@
+/* Постоянное архивное досье: токены ретро-семьи, без отдельного клиентского приложения. */
+:root {
+  --nes-bg: #091728;
+  --nes-bg-dark: #050d18;
+  --nes-card-bg: #0d1e32;
+  --nes-panel-border: 1px solid #234568;
+  --nes-gold: #ffcb05;
+  --nes-cyan: #38bdf8;
+  --nes-green: #22c55e;
+  --nes-red: #f43f5e;
+  --nes-purple: #c084fc;
+  --text: #e8eef6;
+  --muted: #a6bad0;
+  --font-title: "Russo One", sans-serif;
+  --font-body: "Rubik", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; text-shadow: none !important; }
+html { background: var(--nes-bg-dark); }
+body {
+  background: var(--nes-bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  min-width: 280px;
+}
+a { color: var(--nes-cyan); text-underline-offset: 3px; }
+a:hover { color: var(--nes-gold); }
+:focus-visible { outline: 2px solid var(--nes-cyan); outline-offset: 4px; }
+h1, h2, h3 { font-family: var(--font-title); font-weight: 400; line-height: 1.3; }
+h1 { font-size: clamp(30px, 5vw, 52px); overflow-wrap: anywhere; }
+h2 { font-size: clamp(20px, 3vw, 26px); margin-bottom: 14px; }
+h3 { font-size: 19px; margin: 7px 0; }
+p + p { margin-top: 10px; }
+code, .reference { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.page-wrap { max-width: 980px; margin: auto; padding: 0 24px; }
+.skip-link { position: absolute; top: -100px; left: 15px; z-index: 2; background: var(--nes-bg); padding: 12px; }
+.skip-link:focus { top: 10px; }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 24px 0; border-bottom: var(--nes-panel-border); }
+.site-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-family: var(--font-title); color: var(--nes-gold); }
+.site-badge { background: var(--nes-gold); color: var(--nes-bg-dark); padding: 3px 9px; font-family: var(--font-mono); font-weight: 700; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 16px; }
+.site-header nav a { font-size: 13px; }
+.player-hero { display: flex; align-items: center; gap: 24px; padding: 36px 0 22px; }
+.player-mark { display: grid; place-items: center; flex: 0 0 82px; height: 82px; border: 3px solid var(--nes-gold); box-shadow: 5px 5px 0 #234568; color: var(--nes-gold); font: 26px var(--font-title); overflow: hidden; }
+.hero-copy { min-width: 0; }
+.eyebrow { color: var(--nes-gold); font: 11px var(--font-mono); letter-spacing: .12em; line-height: 1.8; }
+.discipline-line { color: var(--nes-cyan); }
+.aliases, .scope-note, .section-heading p, footer, .reference { color: var(--muted); }
+.aliases { font-size: 13px; overflow-wrap: anywhere; }
+.profile-links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+.profile-link { border: var(--nes-panel-border); background: var(--nes-card-bg); padding: 8px 13px; font-size: 13px; text-decoration: none; }
+.profile-link:hover { border-color: var(--nes-cyan); }
+.clean-card { border: var(--nes-panel-border); border-radius: 8px; background: var(--nes-card-bg); padding: 24px; margin-bottom: 20px; overflow-wrap: anywhere; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+.stat-grid > div { border-left: 3px solid var(--nes-cyan); padding-left: 12px; }
+.stat-grid dt { color: var(--muted); font-size: 12px; }
+.stat-grid dd { color: var(--nes-gold); font: 30px var(--font-mono); margin-top: 4px; }
+.record { display: inline-flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-mono); font-size: 13px; }
+.record b { font-size: 16px; }
+.record span:first-child b { color: var(--nes-green); }
+.record span:last-child b { color: #ff839a; }
+.scope-note, .coverage p, .career-entry p { font-size: 13px; }
+details { border-top: var(--nes-panel-border); padding-top: 12px; margin-top: 14px; font-size: 13px; }
+summary { cursor: pointer; color: var(--nes-cyan); width: fit-content; }
+details[open] summary { margin-bottom: 12px; }
+details ul { padding-left: 20px; }
+details li + li { margin-top: 8px; }
+.exclusions { margin: 10px 0; }
+.career { margin-top: 30px; }
+.section-heading { margin-bottom: 20px; }
+.section-heading p { font-size: 13px; }
+.career-list { list-style: none; border-left: 2px solid #234568; padding-left: 18px; }
+.career-entry { position: relative; }
+.career-entry::before { content: ""; position: absolute; left: -25px; top: 25px; width: 10px; height: 10px; background: var(--nes-gold); }
+.source-links { margin-top: 10px; }
+.source-identifiers { color: var(--muted); margin-top: 14px; }
+.standing-list { list-style: none; margin-top: 16px; }
+.standing-row { border-left: 3px solid var(--nes-purple); padding-left: 12px; font-size: 13px; }
+.standing-row + .standing-row { margin-top: 14px; }
+.empty { color: var(--muted); }
+footer { padding: 15px 0 30px; font-size: 12px; }
+footer a { display: inline-block; margin-top: 10px; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--nes-bg-dark); }
+::-webkit-scrollbar-thumb { background: #234568; }
+::-webkit-scrollbar-thumb:hover { background: var(--nes-cyan); }
+
+@media (max-width: 600px) {
+  .page-wrap { padding: 0 14px; }
+  .player-hero { align-items: flex-start; gap: 16px; }
+  .player-mark { flex-basis: 52px; height: 52px; font-size: 19px; }
+  .clean-card { padding: 18px; }
+  .stat-grid { grid-template-columns: 1fr; gap: 12px; }
+  .stat-grid > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .stat-grid dd { margin-top: 0; font-size: 26px; white-space: nowrap; }
+  .eyebrow { letter-spacing: .04em; }
+  .career-list { padding-left: 13px; }
+  .career-entry::before { left: -20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

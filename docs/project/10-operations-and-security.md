@@ -25,6 +25,11 @@ Production state на дату документации не проверялс�
 
 **Обязательно:** без непустого `NST_EDITOR_TOKEN` авторизация всегда возвращает 401, а локальный `db/serve.py` завершается до открытия listener. Публичного fallback-токена больше нет; production и локальная разработка используют один fail-closed контракт.
 
+Редактор активируется только по единственному `edit=1`. Query `api` не расширяет
+доверие: допускаются свой origin, разрешённый loopback в локальном режиме и
+точный корень, заданный владельцем в meta `nst-editor-api`. Проверка предшествует
+чтению токена; HTTP-перенаправления для editor fetch запрещены.
+
 ## Локальный запуск
 
 В одном терминале:
@@ -113,7 +118,7 @@ python db/validate.py
 
 - `integrity_check`;
 - `foreign_key_check`;
-- counts по 16 таблицам;
+- counts и содержательные отпечатки по 19 таблицам;
 - `source_ref` duplicates;
 - broken `duplicate_of`/`hidden_by`;
 - revisions и две живые операции journal;
@@ -128,7 +133,7 @@ python db/validate.py
 - 0 tombstone и 749 snapshots со `status='published'`;
 - 748 VK + 1 HTML; 139 пустых `legacy_source` и 140 пустых `body_text`;
 - сохранность `legacy_source`/`legacy_metadata` и provenance;
-- наличие `.nst-wiki-manifest.json`, `search-index.json`, `sitemap.xml`;
+- наличие `.nst-wiki-manifest.json`, `catalog-index.json`, `search-index.json`, `sitemap.xml`;
 - для новой публикации — совпадение выбранной latest-published ревизии с HTML и canonical.
 
 ### API

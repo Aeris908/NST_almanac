@@ -19,12 +19,46 @@
     // База кладёт исход сторон в m.outcome, а счёт оставляет ничейным — голы-то равные.
     // Таблицы сезона и дуэли обязаны считать ту же победу, что и история игрока.
     function matchWinnerSide(m) {
+      const decided = m.outcome;
+      if (decided?.[0] === 'win' && ['loss', 'none'].includes(decided[1])) return 1;
+      if (decided?.[1] === 'win' && ['loss', 'none'].includes(decided[0])) return 2;
+      if (m.is_technical || m.is_forfeit || m.status === 'technical') return null;
       const s1 = Number(m.s1 || 0), s2 = Number(m.s2 || 0);
       if (s1 > s2) return 1;
       if (s2 > s1) return 2;
-      const decided = m.outcome;
-      if (decided && decided[0] !== decided[1]) return decided[0] === 'win' ? 1 : 2;
       return 0;
+    }
+
+    // Правило то же, что portal/statistics_rules.py: счёт серии и ТП — не голы.
+    function hasGoalScore(m) {
+      const scores = 'score_for' in m ? [m.score_for, m.score_against] : [m.s1, m.s2];
+      return (!m.status || m.status === 'played') && !m.hidden_by && !m.is_technical && !m.is_forfeit &&
+        !m.is_series && !['series', 'penalties', 'unknown'].includes(m.score_kind) && m.category !== 'penalty' &&
+        scores.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0);
+    }
+
+    function statisticsScope(key) {
+      const text = DATA.statistics_policy?.scopes?.[key] || 'Правила охвата не загружены: нужна сборка актуального payload.';
+      return `<details class="statistics-scope" style="font-size:12px;color:#cbd5e1;margin:10px 0;line-height:1.5;"><summary>Какие матчи учитываются?</summary><p>${escapeHTML(text)}</p></details>`;
+    }
+
+    function statisticsURL(value) {
+      try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+      } catch (_) { return ''; }
+    }
+
+    function recordHighlight(record, blowout = false) {
+      if (!record) return '<div>Подтверждённый рекорд в этой выборке неизвестен.</div>';
+      const left = blowout ? record.winner : record.p1;
+      const right = blowout ? record.loser : record.p2;
+      const score = blowout ? [record.score_winner, record.score_loser] : [record.s1, record.s2];
+      return `<div style="background:rgba(10,27,45,.9);border:2px solid #fff;padding:16px;">
+        <div>${blowout ? '💥 Крупнейший разгром' : '🌪️ Результативный матч'} в рейтинговой истории</div>
+        <div style="font-size:22px;font-weight:900;margin:8px 0;">${escapeHTML(left)} ${escapeHTML(score[0])} : ${escapeHTML(score[1])} ${escapeHTML(right)}</div>
+        <div>${blowout ? 'Разница: +' + escapeHTML(record.diff) : 'Всего голов: ' + escapeHTML(record.total_goals)} · ${escapeHTML(record.season)} · ${escapeHTML(record.stage)}</div>
+      </div>`;
     }
 
 
@@ -49,7 +83,7 @@
     let teamPlayoffViewMode = 'bracket';
     let specialPlayoffViewMode = 'bracket';
 
-    // Маршруты и контекст профиля.
+    // Маршруты и контекст профиля. initPortal передаёт публичные маршруты модулю.
     const validTabs = ['leaderboard', 'players', 'seasons', 'teams', 'special', 'h2h', 'clutch'];
     let profileReturn = '#/leaderboard';
     let profileFocus = null;
@@ -170,19 +204,19 @@
         ? (100 * m.total_ot_pk_matches / m.total_matches_analyzed).toFixed(1) : '0';
       strip.innerHTML = `
         <div class="hud-card">
-          <div class="hud-label">Всего сыграно матчей</div>
+          <div class="hud-label">Результатов в сезонной витрине</div>
           <div class="hud-val" style="color: var(--nes-gold);">${m.total_matches_analyzed}</div>
-          <div class="hud-sub">Все ${DATA.seasons.length} сезонов (${yearSpan} гг.)</div>
+          <div class="hud-sub">Все ${DATA.seasons.length} сезонов (${yearSpan} гг.)${statisticsScope('showcase')}${statisticsScope('headline')}</div>
         </div>
         <div class="hud-card">
           <div class="hud-label">Забито мячей</div>
           <div class="hud-val">${m.total_goals_recorded}</div>
-          <div class="hud-sub">В среднем ${m.avg_goals_per_match} гола за матч</div>
+          <div class="hud-sub">В среднем ${m.avg_goals_per_match} гола · ${m.scored_matches ?? '—'} матчей со счётом голов</div>
         </div>
         <div class="hud-card">
           <div class="hud-label">Овертаймы и пенальти</div>
           <div class="hud-val" style="color: var(--nes-cyan);">${m.total_ot_pk_matches}</div>
-          <div class="hud-sub">${clutchShare}% упорных матчей до золотого гола</div>
+          <div class="hud-sub">${clutchShare}% сезонных строк с отметкой ОТ/ПЕН</div>
         </div>
         <div class="hud-card">
           <div class="hud-label">Активных / Всего игроков</div>
@@ -277,7 +311,7 @@
             <td style="text-align: center;">${rankDisplay}</td>
             <td>
               <div class="p-cell" role="button" tabindex="0" data-profile-name="${escapeHTML(p.player)}">
-                <img src="${p.avatar}" class="avatar-clean" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.player}'">
+                <img loading="lazy" decoding="async" src="${p.avatar}" class="avatar-clean" onerror="this.onerror=null;this.style.visibility='hidden'">
                 <div>
                   <div class="p-name">${p.player}</div>
                   ${(p.vk_name && p.vk_name !== p.player) ? `
@@ -374,7 +408,7 @@
         return `
           <div class="clean-card" onclick="openPlayerModal('${p.player}')">
             <div class="card-top">
-              <img src="${p.avatar}" class="avatar-clean" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.player}'">
+              <img loading="lazy" decoding="async" src="${p.avatar}" class="avatar-clean" onerror="this.onerror=null;this.style.visibility='hidden'">
               <div style="flex: 1;">
                 <h3>${p.player}</h3>
                 ${p.quote ? `
@@ -427,11 +461,14 @@
 
       const overlay = document.getElementById('playerModal');
       if (!overlay.classList.contains('active')) {
-        profileReturn = window.location.hash.startsWith('#/player/') ? '#/leaderboard' : (window.location.hash || '#/leaderboard');
+        const savedReturn = history.state?.nstSoccerProfileReturn;
+        profileReturn = window.location.hash.startsWith('#/player/')
+          ? (typeof savedReturn === 'string' && savedReturn.startsWith('#/') && !savedReturn.startsWith('#/player/') ? savedReturn : '#/leaderboard')
+          : (window.location.hash || '#/leaderboard');
         profileFocus = document.activeElement; profileScroll = window.scrollY;
       }
       const target = '#/player/' + encodeURIComponent(p.player);
-      if (window.location.hash !== target) history.pushState(null, '', target);
+      if (window.location.hash !== target) history.pushState({nstSoccerProfileReturn: profileReturn}, '', target);
 
       const header = document.getElementById('modalHeader');
       const body = document.getElementById('modalBody');
@@ -442,7 +479,7 @@
       const vkLink = p.vk_domain ? `https://vk.ru/${p.vk_domain}` : (p.vk_id ? `https://vk.ru/id${p.vk_id}` : null);
 
       header.innerHTML = `
-        <img src="${escapeHTML(p.avatar)}" class="modal-avatar-big" onerror="this.onerror=null;this.style.visibility='hidden'">
+        <img loading="lazy" decoding="async" src="${escapeHTML(p.avatar)}" class="modal-avatar-big" onerror="this.onerror=null;this.style.visibility='hidden'">
         <div class="modal-title-box">
           <h2>${escapeHTML(p.player)}</h2>
           ${p.vk_name && p.vk_name !== p.player ? `
@@ -475,13 +512,13 @@
           <!-- Dossier Cards Row -->
           <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
             ${p.kryptonite ? `
-              <div style="background: rgba(220, 38, 38, 0.15); border: 1px solid #ef4444; padding: 4px 8px; border-radius: 2px; font-size: 11px; cursor: pointer;" onclick="openPlayerModal('${p.kryptonite.name}')" title="Худший процент побед при 3+ матчах">
-                <span style="color: #fca5a5; font-weight: 700;">☠️ Криптонит:</span> <strong>${p.kryptonite.name}</strong> <span style="color: #fca5a5;">(${p.kryptonite.wr}%)</span>
+              <div style="background: rgba(220, 38, 38, 0.15); border: 1px solid #ef4444; padding: 4px 8px; border-radius: 2px; font-size: 11px; cursor: pointer;" data-profile-name="${escapeHTML(p.kryptonite.name)}" title="Вся сыгранная история без ТП: худший процент побед при 3+ результатах со стороной">
+                <span style="color: #fca5a5; font-weight: 700;">☠️ Криптонит:</span> <strong>${escapeHTML(p.kryptonite.name)}</strong> <span style="color: #fca5a5;">(${p.kryptonite.wr}%)</span>
               </div>
             ` : ''}
             ${p.favorite_client ? `
-              <div style="background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; padding: 4px 8px; border-radius: 2px; font-size: 11px; cursor: pointer;" onclick="openPlayerModal('${p.favorite_client.name}')" title="Лучший процент побед при 3+ матчах">
-                <span style="color: #86efac; font-weight: 700;">🎯 Клиент:</span> <strong>${p.favorite_client.name}</strong> <span style="color: #86efac;">(${p.favorite_client.wr}%)</span>
+              <div style="background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; padding: 4px 8px; border-radius: 2px; font-size: 11px; cursor: pointer;" data-profile-name="${escapeHTML(p.favorite_client.name)}" title="Вся сыгранная история без ТП: лучший процент побед при 3+ результатах со стороной">
+                <span style="color: #86efac; font-weight: 700;">🎯 Клиент:</span> <strong>${escapeHTML(p.favorite_client.name)}</strong> <span style="color: #86efac;">(${p.favorite_client.wr}%)</span>
               </div>
             ` : ''}
             ${p.spectacle > 0 ? `
@@ -498,6 +535,7 @@
       const catCounts = {
         all: mHistory.length,
         season: mHistory.filter(m => m.category === 'season').length,
+        cup: mHistory.filter(m => m.category === 'cup').length,
         team: mHistory.filter(m => m.category === 'team').length,
         club: mHistory.filter(m => m.category === 'club').length,
         penalty: mHistory.filter(m => m.category === 'penalty').length,
@@ -507,7 +545,8 @@
       const filterButtonsHtml = `
         <div class="modal-match-filters" style="display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 14px 0;">
           <button class="filter-btn active" onclick="filterPlayerModalMatches('all', this)">⚽ Все турниры (${catCounts.all})</button>
-          ${catCounts.season > 0 ? `<button class="filter-btn" onclick="filterPlayerModalMatches('season', this)">🏆 Регулярные сезоны 1–9 (${catCounts.season})</button>` : ''}
+          ${catCounts.season > 0 ? `<button class="filter-btn" onclick="filterPlayerModalMatches('season', this)">🏆 Чемпионаты (${catCounts.season})</button>` : ''}
+          ${catCounts.cup > 0 ? `<button class="filter-btn" onclick="filterPlayerModalMatches('cup', this)">🏆 Кубки лиг (${catCounts.cup})</button>` : ''}
           ${catCounts.team > 0 ? `<button class="filter-btn" onclick="filterPlayerModalMatches('team', this)">👥 Командные 2х2 (${catCounts.team})</button>` : ''}
           ${catCounts.club > 0 ? `<button class="filter-btn" onclick="filterPlayerModalMatches('club', this)">🏖️ Клубные & Межсезонье (${catCounts.club})</button>` : ''}
           ${catCounts.penalty > 0 ? `<button class="filter-btn" onclick="filterPlayerModalMatches('penalty', this)">🥅 Пенальти (${catCounts.penalty})</button>` : ''}
@@ -518,7 +557,7 @@
       const matchesRows = mHistory.map(m => {
         const resClass = m.result === 'ПОБЕДА' ? 'res-win' : (m.result === 'ПОРАЖЕНИЕ' ? 'res-loss' : 'res-draw');
         const oppObj = DATA.profiles.find(x => x.player.toLowerCase() === m.opponent.toLowerCase());
-        const oppAvatar = oppObj ? oppObj.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${escapeHTML(m.opponent)}`;
+        const oppAvatar = oppObj ? oppObj.avatar : NSTAvatar.of(escapeHTML(m.opponent));
 
         let catClass = 'badge-premier';
         if (m.category === 'team') catClass = 'badge-middle';
@@ -526,8 +565,17 @@
         else if (m.category === 'penalty') catClass = 'tag-penalty';
         else if (m.category === 'special' || m.category === 'blitz') catClass = 'tag-blitz';
 
-        const isWin = m.score_for > m.score_against;
-        const isLoss = m.score_for < m.score_against;
+        const isWin = ['ПОБЕДА', 'ТП (ПОБЕДА)'].includes(m.result);
+        const isLoss = ['ПОРАЖЕНИЕ', 'ТП (ПОРАЖЕНИЕ)'].includes(m.result);
+        const scoreHtml = m.score_kind === 'unknown' ||
+          m.score_for === null || m.score_for === undefined ||
+          m.score_against === null || m.score_against === undefined
+          ? '<span class="mhr-score-unknown" title="Счёт голов неизвестен" aria-label="Счёт голов неизвестен"><small>Счёт голов<br>неизвестен</small></span>'
+          : `
+            <span class="mhr-score-num ${isWin ? 'mhr-score-win' : (isLoss ? 'mhr-score-loss' : '')}">${escapeHTML(m.score_for)}</span>
+            <span class="mhr-score-divider">:</span>
+            <span class="mhr-score-num ${isLoss ? 'mhr-score-win' : (isWin ? 'mhr-score-loss' : '')}">${escapeHTML(m.score_against)}</span>
+          `;
 
         return `
           <div class="match-history-row" data-cat="${escapeHTML(m.category || 'season')}">
@@ -551,20 +599,19 @@
               <!-- Home Player -->
               <div class="mhr-player mhr-home">
                 <span class="mhr-name ${isWin ? 'mhr-winner' : ''}">${escapeHTML(p.player)}${m.partner ? ` <small style="color: #94a3b8;">& ${escapeHTML(m.partner)}</small>` : ''}</span>
-                <img src="${escapeHTML(p.avatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
+                <img loading="lazy" decoding="async" src="${escapeHTML(p.avatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
               </div>
 
               <!-- Score Box -->
               <div class="mhr-score-box">
-                <span class="mhr-score-num ${isWin ? 'mhr-score-win' : (isLoss ? 'mhr-score-loss' : '')}">${m.score_for}</span>
-                <span class="mhr-score-divider">:</span>
-                <span class="mhr-score-num ${isLoss ? 'mhr-score-win' : (isWin ? 'mhr-score-loss' : '')}">${m.score_against}</span>
+                ${scoreHtml}
                 ${m.pk ? '<span class="ot-tag ot-purple" title="Пенальти">ПЕН</span>' : (m.ot ? '<span class="ot-tag ot-gold" title="Овертайм">ОТ</span>' : '')}
+                ${m.is_series ? '<small>счёт серии</small>' : ''}
               </div>
 
               <!-- Away Opponent -->
               <div class="mhr-player mhr-away" data-profile-name="${escapeHTML(m.opponent)}" role="button" tabindex="0" title="Открыть профиль ${escapeHTML(m.opponent)}">
-                <img src="${escapeHTML(oppAvatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
+                <img loading="lazy" decoding="async" src="${escapeHTML(oppAvatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                 <span class="mhr-name ${isLoss ? 'mhr-winner' : ''}">${escapeHTML(m.opponent)}</span>
               </div>
             </div>
@@ -582,8 +629,10 @@
           oppMap[oppName] = { name: oppName, matches: 0, wins: 0, losses: 0, draws: 0, gf: 0, ga: 0 };
         }
         oppMap[oppName].matches += 1;
-        oppMap[oppName].gf += m.score_for;
-        oppMap[oppName].ga += m.score_against;
+        if (hasGoalScore(m)) {
+          oppMap[oppName].gf += m.score_for;
+          oppMap[oppName].ga += m.score_against;
+        }
         if (m.result === 'ПОБЕДА') oppMap[oppName].wins += 1;
         else if (m.result === 'ПОРАЖЕНИЕ') oppMap[oppName].losses += 1;
         else oppMap[oppName].draws += 1;
@@ -592,11 +641,11 @@
       const topOpponents = Object.values(oppMap).sort((a, b) => b.matches - a.matches).slice(0, 6);
       const topOppHtml = topOpponents.map(opp => {
         const oppProf = DATA.profiles.find(x => x.player.toLowerCase() === opp.name.toLowerCase());
-        const oppAv = oppProf ? oppProf.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${escapeHTML(opp.name)}`;
+        const oppAv = oppProf ? oppProf.avatar : NSTAvatar.of(escapeHTML(opp.name));
         return `
           <div style="background: rgba(10, 27, 45, 0.8); border: 1px solid rgba(255,255,255,0.25); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
             <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${escapeHTML(opp.name)}')" title="Открыть анкету ${escapeHTML(opp.name)}">
-              <img src="${oppAv}" style="width: 28px; height: 28px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${escapeHTML(opp.name)}'">
+              <img loading="lazy" decoding="async" src="${oppAv}" style="width: 28px; height: 28px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
               <span style="font-weight: 700; font-size: 13px; color: #fff;">${escapeHTML(opp.name)}</span>
             </div>
             <div style="font-size: 12px; text-align: right;">
@@ -620,6 +669,9 @@
             </div>
           </div>
         ` : ''}
+        ${statisticsScope('career')}
+        ${statisticsScope('goals')}
+        ${statisticsScope('rating')}
         <div class="metric-tiles">
           <div class="metric-tile">
             <div class="l">Текущий рейтинг</div>
@@ -634,12 +686,12 @@
             <div class="num">${p.rated_games||0}</div>
           </div>
           <div class="metric-tile">
-            <div class="l">Всего матчей</div>
+            <div class="l">Результатов в истории</div>
             <div class="num">${p.matches}</div>
           </div>
           <div class="metric-tile">
-            <div class="l">Победы / Поражения</div>
-            <div class="num">${p.wins} из ${p.matches}</div>
+            <div class="l">Победы / Поражения / Ничьи</div>
+            <div class="num">${p.wins} / ${p.losses} / ${p.draws}</div>
           </div>
           <div class="metric-tile">
             <div class="l">Процент побед</div>
@@ -655,23 +707,25 @@
           </div>
         </div>
 
-        <div class="block-header">🎯 Как побеждает игрок (распределение по времени матча)</div>
+        <div class="block-header">🎯 Как побеждает игрок (вся сыгранная история, без ТП)</div>
         <div style="background: #0a1b2d; border: 2px solid rgba(255,255,255,0.25); padding: 14px; margin-bottom: 20px;">
           <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
             <span>В основное время: <strong style="color: var(--nes-cyan);">${p.reg_wins} побед</strong></span>
             <span>В овертаймах: <strong style="color: var(--nes-gold);">${p.ot_wins} побед</strong></span>
             <span>По пенальти: <strong style="color: #c084fc;">${p.pk_wins} побед</strong></span>
+            <span>Отдельно технические: ${p.technical_wins ?? 0} побед / ${p.technical_losses ?? 0} поражений</span>
             <span>Побед в овертаймах/пенальти: <strong style="color: var(--nes-green);">${p.clutch_win_rate}%</strong> (${p.clutch_wins} из ${p.clutch_total})</span>
           </div>
           <div style="display: flex; height: 16px; border: 1px solid #fff; background: #000;">
-            <div style="width: ${p.wins > 0 ? (p.reg_wins/p.wins*100) : 0}%; background: var(--nes-cyan);" title="Основное время"></div>
-            <div style="width: ${p.wins > 0 ? (p.ot_wins/p.wins*100) : 0}%; background: var(--nes-gold);" title="Овертаймы"></div>
-            <div style="width: ${p.wins > 0 ? (p.pk_wins/p.wins*100) : 0}%; background: #c084fc;" title="Пенальти"></div>
+            <div style="width: ${(p.reg_wins + p.ot_wins + p.pk_wins) > 0 ? (p.reg_wins/(p.reg_wins + p.ot_wins + p.pk_wins)*100) : 0}%; background: var(--nes-cyan);" title="Основное время"></div>
+            <div style="width: ${(p.reg_wins + p.ot_wins + p.pk_wins) > 0 ? (p.ot_wins/(p.reg_wins + p.ot_wins + p.pk_wins)*100) : 0}%; background: var(--nes-gold);" title="Овертаймы"></div>
+            <div style="width: ${(p.reg_wins + p.ot_wins + p.pk_wins) > 0 ? (p.pk_wins/(p.reg_wins + p.ot_wins + p.pk_wins)*100) : 0}%; background: #c084fc;" title="Пенальти"></div>
           </div>
         </div>
 
         ${topOppHtml ? `
           <div class="block-header">⚔️ Главные соперники игрока (Личные встречи)</div>
+          ${statisticsScope('profile_h2h')}
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; margin-bottom: 20px;">
             ${topOppHtml}
           </div>
@@ -794,6 +848,8 @@
     document.addEventListener('click', event => {
       const target = event.target.closest('[data-profile-name]');
       if (target) openPlayerModal(target.dataset.profileName);
+      const pair = event.target.closest('[data-h2h-p1]');
+      if (pair) selectH2HPair(pair.dataset.h2hP1, pair.dataset.h2hP2);
     });
     document.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-profile-name]')) {
@@ -982,7 +1038,7 @@
 
               name: pName,
 
-              avatar: prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pName}`,
+              avatar: prof ? prof.avatar : NSTAvatar.of(pName),
 
               matches: 0,
 
@@ -1092,7 +1148,7 @@
 
         <span class="player-chip-link" onclick="openPlayerModal('${p.name}')" title="Открыть анкету ${p.name}">
 
-          <img src="${p.avatar}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.name}'">
+          <img loading="lazy" decoding="async" src="${p.avatar}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
           ${p.name}
 
@@ -1176,9 +1232,9 @@
 
           const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-          const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}`;
+          const av1 = prof1 ? prof1.avatar : NSTAvatar.of(m.p1);
 
-          const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}`;
+          const av2 = prof2 ? prof2.avatar : NSTAvatar.of(m.p2);
 
           const isP1Win = m.s1 > m.s2;
 
@@ -1216,7 +1272,7 @@
 
                   <span style="font-family: var(--font-title); font-size: 14px; ${isP1Win ? 'color: var(--nes-gold); font-weight: 800;' : 'color: #fff;'}; text-align: right;">${m.p1}</span>
 
-                  <img src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}'">
+                  <img loading="lazy" decoding="async" src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 </div>
 
@@ -1230,7 +1286,7 @@
 
                 <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; cursor: pointer;" onclick="openPlayerModal('${m.p2}')">
 
-                  <img src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}'">
+                  <img loading="lazy" decoding="async" src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <span style="font-family: var(--font-title); font-size: 14px; ${isP2Win ? 'color: var(--nes-gold); font-weight: 800;' : 'color: #cbd5e1;'}; text-align: left;">${m.p2}</span>
 
@@ -1393,7 +1449,7 @@
 
               name: pName,
 
-              avatar: prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pName}`,
+              avatar: prof ? prof.avatar : NSTAvatar.of(pName),
 
               matches: 0, wins: 0, losses: 0, goals_for: 0, goals_against: 0
 
@@ -1534,7 +1590,7 @@
 
                           <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${p.name}')">
 
-                            <img src="${p.avatar}" style="width: 20px; height: 20px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.name}'">
+                            <img loading="lazy" decoding="async" src="${p.avatar}" style="width: 20px; height: 20px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                             <span style="font-weight: 700; color: #fff;">${p.name}</span>
 
@@ -1716,7 +1772,7 @@
 
         const champProf = championName ? DATA.profiles.find(x => x.player.toLowerCase() === championName.toLowerCase()) : null;
 
-        const champAvatar = champProf ? champProf.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${championName || 'champ'}`;
+        const champAvatar = champProf ? champProf.avatar : NSTAvatar.of(championName || 'champ');
 
 
 
@@ -1796,9 +1852,9 @@
 
               const profB = DATA.profiles.find(x => x.player.toLowerCase() === pB.toLowerCase());
 
-              const avA = profA ? profA.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pA}`;
+              const avA = profA ? profA.avatar : NSTAvatar.of(pA);
 
-              const avB = profB ? profB.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pB}`;
+              const avB = profB ? profB.avatar : NSTAvatar.of(pB);
 
 
 
@@ -1878,7 +1934,7 @@
 
                     <div class="bracket-p-info">
 
-                      <img src="${avA}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pA}'">
+                      <img loading="lazy" decoding="async" src="${avA}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                       <span class="bracket-p-name">${pA}</span>
 
@@ -1894,7 +1950,7 @@
 
                     <div class="bracket-p-info">
 
-                      <img src="${avB}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pB}'">
+                      <img loading="lazy" decoding="async" src="${avB}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                       <span class="bracket-p-name">${pB}</span>
 
@@ -1950,7 +2006,7 @@
 
                   <div style="font-size: 28px;">👑</div>
 
-                  <img src="${champAvatar}" class="bracket-champ-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${championName}'">
+                  <img loading="lazy" decoding="async" src="${champAvatar}" class="bracket-champ-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <div class="bracket-champ-name" onclick="openPlayerModal('${championName}')">${championName}</div>
 
@@ -2127,8 +2183,8 @@
                 </div>
                 <div style="font-size: 13px; color: #cbd5e1; max-width: 650px; margin: 0 auto 16px auto; line-height: 1.6;">
                   Дебютный чемпионат лиги проводился по классической круговой системе в едином дивизионе. 
-                  Титул безоговорочного первого Чемпиона завоевал <strong>mafuta</strong>. 
-                  Кубковая стадия на выбывание (<strong>Кубок Лиг</strong>) была учреждена начиная со 2-го сезона.
+                  ${s.champion ? `Подтверждённый чемпион: <strong>${escapeHTML(s.champion)}</strong>.` : 'Чемпион по сохранившимся данным не установлен.'}
+                  Отсутствие полной сетки не позволяет восстановить победителя догадкой.
                 </div>
                 <button type="button" class="filter-btn active" style="font-size: 12px; padding: 6px 16px;" onclick="switchSeasonSubTab('tables')">
                   🏆 Открыть итоговую таблицу 1-го сезона
@@ -2576,6 +2632,11 @@
 
       const veterans = DATA.veterans_longevity || [];
 
+      const goldLeaders = medals.filter(p => p.medals.gold === medals[0]?.medals.gold);
+      const scoringLeaders = topScorers.filter(p => p.goals_for === topScorers[0]?.goals_for);
+      const playerLinks = rows => rows.map(p => `<strong data-profile-name="${escapeHTML(p.player)}" role="button" tabindex="0" style="cursor:pointer;">${escapeHTML(p.player)}</strong>`).join(', ');
+      const records = DATA.records || {};
+
 
 
       container.innerHTML = `
@@ -2584,7 +2645,11 @@
 
           <div class="season-title">📊 ЗАЛ СЛАВЫ РЕКОРДОВ, МЕДАЛИ & АНАЛИТИКА NST (2015–2026)</div>
 
-          <div class="season-meta">Сводная статистика за всю историю киберспортивной лиги Goal 3: медальный зачёт, книга исторических рекордов, стили игры, долгожители и рейтинг цитируемости</div>
+          <div class="season-meta">Известные подиумы, сезонные лидеры и рекорды рейтинговой истории — разные выборки.</div>
+          ${statisticsScope('medals')}
+          ${statisticsScope('season')}
+          ${statisticsScope('master')}
+          ${(DATA.statistics_policy?.unknown_podiums || []).length ? `<details><summary>Неизвестные места подиумов</summary><ul>${DATA.statistics_policy.unknown_podiums.map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul></details>` : ''}
 
         </div>
 
@@ -2606,7 +2671,7 @@
 
             <div style="background: rgba(255, 183, 3, 0.15); border: 1px solid var(--nes-gold); padding: 6px 12px; font-size: 12px; font-weight: 700; color: #fff;">
 
-              👑 Первый GOAT: <strong style="color: var(--nes-gold); cursor: pointer;" onclick="openPlayerModal('mafuta')">mafuta</strong> (7 золотых трофеев)
+              👑 Лидеры по известному золоту: ${goldLeaders.length ? `${playerLinks(goldLeaders)} (${goldLeaders[0].medals.gold})` : 'неизвестно'}
 
             </div>
 
@@ -2654,7 +2719,7 @@
 
                       <div style="display: flex; align-items: center; gap: 8px;">
 
-                        <img src="${m.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.player}'">
+                        <img loading="lazy" decoding="async" src="${m.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                         <strong style="color: #fff;">${m.player}</strong>
 
@@ -2694,69 +2759,9 @@
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px;">
 
-          <!-- Record 1: Blowout -->
-
-          <div style="background: rgba(10, 27, 45, 0.9); border: 2px solid #ffffff; padding: 16px; box-shadow: 3px 3px 0 #000;">
-
-            <div style="font-size: 11px; color: var(--nes-gold); font-family: var(--font-title); letter-spacing: 1px;">💥 САМЫЙ КРУПНЫЙ РАЗГРОМ В ИСТОРИИ</div>
-
-            <div style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #fff;">
-
-              Kunio <span style="color: var(--nes-green);">14 : 0</span> yoxter
-
-            </div>
-
-            <div style="font-size: 12px; color: #94a3b8;">
-
-              Разница: <strong style="color: var(--nes-gold);">+14 мячей</strong> &bull; Официальный Чемпионат (Сезон 2)
-
-            </div>
-
-          </div>
-
-
-
-          <!-- Record 2: Thriller -->
-
-          <div style="background: rgba(10, 27, 45, 0.9); border: 2px solid #ffffff; padding: 16px; box-shadow: 3px 3px 0 #000;">
-
-            <div style="font-size: 11px; color: var(--nes-cyan); font-family: var(--font-title); letter-spacing: 1px;">🌪️ САМЫЙ БЕЗУМНЫЙ ТРИЛЛЕР (23 ГОЛА)</div>
-
-            <div style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #fff;">
-
-              Kipriot <span style="color: var(--nes-cyan);">12 : 11</span> Transistor
-
-            </div>
-
-            <div style="font-size: 12px; color: #94a3b8;">
-
-              Всего забито: <strong style="color: var(--nes-cyan);">23 гола в одном матче!</strong> &bull; Сезон 4
-
-            </div>
-
-          </div>
-
-
-
-          <!-- Record 3: Runner-up Thriller -->
-
-          <div style="background: rgba(10, 27, 45, 0.9); border: 2px solid #ffffff; padding: 16px; box-shadow: 3px 3px 0 #000;">
-
-            <div style="font-size: 11px; color: #f59e0b; font-family: var(--font-title); letter-spacing: 1px;">🔥 СВЕРХРЕЗУЛЬТАТИВНОЕ ДЕРБИ (21 ГОЛ)</div>
-
-            <div style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #fff;">
-
-              ectoPower <span style="color: #f59e0b;">11 : 10</span> Huba Buba
-
-            </div>
-
-            <div style="font-size: 12px; color: #94a3b8;">
-
-              Всего забито: <strong style="color: #f59e0b;">21 гол</strong> &bull; Сезон 2 (Золотая эпоха)
-
-            </div>
-
-          </div>
+          ${recordHighlight(records.top_blowouts?.[0], true)}
+          ${recordHighlight(records.top_thrillers?.[0])}
+          ${recordHighlight(records.top_thrillers?.[1])}
 
         </div>
 
@@ -2778,7 +2783,7 @@
 
             <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; padding: 6px 12px; font-size: 12px; font-weight: 700; color: #fff;">
 
-              🎯 Лучший бомбардир всех времён: <strong style="color: #fca5a5; cursor: pointer;" onclick="openPlayerModal('ectoPower')">ectoPower</strong> (795 голов)
+              🎯 Лидеры чемпионатов по голам: ${scoringLeaders.length ? `${playerLinks(scoringLeaders)} (${scoringLeaders[0].goals_for})` : 'неизвестно'}
 
             </div>
 
@@ -2822,7 +2827,7 @@
 
                       <div style="display: flex; align-items: center; gap: 8px;">
 
-                        <img src="${sc.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${sc.player}'">
+                        <img loading="lazy" decoding="async" src="${sc.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                         <strong style="color: #fff;">${sc.player}</strong>
 
@@ -2862,7 +2867,7 @@
 
             <h3 style="font-family: var(--font-title); font-size: 16px; color: var(--nes-green); margin-bottom: 8px;">🧱 «СУХАЯ СТЕНА» (РЕКОРДСМЕНЫ ПО МАТЧАМ НА НОЛЬ)</h3>
 
-            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px;">Количество победных матчей, в которых соперник не забил ни одного гола</div>
+            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px;">Только чемпионаты: победы на ноль, без ТП и сводок серий. Ничьи 0:0 не входят.</div>
 
             <div style="display: flex; flex-direction: column; gap: 8px;">
 
@@ -3014,7 +3019,9 @@
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 24px;">
 
-          ${veterans.map(v => `
+          ${veterans.map(v => {
+            const profile = DATA.profiles.find(p => p.player.toLowerCase() === v.player.toLowerCase());
+            return `
 
             <div style="background: rgba(10, 27, 45, 0.85); border: 2px solid rgba(255,255,255,0.3); padding: 14px; box-shadow: 3px 3px 0 #000; cursor: pointer;" onclick="openPlayerModal('${v.player}')">
 
@@ -3022,17 +3029,17 @@
 
                 <strong style="font-size: 15px; color: #fff;">${v.player}</strong>
 
-                <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--nes-green); background: rgba(34,197,94,0.15); padding: 2px 6px; border: 1px solid #22c55e;">${v.span}</span>
+                <span title="Редакционная биографическая справка, не вычисленная метрика" style="font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--nes-green); background: rgba(34,197,94,0.15); padding: 2px 6px; border: 1px solid #22c55e;">${v.span}</span>
 
               </div>
 
               <div style="font-size: 12px; color: #cbd5e1; line-height: 1.4;">${v.desc}</div>
 
-              <div style="font-size: 11px; color: #94a3b8; margin-top: 8px; font-weight: 700;">Всего матчей в архиве: <strong style="color: #fff;">${v.matches}</strong></div>
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 8px; font-weight: 700;">Результатов в истории профиля: <strong style="color: #fff;">${profile?.matches ?? 'неизвестно'}</strong></div>
 
             </div>
 
-          `).join('')}
+          `; }).join('')}
 
         </div>
 
@@ -3086,7 +3093,8 @@
 
       });
 
-      return all;
+      return all.filter(m => (!m.status || ['played', 'technical'].includes(m.status)) && !m.hidden_by &&
+        m.score_kind !== 'unknown' && m.p1 && m.p2 && !/[&/+]/.test(m.p1 + m.p2));
 
     }
 
@@ -3166,19 +3174,22 @@
 
       if (!sel1 || !sel2) return;
 
+      const previous1 = sel1.value;
+      const previous2 = sel2.value;
+
 
 
       const optsHtml = `
 
         <optgroup label="⭐ МАСТЕРА ЛИГИ (АКТИВНЫЕ И ЛЕГЕНДЫ)">
 
-          ${masterNames.map(p => `<option value="${p}">${p}</option>`).join('')}
+          ${masterNames.map(p => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join('')}
 
         </optgroup>
 
         <optgroup label="🎮 УЧАСТНИКИ ТУРНИРОВ И КУБКОВ">
 
-          ${otherNames.map(p => `<option value="${p}">${p}</option>`).join('')}
+          ${otherNames.map(p => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join('')}
 
         </optgroup>
 
@@ -3192,9 +3203,9 @@
 
 
 
-      sel1.value = 'Kunio';
+      sel1.value = canonicalMap.has((previous1 || '').toLowerCase()) ? previous1 : 'Kunio';
 
-      sel2.value = 'Ric25';
+      sel2.value = canonicalMap.has((previous2 || '').toLowerCase()) ? previous2 : 'Ric25';
 
 
 
@@ -3248,6 +3259,8 @@
 
       const p2 = sel2.value;
 
+      const p1HTML = escapeHTML(p1), p2HTML = escapeHTML(p2);
+
 
 
       if (!p1 || !p2 || p1 === p2) {
@@ -3299,12 +3312,14 @@
 
 
       const draws = pairMatches.filter(m => matchWinnerSide(m) === 0).length;
+      const unknownResults = pairMatches.length - p1Wins - p2Wins - draws;
 
 
 
-      const p1Goals = pairMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p1Low ? Number(m.s1 || 0) : Number(m.s2 || 0)), 0);
+      const goalMatches = pairMatches.filter(hasGoalScore);
+      const p1Goals = goalMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p1Low ? m.s1 : m.s2), 0);
 
-      const p2Goals = pairMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p2Low ? Number(m.s1 || 0) : Number(m.s2 || 0)), 0);
+      const p2Goals = goalMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p2Low ? m.s1 : m.s2), 0);
 
 
 
@@ -3312,9 +3327,9 @@
 
       const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-      const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p1}`;
+      const av1 = prof1 ? prof1.avatar : NSTAvatar.of(p1);
 
-      const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p2}`;
+      const av2 = prof2 ? prof2.avatar : NSTAvatar.of(p2);
 
 
 
@@ -3330,21 +3345,21 @@
 
             <div style="display: flex; justify-content: center; align-items: center; gap: 24px; margin-bottom: 16px;">
 
-              <div style="text-align: center; cursor: pointer;" onclick="openPlayerModal('${p1}')">
+              <div style="text-align: center; cursor: pointer;" data-profile-name="${p1HTML}" role="button" tabindex="0">
 
-                <img src="${av1}" class="fighter-avatar" style="border: 2px solid #f43f5e;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p1}'">
+                <img loading="lazy" decoding="async" src="${escapeHTML(av1)}" class="fighter-avatar" style="border: 2px solid #f43f5e;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
-                <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">${p1}</div>
+                <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">${p1HTML}</div>
 
               </div>
 
               <div style="font-family: var(--font-title); font-size: 24px; color: #64748b;">VS</div>
 
-              <div style="text-align: center; cursor: pointer;" onclick="openPlayerModal('${p2}')">
+              <div style="text-align: center; cursor: pointer;" data-profile-name="${p2HTML}" role="button" tabindex="0">
 
-                <img src="${av2}" class="fighter-avatar" style="border: 2px solid #c084fc;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p2}'">
+                <img loading="lazy" decoding="async" src="${escapeHTML(av2)}" class="fighter-avatar" style="border: 2px solid #c084fc;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
-                <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">${p2}</div>
+                <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">${p2HTML}</div>
 
               </div>
 
@@ -3352,7 +3367,8 @@
 
             <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #f43f5e; margin-bottom: 6px;">МАТЧИ НЕ НАЙДЕНЫ</div>
 
-            <div style="color: #cbd5e1; font-size: 14px;">Официальных встреч между <strong>${p1}</strong> и <strong>${p2}</strong> в базе лиги не зафиксировано.</div>
+            <div style="color: #cbd5e1; font-size: 14px;">Встреч между <strong>${p1HTML}</strong> и <strong>${p2HTML}</strong> в этой выборке не найдено.</div>
+            ${statisticsScope('h2h')}
 
             <div style="font-size: 12px; color: #94a3b8; margin-top: 6px;">Возможно, игроки выступали в разные периоды времени или в параллельных лигах.</div>
 
@@ -3370,9 +3386,9 @@
 
       const p2Pct = Math.round(p2Wins / total * 100);
 
-      const drawPct = 100 - p1Pct - p2Pct;
+      const drawPct = Math.round(draws / total * 100);
 
-      const avgGoals = ((p1Goals + p2Goals) / total).toFixed(1);
+      const avgGoals = goalMatches.length ? ((p1Goals + p2Goals) / goalMatches.length).toFixed(1) : '—';
 
 
 
@@ -3392,15 +3408,15 @@
 
 
 
-        const isP1Win = p1Score > p2Score;
+        const winnerSide = matchWinnerSide(m);
+        const isP1Win = winnerSide === (isP1Home ? 1 : 2);
 
-        const isP2Win = p2Score > p1Score;
+        const isP2Win = winnerSide === (isP1Home ? 2 : 1);
 
         const h2hMatchTitle = `${p1} vs ${p2} (${p1Score}:${p2Score})${m.season ? ' • ' + m.season : ''}`;
 
         const protoId = m.vk_url ? registerProtocol(h2hMatchTitle, m.vk_text, m.vk_date, m.vk_page, m.vk_url) : '';
 
-        const isDraw = p1Score === p2Score;
 
 
 
@@ -3412,7 +3428,8 @@
 
 
 
-        const gamesExtra = m.games ? `<div style="font-size: 11px; color: #cbd5e1; margin-top: 3px; font-style: italic;">Игры: ${m.games}</div>` : '';
+        const gamesExtra = m.games ? `<div style="font-size: 11px; color: #cbd5e1; margin-top: 3px; font-style: italic;">Игры: ${escapeHTML(m.games)}</div>` : '';
+        const videoUrl = statisticsURL(m.video_url);
 
         const otBadge = m.pk ? '<span class="ot-tag ot-purple" style="font-size: 10px; margin-left: 4px;">ПЕН</span>' : (m.ot ? '<span class="ot-tag ot-gold" style="font-size: 10px; margin-left: 4px;">ОТ</span>' : '');
 
@@ -3420,13 +3437,13 @@
 
         const resultBadge = isP1Win 
 
-          ? `<span style="background: #be123c; color: #ffffff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap;">Победа ${p1}</span>`
+          ? `<span style="background: #be123c; color: #ffffff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap;">Победа ${p1HTML}</span>`
 
           : (isP2Win
 
-            ? `<span style="background: #7e22ce; color: #ffffff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap;">Победа ${p2}</span>`
+            ? `<span style="background: #7e22ce; color: #ffffff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap;">Победа ${p2HTML}</span>`
 
-            : `<span style="background: #334155; color: #cbd5e1; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap;">Ничья</span>`
+            : `<span style="background: #334155; color: #cbd5e1; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap;">${winnerSide === null ? 'Исход не подтверждён' : 'Ничья'}</span>`
 
           );
 
@@ -3438,13 +3455,13 @@
 
             <div class="h2h-match-meta">
 
-              <div class="h2h-match-season" title="${seasonTitle}">${seasonTitle}</div>
+              <div class="h2h-match-season" title="${escapeHTML(seasonTitle)}">${escapeHTML(seasonTitle)}</div>
 
               <div class="h2h-match-sub">
 
-                ${leagueTitle ? `<span class="league-badge ${leagueTitle.includes('Высшая') ? 'badge-premier' : (leagueTitle.includes('Средняя') ? 'badge-middle' : 'badge-yard')}" style="font-size: 10px; padding: 2px 6px;">${leagueTitle}</span>` : ''}
+                ${leagueTitle ? `<span class="league-badge ${leagueTitle.includes('Высшая') ? 'badge-premier' : (leagueTitle.includes('Средняя') ? 'badge-middle' : 'badge-yard')}" style="font-size: 10px; padding: 2px 6px;">${escapeHTML(leagueTitle)}</span>` : ''}
 
-                <span style="color: #cbd5e1; font-weight: 600;">${stageTitle}</span>
+                <span style="color: #cbd5e1; font-weight: 600;">${escapeHTML(stageTitle)}</span>
 
               </div>
 
@@ -3454,9 +3471,9 @@
 
             <div class="h2h-duel-center">
 
-              <div class="h2h-player-cell h2h-p1-cell ${isP1Win ? 'h2h-p1-winner' : ''}" onclick="openPlayerModal('${p1}')" style="cursor: pointer;" title="Открыть профиль ${p1}">
+              <div class="h2h-player-cell h2h-p1-cell ${isP1Win ? 'h2h-p1-winner' : ''}" data-profile-name="${p1HTML}" role="button" tabindex="0" style="cursor: pointer;" title="Открыть профиль ${p1HTML}">
 
-                ${isP1Win ? '👑 ' : ''}${p1}
+                ${isP1Win ? '👑 ' : ''}${p1HTML}
 
               </div>
 
@@ -3469,12 +3486,13 @@
                 <span class="${isP2Win ? 'p2-color' : ''}" style="font-weight: 800;">${p2Score}</span>
 
                 ${otBadge}
+                ${m.is_series ? '<small>серия</small>' : ''}${m.is_technical ? '<small>ТП</small>' : ''}
 
               </div>
 
-              <div class="h2h-player-cell h2h-p2-cell ${isP2Win ? 'h2h-p2-winner' : ''}" onclick="openPlayerModal('${p2}')" style="cursor: pointer;" title="Открыть профиль ${p2}">
+              <div class="h2h-player-cell h2h-p2-cell ${isP2Win ? 'h2h-p2-winner' : ''}" data-profile-name="${p2HTML}" role="button" tabindex="0" style="cursor: pointer;" title="Открыть профиль ${p2HTML}">
 
-                ${p2}${isP2Win ? ' 👑' : ''}
+                ${p2HTML}${isP2Win ? ' 👑' : ''}
 
               </div>
 
@@ -3502,11 +3520,11 @@
 
                   ` : ''}
 
-                  ${m.video_url ? (
+                  ${videoUrl ? (
 
-                    (m.video_url.includes('youtube.com') || m.video_url.includes('youtu.be')) ? `
+                    (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) ? `
 
-                      <a href="${m.video_url}" target="_blank" rel="noopener" class="source-btn-video" title="Смотреть на YouTube в новой вкладке">
+                      <a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener" class="source-btn-video" title="Смотреть на YouTube в новой вкладке">
 
                         🎬 YouTube ↗
 
@@ -3514,7 +3532,7 @@
 
                     ` : `
 
-                      <button type="button" class="source-btn-video" onclick="event.stopPropagation(); openVideoModal('${m.video_url}', '${p1} vs ${p2} (${p1Score}:${p2Score})')" title="Смотреть в плеере на сайте">
+                      <button type="button" class="source-btn-video" data-video-url="${escapeHTML(videoUrl)}" data-video-title="${escapeHTML(h2hMatchTitle)}" onclick="event.stopPropagation(); openVideoModal(this.dataset.videoUrl, this.dataset.videoTitle)" title="Смотреть в плеере на сайте">
 
                         🎬 Видео
 
@@ -3540,19 +3558,20 @@
 
       container.innerHTML = `
 
+        ${statisticsScope('h2h')}
         <div class="h2h-billboard">
 
           <div class="h2h-fighters-row">
 
             <!-- Fighter 1 Card (Red Corner) -->
 
-            <div class="fighter-card p1-side" onclick="openPlayerModal('${p1}')" title="Кликните, чтобы открыть профиль ${p1}">
+            <div class="fighter-card p1-side" data-profile-name="${p1HTML}" role="button" tabindex="0" title="Кликните, чтобы открыть профиль ${p1HTML}">
 
-              <img src="${av1}" class="fighter-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p1}'">
+              <img loading="lazy" decoding="async" src="${escapeHTML(av1)}" class="fighter-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
               <div class="fighter-info">
 
-                <div class="fighter-name">${p1}</div>
+                <div class="fighter-name">${p1HTML}</div>
 
                 <div class="fighter-meta">
 
@@ -3594,11 +3613,11 @@
 
               <div class="duel-ratio-bar">
 
-                <div class="duel-bar-p1" style="width: ${p1Pct}%;" title="${p1}: ${p1Pct}%"></div>
+                <div class="duel-bar-p1" style="width: ${p1Pct}%;" title="${p1HTML}: ${p1Pct}%"></div>
 
                 ${draws > 0 ? `<div class="duel-bar-draw" style="width: ${drawPct}%;" title="Ничьи: ${drawPct}%"></div>` : ''}
 
-                <div class="duel-bar-p2" style="width: ${p2Pct}%;" title="${p2}: ${p2Pct}%"></div>
+                <div class="duel-bar-p2" style="width: ${p2Pct}%;" title="${p2HTML}: ${p2Pct}%"></div>
 
               </div>
 
@@ -3607,10 +3626,11 @@
                 <span>Всего матчей: <strong>${total}</strong></span>
 
                 ${draws > 0 ? `<span>Ничьих: <strong>${draws}</strong></span>` : ''}
+                ${unknownResults > 0 ? `<span>Неподтверждённых исходов: <strong>${unknownResults}</strong></span>` : ''}
 
                 <span>Мячи: <strong>${p1Goals} : ${p2Goals}</strong></span>
 
-                <span>Ср. голов: <strong>${avgGoals}</strong></span>
+                <span>Ср. голов: <strong>${avgGoals}</strong> (${goalMatches.length} матчей со счётом голов)</span>
 
               </div>
 
@@ -3620,11 +3640,11 @@
 
             <!-- Fighter 2 Card (Purple Corner) -->
 
-            <div class="fighter-card p2-side" onclick="openPlayerModal('${p2}')" title="Кликните, чтобы открыть профиль ${p2}">
+            <div class="fighter-card p2-side" data-profile-name="${p2HTML}" role="button" tabindex="0" title="Кликните, чтобы открыть профиль ${p2HTML}">
 
               <div class="fighter-info" style="text-align: right;">
 
-                <div class="fighter-name">${p2}</div>
+                <div class="fighter-name">${p2HTML}</div>
 
                 <div class="fighter-meta">
 
@@ -3640,7 +3660,7 @@
 
               </div>
 
-              <img src="${av2}" class="fighter-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p2}'">
+              <img loading="lazy" decoding="async" src="${escapeHTML(av2)}" class="fighter-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
             </div>
 
@@ -3725,6 +3745,8 @@
 
         const p2 = r.p2 || r.kryptonite || '';
 
+        const p1HTML = escapeHTML(p1), p2HTML = escapeHTML(p2);
+
         const title = r.rivalry || r.rivalry_type || `${p1} vs ${p2}`;
 
         const notes = r.notes || '';
@@ -3758,10 +3780,12 @@
 
 
         const draws = pairMatches.filter(m => matchWinnerSide(m) === 0).length;
+        const unknownResults = pairMatches.length - p1Wins - p2Wins - draws;
 
-        const p1Goals = pairMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p1Low ? Number(m.s1 || 0) : Number(m.s2 || 0)), 0);
+        const goalMatches = pairMatches.filter(hasGoalScore);
+        const p1Goals = goalMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p1Low ? m.s1 : m.s2), 0);
 
-        const p2Goals = pairMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p2Low ? Number(m.s1 || 0) : Number(m.s2 || 0)), 0);
+        const p2Goals = goalMatches.reduce((acc, m) => acc + ((m.p1 || '').toLowerCase() === p2Low ? m.s1 : m.s2), 0);
 
 
 
@@ -3769,9 +3793,9 @@
 
         const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-        const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p1}`;
+        const av1 = prof1 ? prof1.avatar : NSTAvatar.of(p1);
 
-        const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p2}`;
+        const av2 = prof2 ? prof2.avatar : NSTAvatar.of(p2);
 
 
 
@@ -3781,15 +3805,15 @@
 
             <div>
 
-              <div style="font-size: 13px; color: #ffffff; font-weight: 700; font-family: var(--font-body); margin-bottom: 10px;">${title}</div>
+              <div style="font-size: 13px; color: #ffffff; font-weight: 700; font-family: var(--font-body); margin-bottom: 10px;">${escapeHTML(title)}</div>
 
               <div style="display: flex; justify-content: space-between; align-items: center; margin: 8px 0; background: #081729; border: 1px solid #1a334e; border-radius: 6px; padding: 10px 14px;">
 
-                <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${p1}')">
+                <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" data-profile-name="${p1HTML}" role="button" tabindex="0">
 
-                  <img src="${av1}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #f43f5e;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p1}'">
+                  <img loading="lazy" decoding="async" src="${escapeHTML(av1)}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #f43f5e;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
-                  <span style="font-size: 14px; font-weight: 700; color: #f43f5e;">${p1}</span>
+                  <span style="font-size: 14px; font-weight: 700; color: #f43f5e;">${p1HTML}</span>
 
                 </div>
 
@@ -3805,11 +3829,11 @@
 
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${p2}')">
+                <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" data-profile-name="${p2HTML}" role="button" tabindex="0">
 
-                  <span style="font-size: 14px; font-weight: 700; color: #c084fc;">${p2}</span>
+                  <span style="font-size: 14px; font-weight: 700; color: #c084fc;">${p2HTML}</span>
 
-                  <img src="${av2}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #c084fc;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p2}'">
+                  <img loading="lazy" decoding="async" src="${escapeHTML(av2)}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #c084fc;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 </div>
 
@@ -3818,14 +3842,15 @@
               <div style="font-size: 12px; color: #cbd5e1; margin-bottom: 6px;">
 
                 Мячи: <strong>${p1Goals} : ${p2Goals}</strong> ${draws > 0 ? `| Ничьих: <strong>${draws}</strong>` : ''}
+                ${unknownResults > 0 ? `| Неподтверждённых исходов: <strong>${unknownResults}</strong>` : ''}
 
               </div>
 
-              ${notes ? `<div style="font-size: 12px; color: #cbd5e1; line-height: 1.45; border-left: 3px solid #f43f5e; padding-left: 8px; margin-top: 8px; background: rgba(0,0,0,0.2); padding-top: 4px; padding-bottom: 4px;">${notes}</div>` : ''}
+              ${notes ? `<div style="font-size: 12px; color: #cbd5e1; line-height: 1.45; border-left: 3px solid #f43f5e; padding-left: 8px; margin-top: 8px; background: rgba(0,0,0,0.2); padding-top: 4px; padding-bottom: 4px;">Редакционная заметка (отдельный охват): ${escapeHTML(notes)}</div>` : ''}
 
             </div>
 
-            <button class="action-btn" style="width: 100%; margin-top: 14px; padding: 7px 12px; font-size: 13px;" onclick="selectH2HPair('${p1}', '${p2}')">Смотреть очные матчи в калькуляторе ↗</button>
+            <button class="action-btn" style="width: 100%; margin-top: 14px; padding: 7px 12px; font-size: 13px;" data-h2h-p1="${p1HTML}" data-h2h-p2="${p2HTML}">Смотреть очные матчи в калькуляторе ↗</button>
 
           </div>
 
@@ -3995,13 +4020,13 @@
 
         const prof = (DATA.profiles || []).find(x => x.player.toLowerCase() === p.toLowerCase());
 
-        const av = prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p}`;
+        const av = prof ? prof.avatar : NSTAvatar.of(p);
 
         return `
 
           <span class="player-chip-link" onclick="openPlayerModal('${p}')" title="Открыть анкету ${p}">
 
-            <img src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p}'">
+            <img loading="lazy" decoding="async" src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
             ${p}
 
@@ -4336,7 +4361,7 @@
             const parts = teamName.split(/&|\/|\+/).map(x => x.trim()).filter(Boolean);
             return parts.slice(0, 2).map(p => {
               const prof = DATA.profiles.find(x => x.player.toLowerCase() === p.toLowerCase());
-              return prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p}`;
+              return prof ? prof.avatar : NSTAvatar.of(p);
             });
           }
 
@@ -4374,7 +4399,7 @@
                   <div class="bracket-player-row ${(isAWinner ? 'winner' : '')} ${(isBWinner ? 'loser' : '')}" data-player="${pA}" onmouseenter="highlightPlayerBracketPath('${pA}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pA}')">
                     <div class="bracket-p-info">
                       <div style="display: flex; gap: 2px;">
-                        ${avsA.map(av => `<img src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=p'">`).join('')}
+                        ${avsA.map(av => `<img loading="lazy" decoding="async" src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.onerror=null;this.style.visibility='hidden'">`).join('')}
                       </div>
                       <span class="bracket-p-name" style="font-size: 11px;">${pA}</span>
                       ${isAWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
@@ -4384,7 +4409,7 @@
                   <div class="bracket-player-row ${(isBWinner ? 'winner' : '')} ${(isAWinner ? 'loser' : '')}" data-player="${pB}" onmouseenter="highlightPlayerBracketPath('${pB}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pB}')">
                     <div class="bracket-p-info">
                       <div style="display: flex; gap: 2px;">
-                        ${avsB.map(av => `<img src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=p'">`).join('')}
+                        ${avsB.map(av => `<img loading="lazy" decoding="async" src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.onerror=null;this.style.visibility='hidden'">`).join('')}
                       </div>
                       <span class="bracket-p-name" style="font-size: 11px;">${pB}</span>
                       ${isBWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
@@ -4418,7 +4443,7 @@
                 <div class="bracket-champion-box" data-player="${championName}" onmouseenter="highlightPlayerBracketPath('${championName}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${championName}')">
                   <div style="font-size: 32px; filter: drop-shadow(0 0 8px #ffcb05); margin-bottom: 6px;">👑</div>
                   <div style="display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;">
-                    ${champAvatars.map(av => `<img src="${av}" class="bracket-champ-avatar" style="width: 38px; height: 38px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=champ'">`).join('')}
+                    ${champAvatars.map(av => `<img loading="lazy" decoding="async" src="${av}" class="bracket-champ-avatar" style="width: 38px; height: 38px;" onerror="this.onerror=null;this.style.visibility='hidden'">`).join('')}
                   </div>
                   <div class="bracket-champ-name" style="font-size: 13px;">${championName}</div>
                   <div class="bracket-champ-sub">🥇 ПОБЕДИТЕЛИ ЧЕМПИОНАТА 2х2</div>
@@ -5007,13 +5032,13 @@
 
         const prof = (DATA.profiles || []).find(x => x.player.toLowerCase() === p.toLowerCase());
 
-        const av = prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p}`;
+        const av = prof ? prof.avatar : NSTAvatar.of(p);
 
         return `
 
           <span class="player-chip-link" onclick="openPlayerModal('${p}')" title="Открыть анкету ${p}">
 
-            <img src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p}'">
+            <img loading="lazy" decoding="async" src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
             ${p}
 
@@ -5067,9 +5092,9 @@
 
           const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-          const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}`;
+          const av1 = prof1 ? prof1.avatar : NSTAvatar.of(m.p1);
 
-          const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}`;
+          const av2 = prof2 ? prof2.avatar : NSTAvatar.of(m.p2);
 
 
 
@@ -5099,7 +5124,7 @@
 
                   <span style="font-family: var(--font-title); font-size: 14px; color: #fff; text-align: right;">${m.p1}</span>
 
-                  <img src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}'">
+                  <img loading="lazy" decoding="async" src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 </div>
 
@@ -5111,7 +5136,7 @@
 
                 <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; cursor: pointer;" onclick="openPlayerModal('${m.p2}')">
 
-                  <img src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}'">
+                  <img loading="lazy" decoding="async" src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <span style="font-family: var(--font-title); font-size: 14px; color: #cbd5e1; text-align: left;">${m.p2}</span>
 
@@ -5480,7 +5505,7 @@
             championName = championName.split('/')[0].trim();
           }
           const champProf = championName ? DATA.profiles.find(x => x.player.toLowerCase() === championName.toLowerCase()) : null;
-          const champAvatar = champProf ? champProf.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${championName || 'champ'}`;
+          const champAvatar = champProf ? champProf.avatar : NSTAvatar.of(championName || 'champ');
 
           // Visual Bracket HTML
           let roundsHtml = '';
@@ -5505,8 +5530,8 @@
               const isBWinner = pBwins > pAwins;
               const profA = DATA.profiles.find(x => x.player.toLowerCase() === pA.toLowerCase());
               const profB = DATA.profiles.find(x => x.player.toLowerCase() === pB.toLowerCase());
-              const avA = profA ? profA.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pA}`;
-              const avB = profB ? profB.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pB}`;
+              const avA = profA ? profA.avatar : NSTAvatar.of(pA);
+              const avB = profB ? profB.avatar : NSTAvatar.of(pB);
               const isFinal = r.def.key === 'финал';
 
               matchupCardsHtml += `
@@ -5517,7 +5542,7 @@
                   </div>
                   <div class="bracket-player-row ${(isAWinner ? 'winner' : '')} ${(isBWinner ? 'loser' : '')}" data-player="${pA}" onmouseenter="highlightPlayerBracketPath('${pA}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pA}')">
                     <div class="bracket-p-info">
-                      <img src="${avA}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pA}'">
+                      <img loading="lazy" decoding="async" src="${avA}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                       <span class="bracket-p-name">${pA}</span>
                       ${isAWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
                     </div>
@@ -5525,7 +5550,7 @@
                   </div>
                   <div class="bracket-player-row ${(isBWinner ? 'winner' : '')} ${(isAWinner ? 'loser' : '')}" data-player="${pB}" onmouseenter="highlightPlayerBracketPath('${pB}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pB}')">
                     <div class="bracket-p-info">
-                      <img src="${avB}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pB}'">
+                      <img loading="lazy" decoding="async" src="${avB}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                       <span class="bracket-p-name">${pB}</span>
                       ${isBWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
                     </div>
@@ -5561,7 +5586,7 @@
                 </div>
                 <div class="bracket-champion-box" data-player="${championName}" onmouseenter="highlightPlayerBracketPath('${championName}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${championName}')">
                   <div style="font-size: 32px; filter: drop-shadow(0 0 8px #ffcb05); margin-bottom: 6px;">👑</div>
-                  <img src="${champAvatar}" class="bracket-champ-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${championName}'">
+                  <img loading="lazy" decoding="async" src="${champAvatar}" class="bracket-champ-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                   <div class="bracket-champ-name" onclick="openPlayerModal('${championName}')">${championName}</div>
                   <div class="bracket-champ-sub">🥇 ПОБЕДИТЕЛЬ ТУРНИРА</div>
                   <div style="font-size: 10px; color: var(--nes-cyan); margin-top: 6px; font-weight: 800; text-transform: uppercase;">${t.title}</div>
@@ -5639,6 +5664,10 @@
       }
 
       else if (specialSubTab === 'about') {
+        const fullChronicleParas = (t.full_chronicle || t.summary || t.description || '').split('\n\n').filter(Boolean);
+        const keyEvents = t.key_events || [];
+        const vkTopicUrl = t.topic_id ? `https://vk.ru/topic-66162180_${encodeURIComponent(t.topic_id)}` : null;
+        const vkWallUrl = t.wall_post_id ? `https://vk.ru/wall-66162180_${encodeURIComponent(t.wall_post_id)}` : null;
         subContentHtml = `
 
           <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 20px;">
@@ -5938,8 +5967,47 @@
       const button=[...scope.querySelectorAll('.filter-btn')].find(el=>el.getAttribute('onclick')?.includes("('all',"));
       if(kind==='table')filterDivision('all',button);else filterPlayerCards('all',button);input.focus();
     }
+    let soccerRouter = null;
 function initPortal() {
       const initialRoute=location.hash;
+      if (!soccerRouter) {
+        soccerRouter = NSTSoccerRouter.create({
+          window, document, data: DATA,
+          state: {
+            get currentDivisionFilter() { return currentDivisionFilter; },
+            set currentDivisionFilter(value) { currentDivisionFilter = value; },
+            get playerCardFilter() { return playerCardFilter; },
+            set playerCardFilter(value) { playerCardFilter = value; },
+            get selectedSeasonId() { return selectedSeasonId; },
+            set selectedSeasonId(value) { selectedSeasonId = value; },
+            get seasonPlayerFilter() { return seasonPlayerFilter; },
+            set seasonPlayerFilter(value) { seasonPlayerFilter = value; },
+            get seasonLeagueFilter() { return seasonLeagueFilter; },
+            set seasonLeagueFilter(value) { seasonLeagueFilter = value; },
+            get seasonSubTab() { return seasonSubTab; },
+            set seasonSubTab(value) { seasonSubTab = value; },
+            get selectedTeamTournId() { return selectedTeamTournId; },
+            set selectedTeamTournId(value) { selectedTeamTournId = value; },
+            get teamSubTab() { return teamSubTab; },
+            set teamSubTab(value) { teamSubTab = value; },
+            get teamPairFilter() { return teamPairFilter; },
+            set teamPairFilter(value) { teamPairFilter = value; },
+            get selectedSpecialTournId() { return selectedSpecialTournId; },
+            set selectedSpecialTournId(value) { selectedSpecialTournId = value; },
+            get specialSubTab() { return specialSubTab; },
+            set specialSubTab(value) { specialSubTab = value; },
+            get specialPlayerFilter() { return specialPlayerFilter; },
+            set specialPlayerFilter(value) { specialPlayerFilter = value; },
+          },
+          ui: {
+            hidePlayerModal, openPlayerModal, routeNotice, renderSeasonsBar,
+            renderSeasonDetails, renderTeamTournaments, renderSpecialTournaments,
+            renderH2H, renderTable, renderCards, drawBracketConnectors,
+          },
+        });
+        soccerRouter.installGlobals();
+        soccerRouter.start();
+      }
       document.querySelector('.skip-link')?.addEventListener('click',event=>{event.preventDefault();const main=document.getElementById('mainContent');main.focus();main.scrollIntoView({block:'start'});});
       document.addEventListener('keydown',event=>{
         if(event.key!=='/'||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('input,textarea,select,[contenteditable]'))return;
@@ -6237,5 +6305,3 @@ function initPortal() {
       lockedBracketPlayer = null;
       clearPlayerBracketHighlight();
     }
-
-    window.addEventListener('hashchange', handleRouting);

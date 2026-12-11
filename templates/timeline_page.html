@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Архивная хронология NST: явные годы документов, календарные отметки записей и неизвестные даты. Без исторических догадок.">
+  <title>Хронология архива · NST Альманах</title>
+  <link rel="stylesheet" href="@@TIMELINE_CSS@@">
+</head>
+<body data-discipline="timeline">
+  <a class="skip-link" href="#main">К хронологии</a>
+  <div class="timeline-wrap">
+    <header class="site-header">
+      <a class="site-brand" href="index.html"><span class="logo-badge">NST</span> Альманах</a>
+      <nav class="header-links" aria-label="Разделы альманаха">
+        <a href="soccer.html">Футбол</a>
+        <a href="acme-basketball.html">ACME</a>
+        <a href="players.html">Игроки</a>
+        <a href="wiki/index.html">Вики</a>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <section class="timeline-hero" aria-labelledby="timeline-title">
+        <p class="eyebrow">NST · Картотека времени</p>
+        <h1 id="timeline-title">Хронология архива</h1>
+        <p class="lede">Что зафиксировано в базе — и чего мы пока не знаем.</p>
+        <p>Это хронология свидетельств, а не восстановленная история сообщества.
+          Год в документе и дата архивной строки показаны как разные факты.
+          Календарные отметки не определяют начало, завершение или основание турнира.</p>
+        <dl class="timeline-stats" aria-label="Состав локального среза">
+          <div><dt>Турниры в БД</dt><dd>@@TOURNAMENT_COUNT@@</dd></div>
+          <div><dt>Документы без матчей</dt><dd>@@DOCUMENT_COUNT@@</dd></div>
+          <div><dt>Группы календарных отметок</dt><dd>@@RECORD_GROUP_COUNT@@</dd></div>
+          <div><dt>Без датировки</dt><dd>@@UNDATED_COUNT@@</dd></div>
+        </dl>
+      </section>
+      <aside class="archive-key clean-card" aria-labelledby="archive-key-title">
+        <h2 id="archive-key-title">Как читать эту ленту</h2>
+        <ul>
+          <li><strong>Турнир / документ:</strong> год только из явного поля датировки; месяц и день не дополняются.</li>
+          <li><strong>Календарные отметки:</strong> строки с валидным <code>played_on</code> и <code>date_precision=exact</code>,
+            сгруппированные по турниру и году. Это не доказательство дня проведения.</li>
+          <li><strong>Неизвестно:</strong> пустые и противоречивые периоды, без подстановки года из названия или номера сезона.</li>
+        </ul>
+        <p><a href="#methodology">Охват, ограничения и правила источников</a></p>
+      </aside>
+      <nav class="year-nav" aria-label="Переход к году и недатированным записям">
+        @@YEAR_NAV@@<a href="#undated">Без датировки</a>
+      </nav>
+      <div class="dated-timeline">@@TIMELINE_SECTIONS@@</div>
+      <section class="year-section undated-section" aria-labelledby="undated">
+        <h2 id="undated">Без подтверждённой датировки</h2>
+        <p class="section-note">Здесь нет предполагаемого порядка проведения. Календарные отметки строк, если они есть,
+          доступны по ссылкам в карточках и не заменяют неизвестный год турнира.</p>
+        <ol class="timeline-list">@@UNDATED_EVENTS@@</ol>
+      </section>
+      <section class="methodology clean-card" aria-labelledby="methodology">
+        <h2 id="methodology">Охват и ограничения</h2>
+        <p>Источник — один локальный SQLite-срез. Учтено @@ROW_COUNT@@ архивных строк;
+          валидный календарный день сохранён у @@DATED_ROW_COUNT@@.
+          Это не оценка полного числа проведённых матчей.</p>
+        <ul>
+          <li>Полнота истории и доступность внешних источников не проверены. Пробел в архиве не означает перерыв в турнирах.</li>
+          <li>Исторические выводы, биографии, основания сообщества, чемпионы и события из свободного текста не генерируются.</li>
+          <li>Для периода читаются только <code>tournaments.year</code> и
+            <code>tournament_docs.payload.season_year/year</code>. Разные явные указания не склеиваются догадкой.</li>
+          <li>Заголовки, порядок источника, <code>source_date_raw</code>, даты импорта, создания и редактирования не используются для датировки.</li>
+          <li>Скрытые, отменённые, запланированные и демонстрационные строки исключены; вышибалы и минибаттлы не рассматриваются.
+            Исключения по строкам: @@EXCLUSIONS@@.</li>
+          <li><code>duplicate_of</code> не скрывает строку; счётчики обозначают архивные строки, а не уникальные встречи.
+            Документ без игр не порождает вымышленные результаты.</li>
+          <li>Неразобранных записей импорта: @@PENDING_IMPORTS@@; без привязки к матчу: @@UNASSIGNED_IMPORTS@@.
+            События из них не создаются, а несопоставленные записи не приписываются турнирам.</li>
+          <li>Показаны только сохранённые HTTP(S)-ссылки; доступность и содержание не проверялись сетью.
+            Отклонено недопустимых ссылок матчей: @@REJECTED_LINKS@@.</li>
+          <li>Карточки турниров и календарные отметки — разные представления свидетельств, их нельзя складывать как число исторических событий.</li>
+        </ul>
+      </section>
+    </main>
+    <footer><a href="#timeline-title">К началу хронологии</a><p>NST · Архив важнее догадки</p></footer>
+  </div>
+</body>
+</html>

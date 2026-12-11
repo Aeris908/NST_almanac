@@ -26,6 +26,8 @@
         <a href="quotes.html">Цитатник</a>
         <a href="players.html">Игроки</a>
         <a href="wiki/index.html">Вики</a>
+        <a href="search.html">Поиск</a>
+        <a href="timeline.html">Хронология</a>
       </nav>
     </div>
   </header>
@@ -82,6 +84,8 @@
 
     <section class="tournament-view" id="tournamentView" hidden aria-labelledby="tournamentTitle">
       <a class="back-link" href="#/tournaments">← Все турниры</a>
+      <div id="tournamentLoad" class="lazy-state" hidden></div>
+      <div id="tournamentContent">
       <header class="tournament-heading">
         <div><p class="eyebrow" id="tournamentEyebrow"></p><h2 id="tournamentTitle" tabindex="-1"></h2><p id="tournamentSeason"></p></div>
         <dl id="tournamentFacts"></dl>
@@ -106,15 +110,16 @@
       </div>
       <div class="tab-panel" id="tournamentTables" data-panel="tables" role="tabpanel" aria-labelledby="tab-tables" hidden>
         <div class="section-heading"><div><p class="eyebrow">Отдельный источник</p><h3>Турнирные таблицы</h3></div><p>Таблицы показаны так, как опубликованы, и не пересчитаны из матчей.</p></div>
-        <div id="tournamentTables"></div>
+        <div id="tournamentTablesContainer"></div>
       </div>
       <div class="tab-panel" id="tournamentBracket" data-panel="bracket" role="tabpanel" aria-labelledby="tab-bracket" hidden>
         <div class="section-heading"><div><p class="eyebrow">Только подтверждённые связи</p><h3>Плей-офф</h3></div><p>Если источник не сохранил всю сетку, раздел честно показывает список серий.</p></div>
-        <div id="tournamentBracket"></div>
+        <div id="tournamentBracketContent"></div>
       </div>
       <div class="tab-panel" id="tournamentPlayers" data-panel="players" role="tabpanel" aria-labelledby="tab-players" hidden>
         <div class="section-heading"><div><p class="eyebrow">Участники протоколов</p><h3>Игроки турнира</h3></div><p>Ники приведены в написании источника; связь с общим каталогом показана отдельно.</p></div>
-        <div class="player-grid" id="tournamentPlayers"></div>
+        <div class="player-grid" id="tournamentPlayersGrid"></div>
+      </div>
       </div>
     </section>
 
@@ -125,7 +130,7 @@
 
     <section class="archive-section" id="archive" aria-labelledby="archiveTitle">
       <div class="section-heading">
-        <div><p class="eyebrow">Сквозной поиск</p><h2 id="archiveTitle">Все протоколы архива</h2></div>
+        <div><p class="eyebrow">Сквозной поиск</p><h2 id="archiveTitle" tabindex="-1">Все протоколы архива</h2></div>
         <p>Поиск учитывает ники, турнир, лигу и стадию. Полный список любого турнира доступен в его разделе.</p>
       </div>
       <div class="filter-panel">
@@ -139,13 +144,13 @@
         <button type="button" id="resetFilters">Сбросить фильтры</button>
       </div>
       <div class="match-feed" id="matchFeed"></div>
-      <button type="button" class="load-more" id="loadMore" hidden>Показать ещё</button>
+      <button type="button" class="load-more" id="loadMore" hidden>Открыть список матчей</button>
       <p class="empty-state" id="emptyState" hidden>Матчей не найдено. Измените запрос или сбросьте фильтры.</p>
     </section>
 
     <section class="players-section" id="players" aria-labelledby="playersTitle">
       <div class="section-heading">
-        <div><p class="eyebrow">108 исходных ников</p><h2 id="playersTitle" tabindex="-1">Карточки игроков</h2></div>
+        <div><p class="eyebrow">@@ACME_PLAYERS@@ исходных ников</p><h2 id="playersTitle" tabindex="-1">Карточки игроков</h2></div>
         <p>Статистика только по ACME. Регистр написания сохранён; алиасы и статус личности не смешиваются.</p>
       </div>
       <div class="filter-panel player-filters">
@@ -194,7 +199,9 @@
   </footer>
   <dialog id="protocolModal" class="acme-dialog" aria-labelledby="protocolTitle"><button type="button" class="dialog-close" data-close="protocolModal" aria-label="Закрыть протокол">✕</button><div id="protocolBody"></div></dialog>
   <dialog id="playerModal" class="acme-dialog player-dialog" aria-labelledby="playerModalTitle"><button type="button" class="dialog-close" data-close="playerModal" aria-label="Закрыть досье">✕</button><div id="playerModalBody"></div></dialog>
+  <script src="avatars.js"></script>
   <script>const ACME = @@ACME_JSON@@;</script>
+  <script src="site-data.js"></script>
   <script src="acme-basketball.js"></script>
   <script src="audio/playlist-manifest.js"></script>
   <script src="audio-player.js"></script>

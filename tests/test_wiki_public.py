@@ -60,11 +60,15 @@ def test_public_build_uses_last_published_revision_and_keeps_empty_articles(buil
     article = (output / "public.html").read_text(encoding="utf-8")
     edited_page = (output / "edited.html").read_text(encoding="utf-8")
     empty_page = (output / "empty.html").read_text(encoding="utf-8")
+    catalog = json.loads((output / "catalog-index.json").read_text(encoding="utf-8"))
     search = json.loads((output / "search-index.json").read_text(encoding="utf-8"))
 
     assert "Публичная статья" in index and "Пустая статья" in index
     assert 'import { mountWikiSearch } from "./assets/wiki.js";' in index
     assert 'mountWikiSearch({ root: document.getElementById("wiki-search") });' in index
+    assert 'data-catalog-url="catalog-index.json"' in index
+    assert 'data-search-url="search-index.json"' in index
+    assert 'id="wiki-retry"' in index
     assert "Только черновик" not in index
     assert all(item["slug"] != draft["slug"] for item in search)
     assert "Публичный <strong>текст</strong>" in article
@@ -72,12 +76,16 @@ def test_public_build_uses_last_published_revision_and_keeps_empty_articles(buil
     assert "Стабильная публичная версия" in edited_page
     assert "Опубликованное название" in edited_page
     assert "Черновик-название" not in edited_page
-    assert "СЕКРЕТ" not in index + article + edited_page + empty_page + json.dumps(search, ensure_ascii=False)
+    assert "СЕКРЕТ" not in index + article + edited_page + empty_page + json.dumps(
+        [catalog, search], ensure_ascii=False)
     assert "В этой статье пока нет текста." in empty_page
     assert len(search) == 3
     assert all(set(item) == {"slug", "title", "url", "excerpt", "text", "published_at", "revision", "hash"}
                for item in search)
     assert all(item["url"] == f"/wiki/{item['slug']}.html" for item in search)
+    assert catalog == [{key: value for key, value in item.items() if key != "text"} for item in search]
+    manifest = json.loads((output / build_wiki.MANIFEST_NAME).read_text(encoding="utf-8"))
+    assert {"catalog-index.json", "search-index.json"} <= set(manifest["files"])
 
 
 def test_public_build_removes_only_previously_generated_stale_pages(build_wiki, db_path, tmp_path):
@@ -118,9 +126,10 @@ def test_soft_deleted_article_disappears_from_public_output_and_recover_returns_
     assert not (output / "trashed.html").exists()
     index = (output / "index.html").read_text(encoding="utf-8")
     search = (output / "search-index.json").read_text(encoding="utf-8")
+    catalog = (output / "catalog-index.json").read_text(encoding="utf-8")
     sitemap = (output / "sitemap.xml").read_text(encoding="utf-8")
     manifest = json.loads((output / ".nst-wiki-manifest.json").read_text(encoding="utf-8"))
-    assert "Статья в корзине" not in index + search + sitemap
+    assert "Статья в корзине" not in index + catalog + search + sitemap
     assert "trashed.html" not in manifest["files"]
     assert (output / "kept-public.html").exists()
 
@@ -128,6 +137,7 @@ def test_soft_deleted_article_disappears_from_public_output_and_recover_returns_
     build_wiki.main(db_path=db_path, output_dir=output)
     assert (output / "trashed.html").exists()
     assert "Статья в корзине" in (output / "search-index.json").read_text(encoding="utf-8")
+    assert "Статья в корзине" in (output / "catalog-index.json").read_text(encoding="utf-8")
     assert "trashed.html" in (output / "sitemap.xml").read_text(encoding="utf-8")
 
 
@@ -158,8 +168,10 @@ def test_search_index_and_sitemap_are_deterministic_and_literal(build_wiki, db_p
     output = tmp_path / "wiki"
     build_wiki.main(db_path=db_path, output_dir=output)
     first = (output / "search-index.json").read_bytes()
+    first_catalog = (output / "catalog-index.json").read_bytes()
     build_wiki.main(db_path=db_path, output_dir=output)
     assert (output / "search-index.json").read_bytes() == first
+    assert (output / "catalog-index.json").read_bytes() == first_catalog
 
     search = json.loads(first)
     assert "100%_guide" in search[0]["title"]
@@ -270,12 +282,13 @@ def test_deploy_copies_public_wiki_and_only_compiled_admin_files(tmp_path, monke
     (public / "index.html").write_text("index", encoding="utf-8")
     (public / "article.html").write_text("article", encoding="utf-8")
     (public / "search-index.json").write_text("[]", encoding="utf-8")
+    (public / "catalog-index.json").write_text("[]", encoding="utf-8")
     (public / "sitemap.xml").write_text("<urlset/>", encoding="utf-8")
     (public / "assets" / "wiki.js").write_text("export {}", encoding="utf-8")
     (public / "assets" / "wiki.css").write_text("body{}", encoding="utf-8")
     (public / ".nst-wiki-manifest.json").write_text(json.dumps({
         "version": 1,
-        "files": ["index.html", "article.html", "search-index.json", "sitemap.xml"],
+        "files": ["index.html", "article.html", "catalog-index.json", "search-index.json", "sitemap.xml"],
     }), encoding="utf-8")
     admin = public / "admin"
     for name in ("assets", "src", "test", "node_modules"):
@@ -307,7 +320,7 @@ def test_deploy_copies_public_wiki_and_only_compiled_admin_files(tmp_path, monke
     build_all.copy_to_deploy()
 
     target = build_all.DEPLOY_DIR / "wiki"
-    for name in ("index.html", "article.html", "search-index.json", "sitemap.xml"):
+    for name in ("index.html", "article.html", "catalog-index.json", "search-index.json", "sitemap.xml"):
         assert (target / name).exists()
     assert (target / "assets" / "wiki.js").exists()
     assert (target / "assets" / "wiki.css").exists()
@@ -321,7 +334,7 @@ def test_deploy_copies_public_wiki_and_only_compiled_admin_files(tmp_path, monke
     assert (target / "admin" / ".nst-wiki-admin-manifest.json").exists()
     public_manifest = json.loads((target / ".nst-wiki-manifest.json").read_text(encoding="utf-8"))
     assert set(public_manifest["files"]) == {
-        "index.html", "article.html", "search-index.json", "sitemap.xml",
+        "index.html", "article.html", "catalog-index.json", "search-index.json", "sitemap.xml",
         "assets/wiki.js", "assets/wiki.css",
     }
 

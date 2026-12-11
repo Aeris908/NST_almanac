@@ -181,6 +181,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .wiki-button-quiet { color: var(--wiki-paper-ink); background: #fff; border-color: #9fb0c4; }
 .wiki-button-quiet:hover { background: #e8f4fc; border-color: var(--wiki-cyan); }
 .wiki-count { margin: 18px 0 10px; color: #53657c; font-family: var(--font-mono); font-size: 11px; }
+.wiki-retry { margin-bottom: 14px; }
 .wiki-results { display: grid; gap: 10px; }
 .wiki-result-card {
   padding: 18px 20px;

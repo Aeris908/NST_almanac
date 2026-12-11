@@ -1,4 +1,4 @@
-"""Статистика ACME-архива: только производные данные нормализованного носителя."""
+"""Статистика ACME-архива: производные данные переданного снимка читателя БД."""
 
 import re
 from collections import Counter, OrderedDict
@@ -54,7 +54,8 @@ def build_statistics(carrier):
     else:
         report_rows = report
         import_summary = {}
-    conflicts = sum(bool(game.get("review")) for game in carrier.get("matches", []))
+    review_matches = carrier.get("review_matches", carrier.get("matches", []))
+    conflicts = sum(bool(game.get("review")) for game in review_matches)
     series_count = sum(row["source_type"] == "series" for row in build_archive(carrier)["series"])
     return {
         "summary": {"matches": len(matches), "tournaments": len(tournaments), "seasons": len(seasons),

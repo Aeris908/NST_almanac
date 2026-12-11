@@ -277,7 +277,7 @@
             <td style="text-align: center;">${rankDisplay}</td>
             <td>
               <div class="p-cell" role="button" tabindex="0" data-profile-name="${escapeHTML(p.player)}">
-                <img src="${p.avatar}" class="avatar-clean" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.player}'">
+                <img loading="lazy" decoding="async" src="${p.avatar}" class="avatar-clean" onerror="this.onerror=null;this.style.visibility='hidden'">
                 <div>
                   <div class="p-name">${p.player}</div>
                   ${(p.vk_name && p.vk_name !== p.player) ? `
@@ -374,7 +374,7 @@
         return `
           <div class="clean-card" onclick="openPlayerModal('${p.player}')">
             <div class="card-top">
-              <img src="${p.avatar}" class="avatar-clean" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.player}'">
+              <img loading="lazy" decoding="async" src="${p.avatar}" class="avatar-clean" onerror="this.onerror=null;this.style.visibility='hidden'">
               <div style="flex: 1;">
                 <h3>${p.player}</h3>
                 ${p.quote ? `
@@ -442,7 +442,7 @@
       const vkLink = p.vk_domain ? `https://vk.ru/${p.vk_domain}` : (p.vk_id ? `https://vk.ru/id${p.vk_id}` : null);
 
       header.innerHTML = `
-        <img src="${escapeHTML(p.avatar)}" class="modal-avatar-big" onerror="this.onerror=null;this.style.visibility='hidden'">
+        <img loading="lazy" decoding="async" src="${escapeHTML(p.avatar)}" class="modal-avatar-big" onerror="this.onerror=null;this.style.visibility='hidden'">
         <div class="modal-title-box">
           <h2>${escapeHTML(p.player)}</h2>
           ${p.vk_name && p.vk_name !== p.player ? `
@@ -518,7 +518,7 @@
       const matchesRows = mHistory.map(m => {
         const resClass = m.result === 'ПОБЕДА' ? 'res-win' : (m.result === 'ПОРАЖЕНИЕ' ? 'res-loss' : 'res-draw');
         const oppObj = DATA.profiles.find(x => x.player.toLowerCase() === m.opponent.toLowerCase());
-        const oppAvatar = oppObj ? oppObj.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${escapeHTML(m.opponent)}`;
+        const oppAvatar = oppObj ? oppObj.avatar : NSTAvatar.of(escapeHTML(m.opponent));
 
         let catClass = 'badge-premier';
         if (m.category === 'team') catClass = 'badge-middle';
@@ -551,7 +551,7 @@
               <!-- Home Player -->
               <div class="mhr-player mhr-home">
                 <span class="mhr-name ${isWin ? 'mhr-winner' : ''}">${escapeHTML(p.player)}${m.partner ? ` <small style="color: #94a3b8;">& ${escapeHTML(m.partner)}</small>` : ''}</span>
-                <img src="${escapeHTML(p.avatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
+                <img loading="lazy" decoding="async" src="${escapeHTML(p.avatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
               </div>
 
               <!-- Score Box -->
@@ -564,7 +564,7 @@
 
               <!-- Away Opponent -->
               <div class="mhr-player mhr-away" data-profile-name="${escapeHTML(m.opponent)}" role="button" tabindex="0" title="Открыть профиль ${escapeHTML(m.opponent)}">
-                <img src="${escapeHTML(oppAvatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
+                <img loading="lazy" decoding="async" src="${escapeHTML(oppAvatar)}" class="mhr-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                 <span class="mhr-name ${isLoss ? 'mhr-winner' : ''}">${escapeHTML(m.opponent)}</span>
               </div>
             </div>
@@ -592,11 +592,11 @@
       const topOpponents = Object.values(oppMap).sort((a, b) => b.matches - a.matches).slice(0, 6);
       const topOppHtml = topOpponents.map(opp => {
         const oppProf = DATA.profiles.find(x => x.player.toLowerCase() === opp.name.toLowerCase());
-        const oppAv = oppProf ? oppProf.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${escapeHTML(opp.name)}`;
+        const oppAv = oppProf ? oppProf.avatar : NSTAvatar.of(escapeHTML(opp.name));
         return `
           <div style="background: rgba(10, 27, 45, 0.8); border: 1px solid rgba(255,255,255,0.25); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
             <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${escapeHTML(opp.name)}')" title="Открыть анкету ${escapeHTML(opp.name)}">
-              <img src="${oppAv}" style="width: 28px; height: 28px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${escapeHTML(opp.name)}'">
+              <img loading="lazy" decoding="async" src="${oppAv}" style="width: 28px; height: 28px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
               <span style="font-weight: 700; font-size: 13px; color: #fff;">${escapeHTML(opp.name)}</span>
             </div>
             <div style="font-size: 12px; text-align: right;">
@@ -982,7 +982,7 @@
 
               name: pName,
 
-              avatar: prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pName}`,
+              avatar: prof ? prof.avatar : NSTAvatar.of(pName),
 
               matches: 0,
 
@@ -1092,7 +1092,7 @@
 
         <span class="player-chip-link" onclick="openPlayerModal('${p.name}')" title="Открыть анкету ${p.name}">
 
-          <img src="${p.avatar}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.name}'">
+          <img loading="lazy" decoding="async" src="${p.avatar}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
           ${p.name}
 
@@ -1176,9 +1176,9 @@
 
           const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-          const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}`;
+          const av1 = prof1 ? prof1.avatar : NSTAvatar.of(m.p1);
 
-          const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}`;
+          const av2 = prof2 ? prof2.avatar : NSTAvatar.of(m.p2);
 
           const isP1Win = m.s1 > m.s2;
 
@@ -1216,7 +1216,7 @@
 
                   <span style="font-family: var(--font-title); font-size: 14px; ${isP1Win ? 'color: var(--nes-gold); font-weight: 800;' : 'color: #fff;'}; text-align: right;">${m.p1}</span>
 
-                  <img src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}'">
+                  <img loading="lazy" decoding="async" src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 </div>
 
@@ -1230,7 +1230,7 @@
 
                 <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; cursor: pointer;" onclick="openPlayerModal('${m.p2}')">
 
-                  <img src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}'">
+                  <img loading="lazy" decoding="async" src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <span style="font-family: var(--font-title); font-size: 14px; ${isP2Win ? 'color: var(--nes-gold); font-weight: 800;' : 'color: #cbd5e1;'}; text-align: left;">${m.p2}</span>
 
@@ -1393,7 +1393,7 @@
 
               name: pName,
 
-              avatar: prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pName}`,
+              avatar: prof ? prof.avatar : NSTAvatar.of(pName),
 
               matches: 0, wins: 0, losses: 0, goals_for: 0, goals_against: 0
 
@@ -1534,7 +1534,7 @@
 
                           <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${p.name}')">
 
-                            <img src="${p.avatar}" style="width: 20px; height: 20px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p.name}'">
+                            <img loading="lazy" decoding="async" src="${p.avatar}" style="width: 20px; height: 20px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                             <span style="font-weight: 700; color: #fff;">${p.name}</span>
 
@@ -1716,7 +1716,7 @@
 
         const champProf = championName ? DATA.profiles.find(x => x.player.toLowerCase() === championName.toLowerCase()) : null;
 
-        const champAvatar = champProf ? champProf.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${championName || 'champ'}`;
+        const champAvatar = champProf ? champProf.avatar : NSTAvatar.of(championName || 'champ');
 
 
 
@@ -1796,9 +1796,9 @@
 
               const profB = DATA.profiles.find(x => x.player.toLowerCase() === pB.toLowerCase());
 
-              const avA = profA ? profA.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pA}`;
+              const avA = profA ? profA.avatar : NSTAvatar.of(pA);
 
-              const avB = profB ? profB.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pB}`;
+              const avB = profB ? profB.avatar : NSTAvatar.of(pB);
 
 
 
@@ -1878,7 +1878,7 @@
 
                     <div class="bracket-p-info">
 
-                      <img src="${avA}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pA}'">
+                      <img loading="lazy" decoding="async" src="${avA}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                       <span class="bracket-p-name">${pA}</span>
 
@@ -1894,7 +1894,7 @@
 
                     <div class="bracket-p-info">
 
-                      <img src="${avB}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pB}'">
+                      <img loading="lazy" decoding="async" src="${avB}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                       <span class="bracket-p-name">${pB}</span>
 
@@ -1950,7 +1950,7 @@
 
                   <div style="font-size: 28px;">👑</div>
 
-                  <img src="${champAvatar}" class="bracket-champ-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${championName}'">
+                  <img loading="lazy" decoding="async" src="${champAvatar}" class="bracket-champ-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <div class="bracket-champ-name" onclick="openPlayerModal('${championName}')">${championName}</div>
 
@@ -2654,7 +2654,7 @@
 
                       <div style="display: flex; align-items: center; gap: 8px;">
 
-                        <img src="${m.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.player}'">
+                        <img loading="lazy" decoding="async" src="${m.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                         <strong style="color: #fff;">${m.player}</strong>
 
@@ -2822,7 +2822,7 @@
 
                       <div style="display: flex; align-items: center; gap: 8px;">
 
-                        <img src="${sc.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${sc.player}'">
+                        <img loading="lazy" decoding="async" src="${sc.avatar}" style="width: 26px; height: 26px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                         <strong style="color: #fff;">${sc.player}</strong>
 
@@ -3312,9 +3312,9 @@
 
       const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-      const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p1}`;
+      const av1 = prof1 ? prof1.avatar : NSTAvatar.of(p1);
 
-      const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p2}`;
+      const av2 = prof2 ? prof2.avatar : NSTAvatar.of(p2);
 
 
 
@@ -3332,7 +3332,7 @@
 
               <div style="text-align: center; cursor: pointer;" onclick="openPlayerModal('${p1}')">
 
-                <img src="${av1}" class="fighter-avatar" style="border: 2px solid #f43f5e;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p1}'">
+                <img loading="lazy" decoding="async" src="${av1}" class="fighter-avatar" style="border: 2px solid #f43f5e;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">${p1}</div>
 
@@ -3342,7 +3342,7 @@
 
               <div style="text-align: center; cursor: pointer;" onclick="openPlayerModal('${p2}')">
 
-                <img src="${av2}" class="fighter-avatar" style="border: 2px solid #c084fc;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p2}'">
+                <img loading="lazy" decoding="async" src="${av2}" class="fighter-avatar" style="border: 2px solid #c084fc;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 <div style="font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #ffffff; margin-top: 6px;">${p2}</div>
 
@@ -3548,7 +3548,7 @@
 
             <div class="fighter-card p1-side" onclick="openPlayerModal('${p1}')" title="Кликните, чтобы открыть профиль ${p1}">
 
-              <img src="${av1}" class="fighter-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p1}'">
+              <img loading="lazy" decoding="async" src="${av1}" class="fighter-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
               <div class="fighter-info">
 
@@ -3640,7 +3640,7 @@
 
               </div>
 
-              <img src="${av2}" class="fighter-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p2}'">
+              <img loading="lazy" decoding="async" src="${av2}" class="fighter-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
 
             </div>
 
@@ -3769,9 +3769,9 @@
 
         const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-        const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p1}`;
+        const av1 = prof1 ? prof1.avatar : NSTAvatar.of(p1);
 
-        const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p2}`;
+        const av2 = prof2 ? prof2.avatar : NSTAvatar.of(p2);
 
 
 
@@ -3787,7 +3787,7 @@
 
                 <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="openPlayerModal('${p1}')">
 
-                  <img src="${av1}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #f43f5e;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p1}'">
+                  <img loading="lazy" decoding="async" src="${av1}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #f43f5e;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <span style="font-size: 14px; font-weight: 700; color: #f43f5e;">${p1}</span>
 
@@ -3809,7 +3809,7 @@
 
                   <span style="font-size: 14px; font-weight: 700; color: #c084fc;">${p2}</span>
 
-                  <img src="${av2}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #c084fc;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p2}'">
+                  <img loading="lazy" decoding="async" src="${av2}" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid #c084fc;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 </div>
 
@@ -3995,13 +3995,13 @@
 
         const prof = (DATA.profiles || []).find(x => x.player.toLowerCase() === p.toLowerCase());
 
-        const av = prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p}`;
+        const av = prof ? prof.avatar : NSTAvatar.of(p);
 
         return `
 
           <span class="player-chip-link" onclick="openPlayerModal('${p}')" title="Открыть анкету ${p}">
 
-            <img src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p}'">
+            <img loading="lazy" decoding="async" src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
             ${p}
 
@@ -4336,7 +4336,7 @@
             const parts = teamName.split(/&|\/|\+/).map(x => x.trim()).filter(Boolean);
             return parts.slice(0, 2).map(p => {
               const prof = DATA.profiles.find(x => x.player.toLowerCase() === p.toLowerCase());
-              return prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p}`;
+              return prof ? prof.avatar : NSTAvatar.of(p);
             });
           }
 
@@ -4374,7 +4374,7 @@
                   <div class="bracket-player-row ${(isAWinner ? 'winner' : '')} ${(isBWinner ? 'loser' : '')}" data-player="${pA}" onmouseenter="highlightPlayerBracketPath('${pA}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pA}')">
                     <div class="bracket-p-info">
                       <div style="display: flex; gap: 2px;">
-                        ${avsA.map(av => `<img src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=p'">`).join('')}
+                        ${avsA.map(av => `<img loading="lazy" decoding="async" src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.onerror=null;this.style.visibility='hidden'">`).join('')}
                       </div>
                       <span class="bracket-p-name" style="font-size: 11px;">${pA}</span>
                       ${isAWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
@@ -4384,7 +4384,7 @@
                   <div class="bracket-player-row ${(isBWinner ? 'winner' : '')} ${(isAWinner ? 'loser' : '')}" data-player="${pB}" onmouseenter="highlightPlayerBracketPath('${pB}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pB}')">
                     <div class="bracket-p-info">
                       <div style="display: flex; gap: 2px;">
-                        ${avsB.map(av => `<img src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=p'">`).join('')}
+                        ${avsB.map(av => `<img loading="lazy" decoding="async" src="${av}" class="bracket-p-avatar" style="width: 18px; height: 18px;" onerror="this.onerror=null;this.style.visibility='hidden'">`).join('')}
                       </div>
                       <span class="bracket-p-name" style="font-size: 11px;">${pB}</span>
                       ${isBWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
@@ -4418,7 +4418,7 @@
                 <div class="bracket-champion-box" data-player="${championName}" onmouseenter="highlightPlayerBracketPath('${championName}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${championName}')">
                   <div style="font-size: 32px; filter: drop-shadow(0 0 8px #ffcb05); margin-bottom: 6px;">👑</div>
                   <div style="display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;">
-                    ${champAvatars.map(av => `<img src="${av}" class="bracket-champ-avatar" style="width: 38px; height: 38px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=champ'">`).join('')}
+                    ${champAvatars.map(av => `<img loading="lazy" decoding="async" src="${av}" class="bracket-champ-avatar" style="width: 38px; height: 38px;" onerror="this.onerror=null;this.style.visibility='hidden'">`).join('')}
                   </div>
                   <div class="bracket-champ-name" style="font-size: 13px;">${championName}</div>
                   <div class="bracket-champ-sub">🥇 ПОБЕДИТЕЛИ ЧЕМПИОНАТА 2х2</div>
@@ -5007,13 +5007,13 @@
 
         const prof = (DATA.profiles || []).find(x => x.player.toLowerCase() === p.toLowerCase());
 
-        const av = prof ? prof.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${p}`;
+        const av = prof ? prof.avatar : NSTAvatar.of(p);
 
         return `
 
           <span class="player-chip-link" onclick="openPlayerModal('${p}')" title="Открыть анкету ${p}">
 
-            <img src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${p}'">
+            <img loading="lazy" decoding="async" src="${av}" style="width: 16px; height: 16px; border-radius: 2px;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
             ${p}
 
@@ -5067,9 +5067,9 @@
 
           const prof2 = DATA.profiles.find(x => x.player.toLowerCase() === p2Low);
 
-          const av1 = prof1 ? prof1.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}`;
+          const av1 = prof1 ? prof1.avatar : NSTAvatar.of(m.p1);
 
-          const av2 = prof2 ? prof2.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}`;
+          const av2 = prof2 ? prof2.avatar : NSTAvatar.of(m.p2);
 
 
 
@@ -5099,7 +5099,7 @@
 
                   <span style="font-family: var(--font-title); font-size: 14px; color: #fff; text-align: right;">${m.p1}</span>
 
-                  <img src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p1}'">
+                  <img loading="lazy" decoding="async" src="${av1}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                 </div>
 
@@ -5111,7 +5111,7 @@
 
                 <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; cursor: pointer;" onclick="openPlayerModal('${m.p2}')">
 
-                  <img src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${m.p2}'">
+                  <img loading="lazy" decoding="async" src="${av2}" style="width: 24px; height: 24px; border: 1px solid #fff;" onerror="this.onerror=null;this.style.visibility='hidden'">
 
                   <span style="font-family: var(--font-title); font-size: 14px; color: #cbd5e1; text-align: left;">${m.p2}</span>
 
@@ -5480,7 +5480,7 @@
             championName = championName.split('/')[0].trim();
           }
           const champProf = championName ? DATA.profiles.find(x => x.player.toLowerCase() === championName.toLowerCase()) : null;
-          const champAvatar = champProf ? champProf.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${championName || 'champ'}`;
+          const champAvatar = champProf ? champProf.avatar : NSTAvatar.of(championName || 'champ');
 
           // Visual Bracket HTML
           let roundsHtml = '';
@@ -5505,8 +5505,8 @@
               const isBWinner = pBwins > pAwins;
               const profA = DATA.profiles.find(x => x.player.toLowerCase() === pA.toLowerCase());
               const profB = DATA.profiles.find(x => x.player.toLowerCase() === pB.toLowerCase());
-              const avA = profA ? profA.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pA}`;
-              const avB = profB ? profB.avatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${pB}`;
+              const avA = profA ? profA.avatar : NSTAvatar.of(pA);
+              const avB = profB ? profB.avatar : NSTAvatar.of(pB);
               const isFinal = r.def.key === 'финал';
 
               matchupCardsHtml += `
@@ -5517,7 +5517,7 @@
                   </div>
                   <div class="bracket-player-row ${(isAWinner ? 'winner' : '')} ${(isBWinner ? 'loser' : '')}" data-player="${pA}" onmouseenter="highlightPlayerBracketPath('${pA}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pA}')">
                     <div class="bracket-p-info">
-                      <img src="${avA}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pA}'">
+                      <img loading="lazy" decoding="async" src="${avA}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                       <span class="bracket-p-name">${pA}</span>
                       ${isAWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
                     </div>
@@ -5525,7 +5525,7 @@
                   </div>
                   <div class="bracket-player-row ${(isBWinner ? 'winner' : '')} ${(isAWinner ? 'loser' : '')}" data-player="${pB}" onmouseenter="highlightPlayerBracketPath('${pB}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${pB}')">
                     <div class="bracket-p-info">
-                      <img src="${avB}" class="bracket-p-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${pB}'">
+                      <img loading="lazy" decoding="async" src="${avB}" class="bracket-p-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                       <span class="bracket-p-name">${pB}</span>
                       ${isBWinner ? '<span class="bracket-winner-crown">👑</span>' : ''}
                     </div>
@@ -5561,7 +5561,7 @@
                 </div>
                 <div class="bracket-champion-box" data-player="${championName}" onmouseenter="highlightPlayerBracketPath('${championName}')" onmouseleave="clearPlayerBracketHighlight()" onclick="selectPlayerBracketPath('${championName}')">
                   <div style="font-size: 32px; filter: drop-shadow(0 0 8px #ffcb05); margin-bottom: 6px;">👑</div>
-                  <img src="${champAvatar}" class="bracket-champ-avatar" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=${championName}'">
+                  <img loading="lazy" decoding="async" src="${champAvatar}" class="bracket-champ-avatar" onerror="this.onerror=null;this.style.visibility='hidden'">
                   <div class="bracket-champ-name" onclick="openPlayerModal('${championName}')">${championName}</div>
                   <div class="bracket-champ-sub">🥇 ПОБЕДИТЕЛЬ ТУРНИРА</div>
                   <div style="font-size: 10px; color: var(--nes-cyan); margin-top: 6px; font-weight: 800; text-transform: uppercase;">${t.title}</div>

@@ -7,7 +7,13 @@ window.NSTData = (() => {
     const url=item.lazy_url;
     if(!requests.has(url))requests.set(url,fetch(url).then(response=>{
       if(!response.ok)throw Error('Протоколы не загрузились. Повторите запрос или обновите страницу.');
-      return response.json();
+      return response.json().then(value=>{
+        // Валидный JSON ещё не означает валидный чанк: null не должен «съедать» lazy_url.
+        if(!value||typeof value!=='object'||Array.isArray(value)
+          ||['__proto__','prototype','constructor'].some(key=>Object.prototype.hasOwnProperty.call(value,key)))
+          throw Error('Неверный формат протоколов.');
+        return value;
+      });
     }).catch(()=>{requests.delete(url);throw Error('Протоколы не загрузились. Повторите запрос или обновите страницу.');}));
     const value=await requests.get(url);Object.assign(item,value);delete item.lazy_url;return item;
   }

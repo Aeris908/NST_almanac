@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from portal.names import norm_medalist_name
+from portal.statistics_rules import clean_sheet, has_goal_score, history_rivalries, is_result, is_technical
 
 MIN_HEAD_TO_HEAD_MATCHES = 3
 MIN_CLUTCH_MATCHES = 3
@@ -83,56 +84,27 @@ def count_medals(seasons_list):
 def season_matches(profile, skip_technical=True):
     matches = profile.get("match_history", [])
     return [
-        m for m in matches if m.get("category") == "season" and not (skip_technical and m.get("is_technical"))
+        m for m in matches if m.get("category") == "season" and is_result(m)
+        and not (skip_technical and is_technical(m))
     ]
-
-
-def _win_rate(tallies):
-    return tallies["w"] / tallies["tot"]
 
 
 def head_to_head_rivalries(matches):
-    """The opponent a player fears most and the one they most beat."""
-    stats = defaultdict(lambda: {"w": 0, "l": 0, "d": 0, "tot": 0})
-    for m in matches:
-        opponent = m.get("opponent")
-        if not opponent:
-            continue
-        stats[opponent]["tot"] += 1
-        result = m.get("result")
-        key = "w" if result == "ПОБЕДА" else "l" if result == "ПОРАЖЕНИЕ" else "d"
-        stats[opponent][key] += 1
-    rivalries = [
-        (name, tallies) for name, tallies in stats.items() if tallies["tot"] >= MIN_HEAD_TO_HEAD_MATCHES
-    ]
-    if not rivalries:
-        return None, None
-    kryptonite = min(rivalries, key=lambda x: (_win_rate(x[1]), -x[1]["tot"]))
-    client = max(rivalries, key=lambda x: (_win_rate(x[1]), x[1]["tot"]))
-    return _rivalry_row(kryptonite), _rivalry_row(client)
-
-
-def _rivalry_row(rivalry):
-    name, tallies = rivalry
-    return {
-        "name": name,
-        "w": tallies["w"],
-        "l": tallies["l"],
-        "tot": tallies["tot"],
-        "wr": round(tallies["w"] / tallies["tot"] * 100, 1),
-    }
+    """Вся сыгранная история профиля, без технических исходов, включая стороны 2×2."""
+    return history_rivalries(matches, minimum=MIN_HEAD_TO_HEAD_MATCHES)
 
 
 def enrich_profiles(profiles, medals):
     for p in profiles:
         p["medals"] = medals.get(p["player"], dict(NO_MEDALS))
         history = p.get("match_history", [])
-        spectacle_pool = season_matches(p) or [m for m in history if not m.get("is_technical")]
+        spectacle_pool = [m for m in season_matches(p) if has_goal_score(m)] or [m for m in history if has_goal_score(m)]
         p["spectacle"] = _average_goals(spectacle_pool)
         p["kryptonite"], p["favorite_client"] = head_to_head_rivalries(history)
 
 
 def _average_goals(matches):
+    matches = [m for m in matches if has_goal_score(m)]
     if not matches:
         return 0.0
     total = sum(m.get("score_for", 0) + m.get("score_against", 0) for m in matches)
@@ -142,10 +114,8 @@ def _average_goals(matches):
 def clean_sheet_leaders(profiles):
     rows = []
     for p in profiles:
-        matches = season_matches(p)
-        shutouts = sum(
-            1 for m in matches if m.get("score_against") == 0 and m.get("result") in ["ПОБЕДА", "ТП (ПОБЕДА)"]
-        )
+        matches = [m for m in season_matches(p) if has_goal_score(m)]
+        shutouts = sum(clean_sheet(m, winning_only=True) for m in matches)
         if shutouts > 0:
             rows.append(
                 {
@@ -182,7 +152,7 @@ def spectacle_leaders(profiles):
     """Most entertaining and most defensive players; both need a minimum of season matches."""
     rows = []
     for p in profiles:
-        matches = season_matches(p)
+        matches = [m for m in season_matches(p) if has_goal_score(m)]
         if len(matches) >= SPECTACLE_MIN_MATCHES:
             rows.append(
                 {
@@ -200,7 +170,7 @@ def spectacle_leaders(profiles):
 def top_scorers(profiles):
     rows = []
     for p in profiles:
-        matches = season_matches(p)
+        matches = [m for m in season_matches(p) if has_goal_score(m)]
         if matches:
             goals = sum(m.get("score_for", 0) for m in matches)
             rows.append(

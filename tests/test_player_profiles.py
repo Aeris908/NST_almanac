@@ -129,6 +129,17 @@ def test_outside_hof_legend_keeps_archival_peak_only(monkeypatch):
     assert p["rated"] is False
 
 
+def test_hof_biography_explicitly_marks_the_cup_conflict_as_editorial():
+    """Биография не возвращает неприсвоенную награду как доказанный второй Кубок."""
+    profile = {}
+    pp.apply_status_badges(profile, "RVD (МГБ)", False, True)
+    text = profile["hof_reason"]
+    assert text.startswith("Редакционная биографическая справка:")
+    assert "S7 спорный" in text and "RVD" in text and "ectoPower" in text
+    assert "не подтверждена" in text
+    assert "двукратный обладатель Кубка Лиги (S5 и S7)" not in text
+
+
 def test_sort_rated_desc_then_unrated(monkeypatch):
     """Сначала рейтингованные по убыванию active_elo, затем без рейтинга; None не роняет сортировку."""
     rows = [engine_row("High", active_elo=1700.0, peak_elo=1750.0, decay_penalty=0.0,

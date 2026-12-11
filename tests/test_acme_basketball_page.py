@@ -5,6 +5,9 @@ import subprocess
 from pathlib import Path
 
 import build_all
+from db import build_db, edit
+from db.acme import acme_from_db
+from db.import_acme_basketball import import_carrier
 from portal.acme_stats import build_statistics
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,6 +97,80 @@ def embedded_data(html):
     match = re.search(r"const ACME = (.+);", html)
     assert match, "const ACME не встроен"
     return json.loads(match.group(1))
+
+
+def imported_carrier_db(tmp_path):
+    """Небольшая независимая БД страницы, без рабочей nst.db."""
+    path = tmp_path / "acme-page.db"
+    con = build_db.open_db(path)
+    con.execute("insert into disciplines(id,slug,name) values (2,'basketball','Баскетбол')")
+    for index, name in enumerate(("A", "B", "C", "D")):
+        con.execute("insert into players(slug,nick) values (?,?)", (f"test-{index}", name))
+    data = carrier()
+    import_carrier(con, data)
+    con.commit()
+    con.close()
+    return path, data
+
+
+def test_editor_score_is_visible_in_build_html_even_with_stale_json(tmp_path):
+    from build_acme_basketball_page import build_html
+
+    path, metadata = imported_carrier_db(tmp_path)
+    first = acme_from_db(path, metadata)["matches"][0]
+    con = edit.connect(path)
+    edit.set_score(con, first["id"], 77, 111, "тест")
+    con.close()
+    metadata["matches"][0]["scores"] = [999, 0]
+    metadata["matches"].append(match("ghost", "Чужой", "Season X", [["Ghost"], ["Other"]], [999, 999]))
+    page = build_html(metadata, db_path=path)
+    data = embedded_data(page)
+    assert data["featured"]["scores"] == [77, 111]
+    assert data["summary"]["matches"] == 3
+    assert data["summary"]["total_points"] == 448
+    assert data["matches"][0]["source"] == "acme_basketball"
+    assert data["matches"][0]["source_ref"] == "g1"
+    assert '<div class="score"><b>77</b><i>:</i><b>111</b></div>' in page
+
+
+def test_main_reads_current_database_and_writes_edited_score(tmp_path, monkeypatch, capsys):
+    import build_acme_basketball_page as builder
+
+    path, metadata = imported_carrier_db(tmp_path)
+    first = acme_from_db(path, metadata)["matches"][0]
+    con = edit.connect(path)
+    edit.set_score(con, first["id"], 40, 90, "тест")
+    con.close()
+    carrier_path = tmp_path / "carrier.json"
+    carrier_path.write_text(json.dumps(metadata), encoding="utf-8")
+    output = tmp_path / "acme-basketball.html"
+    monkeypatch.setattr(builder, "CARRIER_PATH", carrier_path)
+    monkeypatch.setattr(builder, "REPORT_PATH", tmp_path / "no-report.json")
+    monkeypatch.setattr(builder, "OUTPUT_PATH", output)
+    builder.main(path)
+    data = embedded_data(output.read_text(encoding="utf-8"))
+    assert data["featured"]["scores"] == [40, 90]
+    assert data["summary"]["total_points"] == 390
+    assert data["review"]["matches"] == 1
+    assert data["standings"][0]["rows"] == metadata["standings"][0]["rows"]
+    assert metadata["matches"][0]["scores"] == (100, 90)
+    assert data["parity"]["score_discrepancies"][0]["database_scores"] == [40, 90]
+    warning = capsys.readouterr().err
+    assert "ACME parity acme_basketball / g1" in warning
+    assert "Автоматически не исправлено" in warning
+
+
+def test_build_html_without_snapshot_uses_store_path_and_does_not_require_json(tmp_path, monkeypatch):
+    import build_acme_basketball_page as builder
+
+    path, _ = imported_carrier_db(tmp_path)
+    monkeypatch.setattr(builder.store, "DB_PATH", path)
+    monkeypatch.setattr(builder, "CARRIER_PATH", tmp_path / "absent.json")
+    monkeypatch.setattr(builder, "REPORT_PATH", tmp_path / "absent-report.json")
+    data = embedded_data(builder.build_html())
+    assert data["summary"]["matches"] == 3
+    assert data["featured"]["scores"] == [100, 90]
+    assert data["sources"]["report"] == []
 
 
 def test_acme_page_renders_protocol_archive_and_filter_controls():

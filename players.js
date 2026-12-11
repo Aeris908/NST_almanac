@@ -221,6 +221,17 @@
       }).join('');
   }
 
+  function permanentProfileLink(p) {
+    // Доступность подтверждает полный индекс сборки; здесь проверяем только локальность URL.
+    const href = p.page_url;
+    if (typeof href !== 'string' || !href.startsWith('player/')) return '';
+    const directory = new URL('player/', location.href);
+    const target = new URL(href, location.href);
+    if (target.origin !== directory.origin || !target.pathname.startsWith(directory.pathname)
+        || target.search || target.hash) return '';
+    return `<a class="btn" href="${esc(href)}">Постоянная страница игрока ↗</a>`;
+  }
+
   function openDossier(nick) {
     const p = players.find((x) => x.nick === nick);
     if (!p) return;
@@ -234,7 +245,7 @@
     modal.innerHTML = `<div class="dossier-in" style="--edge:${edge}">
       <button class="dossier-close" id="dossierClose" aria-label="Закрыть">✕</button>
       <div class="dossier-head">
-        <div class="dossier-portrait"><span class="ini">${esc(initials(p.nick))}</span><img src="${esc(p.avatar)}" alt="" onerror="this.style.display='none'"></div>
+        <div class="dossier-portrait"><span class="ini">${esc(initials(p.nick))}</span><img loading="lazy" decoding="async" src="${esc(p.avatar)}" alt="" onerror="this.style.display='none'"></div>
         <div><h2 id="dossierTitle">${esc(p.nick)}</h2><div class="vk">${esc(p.vk_name)}${eloLine}</div><span class="badge">${esc(p.status_badge)}</span></div>
       </div>
       <div class="dossier-sec">Карьера · все дисциплины</div>
@@ -248,7 +259,7 @@
       ${(p.disciplines || []).map(disciplineRow).join('')}
       ${rivalBlock(rival)}
       ${p.featured_quote ? `<div class="dossier-sec">Цитата</div><div class="dossier-quote">«${esc(p.featured_quote)}»</div>` : ''}
-      <div class="dossier-actions">${links}<button class="btn" id="dossierClose2">Закрыть</button></div>
+      <div class="dossier-actions">${permanentProfileLink(p)}${links}<button class="btn" id="dossierClose2">Закрыть</button></div>
       ${links ? '' : '<div class="dossier-note">У этой дисциплины пока нет отдельной страницы — переход появится, когда она будет готова.</div>'}
     </div>`;
 

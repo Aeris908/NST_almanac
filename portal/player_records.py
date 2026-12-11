@@ -40,6 +40,8 @@ def parse_score_cell(raw_score):
 
 
 def result_of(score_for, score_against, series=None):
+    if score_for is None or score_against is None:
+        return "НЕИЗВЕСТНО"
     if series and score_for == score_against:
         return "ПОБЕДА" if series[0] > series[1] else "ПОРАЖЕНИЕ"
     if score_for > score_against:
@@ -47,6 +49,49 @@ def result_of(score_for, score_against, series=None):
     if score_for < score_against:
         return "ПОРАЖЕНИЕ"
     return "НИЧЬЯ"
+
+
+def document_scores(match):
+    """Актуальные числа сторон важнее ячейки; неизвестные голы не становятся 0:0.
+
+    Старые документы без фактов БД по-прежнему читаются из ячейки. Серию PK
+    сохраняем только при совпадении её основного счёта с актуальными числами.
+    """
+    cell = parse_score_cell(match.get("score"))
+    if "s1" in match and "s2" in match:
+        scores = match["s1"], match["s2"]
+    elif cell is not None:
+        scores = tuple(cell[:2])
+    else:
+        scores = None, None
+    series = tuple(cell[2:]) if cell and len(cell) > 2 and tuple(cell[:2]) == scores else None
+    names = [match.get(key) or "" for key in (("t1", "t2") if "t1" in match else ("p1", "p2"))]
+    source_outcomes = text_outcomes(match.get("score"), names, match.get("outcome") or [])
+    outcomes = source_outcomes if source_outcomes is not None else match.get("outcome") or []
+    known_result = any(outcome in RESULT_BY_OUTCOME for outcome in outcomes)
+    if (all(value is not None for value in scores) or known_result or source_outcomes is not None
+            or (match.get("status") == "technical" and outcomes)):
+        return *scores, series
+    return None
+
+
+def text_outcomes(text, sides, known_outcomes=()):
+    """Явное «победа <сторона>» важнее служебного draw/draw старого импорта.
+
+    Только полное совпадение стороны после штатных алиасов. Несопоставленное
+    имя — неизвестный исход, не ничья из служебного 0:0 и не догадка о победителе.
+    """
+    found = re.fullmatch(r"\s*победа\s+(.+?)\s*", str(text or ""), re.IGNORECASE)
+    if found is None:
+        return None
+    winner = tuple(name.casefold() for name in parse_pair(found.group(1)))
+    candidates = [index for index, side in enumerate(sides)
+                  if tuple(name.casefold() for name in parse_pair(side)) == winner]
+    if len(candidates) != 1:
+        if any(outcome in ("win", "loss") for outcome in known_outcomes):
+            return None  # Текст не опровергает уже известную победу/поражение стороны.
+        return ["none", "none"]
+    return ["win", "loss"] if candidates[0] == 0 else ["loss", "win"]
 
 
 def parse_pair(raw_team):
@@ -190,11 +235,10 @@ def add_special_records(player_matches, t_idx, t, vk_sources_lookup):
     category, cat_label = special_category(title)
     is_penalty_tournament = "пенальт" in title.lower()
     for m in t.get("matches", []):
-        cell = parse_score_cell(m.get("score", ""))
+        cell = document_scores(m)
         if not m.get("p1") or not m.get("p2") or cell is None:
             continue
-        s1, s2 = cell[:2]
-        series = tuple(cell[2:]) if len(cell) > 2 else None
+        s1, s2, series = cell
         # Молодёжный чемпионат играется парами («lenin1st & ectoPower»), блиц — один на один.
         # Раньше пара целиком считалась «игроком», а `league_players` пропускает имена с «&»:
         # восемь игр молодёжки числились в таблицах и в общей статистике, но не попадали
@@ -203,9 +247,10 @@ def add_special_records(player_matches, t_idx, t, vk_sources_lookup):
         if not all(sides) or sides[0] == sides[1]:
             continue
         names = [" & ".join(side) for side in sides]
+        # По неизвестному счёту нельзя искать «похожий» комментарий как по выдуманному 0:0.
         source = enrich_vk_source(
             {"p1": names[0], "p2": names[1], "s1": s1, "s2": s2, "season": title}, vk_sources_lookup
-        )
+        ) if s1 is not None and s2 is not None and m.get("score_kind") != "unknown" else m
         common = {
             "category": category,
             "cat_label": cat_label,
@@ -214,7 +259,7 @@ def add_special_records(player_matches, t_idx, t, vk_sources_lookup):
             "season_num": 100 + t_idx,
             "stage": m.get("stage") or m.get("tour") or "Матч",
             "league": m.get("league", "Спецтурнир"),
-            "ot": False,
+            "ot": bool(m.get("ot")),
             "pk": bool(is_penalty_tournament or m.get("pk", False) or series),
         }
         for members, other, score_for, score_against, own_series in (
@@ -239,11 +284,10 @@ def add_special_records(player_matches, t_idx, t, vk_sources_lookup):
 def add_team_records(player_matches, t_idx, t):
     title = t.get("title", "Командный чемпионат")
     for m in (t.get("matches") or t.get("playoff_matches") or []):
-        scores = parse_score_cell(m.get("score", ""))
+        scores = document_scores(m)
         if not m.get("t1") or not m.get("t2") or scores is None:
             continue
-        s1, s2 = scores[:2]
-        series = scores[2:] if len(scores) > 2 else None
+        s1, s2, series = scores
         common = {
             "category": "team",
             "cat_label": "👥 2х2 Командник",
@@ -252,8 +296,8 @@ def add_team_records(player_matches, t_idx, t):
             "season_num": 200 + t_idx,
             "stage": m.get("stage") or m.get("tour") or "Матч 2х2",
             "league": m.get("league", "Командная лига"),
-            "ot": False,
-            "pk": bool(series),
+            "ot": bool(m.get("ot")),
+            "pk": bool(m.get("pk") or series),
         }
         for side, opponent_side, score_for, score_against in (
             (parse_pair(m["t1"]), m["t2"], s1, s2),

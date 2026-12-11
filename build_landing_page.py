@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+from db import store
+from db.acme import acme_from_db
 from portal.acme_stats import build_statistics
 from portal.site_payload import headline_tokens
 from portal.templates import group_thousands, render
@@ -29,19 +31,24 @@ def build_html(headline, acme_stats=None):
     return render("landing_page.html", values)
 
 
-def main():
+def load_acme_statistics(db_path=store.DB_PATH):
+    """Шапка портала читает тот же срез БД, что и подробный архив ACME."""
+    metadata = {}
+    if ACME_PATH.exists():
+        metadata = json.loads(ACME_PATH.read_text(encoding="utf-8"))
+    if ACME_REPORT_PATH.exists():
+        metadata["report"] = json.loads(ACME_REPORT_PATH.read_text(encoding="utf-8"))
+    return build_statistics(acme_from_db(db_path, metadata=metadata))
+
+
+def main(db_path=store.DB_PATH):
     if not HEADLINE_STATS_PATH.exists():
         sys.exit(
             f"{HEADLINE_STATS_PATH} не найден — соберите сначала футбольный портал: "
             f"python build_nekketsu_portal_v2.py"
         )
     headline = json.loads(HEADLINE_STATS_PATH.read_text(encoding="utf-8"))
-    acme_stats = None
-    if ACME_PATH.exists():
-        carrier = json.loads(ACME_PATH.read_text(encoding="utf-8"))
-        if ACME_REPORT_PATH.exists():
-            carrier["report"] = json.loads(ACME_REPORT_PATH.read_text(encoding="utf-8"))
-        acme_stats = build_statistics(carrier)
+    acme_stats = load_acme_statistics(db_path)
     html_content = build_html(headline, acme_stats)
 
     OUTPUT_PATH.write_text(html_content, encoding="utf-8")

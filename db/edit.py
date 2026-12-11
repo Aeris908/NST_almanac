@@ -54,6 +54,9 @@ RESTORE_ORDER = {"players": 0, "player_aliases": 0, "tournaments": 0, "stages": 
 # создание и удаление игры, документа или ссылки он описывает этим полем: значение — снимок
 # строки, откат по нему и работает.
 EXISTS = "exists"
+# Снимок производных связей состава: NULL в roster возвращает исходную подпись, но
+# не восстанавливает известную часть side_players. Неизвестных откат не канонизирует.
+ROSTER_LINKS = "roster_links"
 LINK_KINDS = ("vk_post", "video", "wiki", "api")   # те же значения, что разрешает CHECK в схеме
 DOC_MATCH_FIELD = {"special": "matches", "team": "playoff_matches"}
 DOC_ROW_KEYS = {"special": ["stage", "p1", "p2", "score"],
@@ -91,7 +94,7 @@ def journal(con, editor, changes, match_ids, op=""):
             (table, row_id, field, _text(old), _text(new), editor, op),
         )
         ids.append(con.execute("select last_insert_rowid()").fetchone()[0])
-        if field == EXISTS:
+        if field in (EXISTS, ROSTER_LINKS):
             continue  # строку уже вставил или удалил сам вызывающий код — запись нужна для отката
         con.execute(f"update {table} set {field} = ? where id = ?", (_store(new), row_id))
     for match_id in match_ids:
@@ -145,7 +148,7 @@ def _store(value):
 
 
 SIDES_SQL = """
-select s.id, s.match_id, s.side_index, s.outcome, s.score, s.label
+select s.id, s.match_id, s.side_index, s.outcome, s.score, s.label, s.roster
 from match_sides s where s.match_id = ? order by s.side_index
 """
 
@@ -329,15 +332,47 @@ def shown_by_label(con, match_id):
     return row["doc_id"] is not None or row["source"] == "cup_tables"
 
 
+def _acme_labels(con, match_id):
+    """У ACME полная подпись состава важнее неполного списка известных игроков."""
+    return con.execute("""
+        select 1 from matches m
+        join tournaments t on t.id=m.tournament_id
+        join disciplines d on d.id=t.discipline_id
+        where m.id=? and d.slug='basketball' and (
+            m.source='acme_basketball'
+            or exists (select 1 from matches origin where origin.tournament_id=t.id
+                       and origin.source='acme_basketball')
+            or exists (select 1 from standings origin where origin.tournament_id=t.id
+                       and origin.source='acme_basketball'))
+        """, (match_id,)).fetchone() is not None
+
+
+def _roster_links(con, side_id):
+    """Сохранить только доказанные связи и места, без нестабильных id строк состава."""
+    return [list(row) for row in con.execute(
+        "select player_id,seat_index from side_players where side_id=? order by seat_index,id",
+        (side_id,))]
+
+
+def _restore_roster_links(con, entries):
+    """Вернуть известную часть состава, не заводя карточек для неизвестных из label."""
+    for entry in entries:
+        side_id = entry["row_id"]
+        con.execute("delete from side_players where side_id=?", (side_id,))
+        for player_id, seat in json.loads(entry["old_value"]):
+            con.execute("insert into side_players(side_id,player_id,seat_index) values (?,?,?)",
+                        (side_id, player_id, seat))
+
+
 @transactions.operation
 def set_players(con, match_id, sides, editor):
     """Кто играл на каждой стороне: одна подпись человека — и два следствия в базе.
 
     `side_players` пересобирается по каноническим никам (это карточки, Elo и история сезона), а
     `label` меняется только там, где имени больше неоткуда взять, — и ровно так, как его написал
-    человек: он теперь авторитетнее опечатки источника. В журнал старого значения `roster`
-    кладывается фактический состав, а не NULL: откат обязан вернуть игроков источника, а не
-    оставить сторону пустой.
+    человек: он теперь авторитетнее опечатки источника. Журнал сохраняет исходный `roster`
+    (включая NULL) и снимок известных связей: откат не теряет неизвестных из подписи и не
+    превращает их в подтверждённые карточки игроков.
     """
     linked = pair_ids(con, match_id)
     typed = [re.sub(r"\s+", " ", str(text or "")).strip() for text in (sides or [])]
@@ -345,25 +380,38 @@ def set_players(con, match_id, sides, editor):
     if len(rosters) != 2 or not all(rosters):
         raise EditError('нужны обе стороны: set-players <матч> "A" "B" (пара 2×2 — через « & »)')
 
-    changes = []
+    changes, before = [], {}
     for current in linked:
         side_rows = sides_of(con, current)
         if len(side_rows) != 2:
             raise EditError(f"у матча {current} {len(side_rows)} сторон — состав правится "
                             f"только у двухсторонних")
         label_wins = shown_by_label(con, current)
+        full_label = _acme_labels(con, current)
         for side, text, names in zip(side_rows, typed, rosters):
+            before[side["id"]] = _roster_links(con, side["id"])
             roster = " & ".join(names)
             if label_wins and (side["label"] or "") != text:
                 changes.append(("match_sides", side["id"], "label", side["label"], text))
-            if roster_of(con, side["id"]) != roster:
-                changes.append(("match_sides", side["id"], "roster", roster_of(con, side["id"]), roster))
+            old_roster = side["roster"]
+            shown_roster = old_roster if old_roster is not None else (
+                side["label"] if full_label and side["label"] else roster_of(con, side["id"]))
+            if shown_roster != roster:
+                changes.append(("match_sides", side["id"], "roster", old_roster, roster))
     created = []
 
     def rebuild():
         created.extend(resync_rosters(con, linked))
 
     result = _write(con, editor, "set-players", match_id, changes, linked, after=rebuild)
+    link_changes = []
+    for side_id, old_links in before.items():
+        new_links = _roster_links(con, side_id)
+        if old_links != new_links:
+            link_changes.append(("match_sides", side_id, ROSTER_LINKS,
+                                 json.dumps(old_links), json.dumps(new_links)))
+    result["changes"].extend(link_changes)
+    result["journal"].extend(journal(con, editor, link_changes, linked, result["op"]) if link_changes else [])
     result["created"] = created
     return result
 
@@ -1406,9 +1454,11 @@ def _undo(con, what):
                                 'Сначала отмените более позднее решение или внесите новую правку.')
 
     affected = []
-    restores, updates = [], []
+    restores, updates, roster_links = [], [], []
     for entry in entries:
-        if entry["field"] == EXISTS and entry["new_value"] is None:
+        if entry["field"] == ROSTER_LINKS:
+            roster_links.append(entry)
+        elif entry["field"] == EXISTS and entry["new_value"] is None:
             restores.append(entry)   # строку удаляла правка: откат возвращает её по снимку
         else:
             updates.append(entry)
@@ -1434,6 +1484,7 @@ def _undo(con, what):
     # Связку учитывает `release_unedited`: флаг ставится всем строкам игры, а запись журнала может
     # касаться одной. Здесь достаточно матчей, названных в журнале.
     resync_rosters(con, touched)
+    _restore_roster_links(con, roster_links)
     released = release_unedited(con, touched)
     return {
         "operation": "undo",

@@ -21,6 +21,7 @@ CURRENT_YEAR, SEASON_YEAR_MAP и last_activity обслуживают тольк
 
 import re
 
+from portal.avatars import fallback_avatar
 from portal.names import profile_sort_order
 from portal.quote_tables import CANONICAL_PLAYER_QUOTES
 from portal.roster_tables import (
@@ -31,6 +32,7 @@ from portal.roster_tables import (
     HOF_PEAK_ELO,
     HOF_REASONS,
 )
+from portal.statistics_rules import clean_sheet, has_goal_score, is_result, is_technical
 
 # Только для биографии карточек вне пула (см. докстринг модуля): рейтинговый год отсчёта
 # и таблица сезонов берутся движком из portal/master_tables.py, а не отсюда.
@@ -46,10 +48,8 @@ SEASON_YEAR_MAP = {
     8: 2023.0,
     9: 2024.5,
 }
-MAJOR_FINALISTS = ("WiSe", "Huba Buba", "izzzotope", "Transistor", "mafuta")
 HOF_FALLBACK_REASON = "Легендарный ветеран Высшей лиги NST."
-AVATAR_FALLBACK = "https://api.dicebear.com/7.x/bottts/svg?seed={name}&backgroundColor=183c5c"
-SEASON_IN_TEXT = re.compile(r"Season\s*(\d+)", re.I)
+SEASON_IN_TEXT = re.compile(r"Season\s*(\d+)", re.IGNORECASE)
 YEAR_IN_TEXT = re.compile(r"20\d\d")
 
 
@@ -66,27 +66,45 @@ def league_players(player_matches, master_profiles):
 
 
 def career_stats(matches, addon):
-    technical_losses = sum(1 for m in matches if m.get("is_technical") and "ПОРАЖЕНИЕ" in m.get("result", ""))
-    played = len(matches) - technical_losses
+    """Результаты всей истории; голы и игры на ноль — только из счёта голов.
+
+    addon оставлен в контракте, но время победы считаем по той же истории, а не
+    по сезонному подмножеству, которое наполняет старый сборщик addon.
+    """
+    matches = [m for m in matches if is_result(m)]
+    played = [m for m in matches if not is_technical(m)]
+    scored = [m for m in matches if has_goal_score(m)]
     wins = sum(1 for m in matches if m.get("result") in ["ПОБЕДА", "ТП (ПОБЕДА)"])
-    clutch_wins = addon["ot_w"] + addon["pk_w"]
-    clutch_total = clutch_wins + addon["ot_l"] + addon["pk_l"]
+    timing = {f"{kind}_{outcome}": 0 for kind in ("reg", "ot", "pk") for outcome in ("w", "l")}
+    for match in played:
+        result = match.get("result")
+        if result not in ("ПОБЕДА", "ПОРАЖЕНИЕ"):
+            continue
+        kind = "pk" if match.get("pk") else "ot" if match.get("ot") else "reg"
+        timing[f"{kind}_{'w' if result == 'ПОБЕДА' else 'l'}"] += 1
+    clutch_wins = timing["ot_w"] + timing["pk_w"]
+    clutch_total = clutch_wins + timing["ot_l"] + timing["pk_l"]
     return {
         "total": len(matches),
-        "played": played,
+        "played": len(played),
+        "scored": len(scored),
+        "technical_wins": sum(m.get("result") == "ТП (ПОБЕДА)" for m in matches),
+        "technical_losses": sum(m.get("result") == "ТП (ПОРАЖЕНИЕ)" for m in matches),
         "wins": wins,
-        "losses": sum(1 for m in matches if m.get("result") == "ПОРАЖЕНИЕ"),
+        "losses": sum(1 for m in matches if m.get("result") in ("ПОРАЖЕНИЕ", "ТП (ПОРАЖЕНИЕ)")),
         "draws": sum(1 for m in matches if m.get("result") == "НИЧЬЯ"),
-        "goals_for": sum(m.get("score_for", 0) for m in matches if not m.get("is_technical")),
-        "goals_against": sum(m.get("score_against", 0) for m in matches if not m.get("is_technical")),
-        "win_rate": round(wins / played * 100, 1) if played > 0 else 0.0,
-        "clean_sheets": sum(1 for m in matches if m.get("score_against") == 0),
+        "goals_for": sum(m["score_for"] for m in scored),
+        "goals_against": sum(m["score_against"] for m in scored),
+        "win_rate": round(wins / len(matches) * 100, 1) if matches else 0.0,
+        "clean_sheets": sum(clean_sheet(m) for m in matches),
+        "failed_to_score": sum(m["score_for"] == 0 for m in scored),
+        "timing": timing,
         "clutch_wins": clutch_wins,
         "clutch_total": clutch_total,
         "clutch_win_rate": round(clutch_wins / clutch_total * 100, 1) if clutch_total > 0 else 0.0,
-        "ot_matches": addon["ot_w"] + addon["ot_l"],
-        "ot_wins": addon["ot_w"],
-        "ot_losses": addon["ot_l"],
+        "ot_matches": timing["ot_w"] + timing["ot_l"],
+        "ot_wins": timing["ot_w"],
+        "ot_losses": timing["ot_l"],
     }
 
 
@@ -158,12 +176,11 @@ def provisional_profile(name, league, stats, years_inactive, last_season):
         "clean_sheet_pct": 0.0,
         "failed_to_score": 0,
         "failed_to_score_pct": 0.0,
-        # Числа взяты из подиумов сезонов (см. portal/master_tables.TITLES): у mafuta два титула
-        # и три Кубка лиги — Сезона 1 он не выигрывал, победитель той сетки источниками не назван.
-        "premier_titles": 2 if name == "mafuta" else (1 if name == "Transistor" else 0),
-        "cup_titles": 3 if name == "mafuta" else (2 if name == "RVD (МГБ)" else 0),
-        "minor_titles": 0,
-        "major_finals": 1 if name in MAJOR_FINALISTS else 0,
+        # Без подиумов нельзя заключать ни число титулов, ни их отсутствие.
+        "premier_titles": None,
+        "cup_titles": None,
+        "minor_titles": None,
+        "major_finals": None,
         "dominator_score": 100.0,
     }
 
@@ -172,7 +189,7 @@ def apply_status_badges(p, name, is_active, is_hall_of_famer):
     """Значки статуса и Зала славы. Пик не подменяет: рейтинговый путь берёт число движка."""
     if is_hall_of_famer:
         p["is_hall_of_fame"] = True
-        p["hof_reason"] = HOF_REASONS.get(name, HOF_FALLBACK_REASON)
+        p["hof_reason"] = "Редакционная биографическая справка: " + HOF_REASONS.get(name, HOF_FALLBACK_REASON)
         p["status_badge"] = "Зал славы (Легенда)"
         p["status"] = "Зал славы"
     else:
@@ -192,10 +209,24 @@ def apply_career_stats(p, stats, addon, matches):
     p["goals_against"] = stats["goals_against"]
     p["goal_diff"] = stats["goals_for"] - stats["goals_against"]
     p["clean_sheets"] = stats["clean_sheets"]
-    p["reg_wins"] = addon["reg_w"]
-    p["pk_wins"] = addon["pk_w"]
-    p["reg_losses"] = addon["reg_l"]
-    p["pk_losses"] = addon["pk_l"]
+    p["played_matches"] = stats["played"]
+    p["scored_matches"] = stats["scored"]
+    p["technical_wins"] = stats["technical_wins"]
+    p["technical_losses"] = stats["technical_losses"]
+    p["reg_wins"] = stats["timing"]["reg_w"]
+    p["pk_wins"] = stats["timing"]["pk_w"]
+    p["reg_losses"] = stats["timing"]["reg_l"]
+    p["pk_losses"] = stats["timing"]["pk_l"]
+    for field in ("ot_matches", "ot_wins", "ot_losses"):
+        p[field] = stats[field]
+    p["ot_win_rate"] = round(stats["ot_wins"] / stats["ot_matches"] * 100, 1) if stats["ot_matches"] else 0.0
+    scored = stats["scored"]
+    p["gpg"] = round(stats["goals_for"] / scored, 2) if scored else 0.0
+    p["gapg"] = round(stats["goals_against"] / scored, 2) if scored else 0.0
+    p["spectacle_factor"] = round((stats["goals_for"] + stats["goals_against"]) / scored, 2) if scored else 0.0
+    p["clean_sheet_pct"] = round(stats["clean_sheets"] / scored * 100, 1) if scored else 0.0
+    p["failed_to_score"] = stats["failed_to_score"]
+    p["failed_to_score_pct"] = round(stats["failed_to_score"] / scored * 100, 1) if scored else 0.0
     p["clutch_total"] = stats["clutch_total"]
     p["clutch_wins"] = stats["clutch_wins"]
     p["clutch_win_rate"] = stats["clutch_win_rate"]
@@ -212,7 +243,7 @@ def apply_quotes_and_avatar(p, name, quotes_by_player, avatars):
         p["vk_id"] = avatars[name]["vk_id"]
         p["vk_domain"] = avatars[name]["domain"]
     else:
-        p["avatar"] = DEFAULT_AVATARS.get(name, AVATAR_FALLBACK.format(name=name))
+        p["avatar"] = DEFAULT_AVATARS.get(name) or fallback_avatar(name)
         p["vk_name"] = name
         p["vk_id"] = None
         p["vk_domain"] = None

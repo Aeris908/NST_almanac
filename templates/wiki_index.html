@@ -47,7 +47,7 @@
   </header>
 
   <main class="wiki-layout" id="mainContent">
-    <section class="wiki-catalog" id="wiki-search" data-search-url="search-index.json" aria-labelledby="catalog-title">
+    <section class="wiki-catalog" id="wiki-search" data-catalog-url="catalog-index.json" data-search-url="search-index.json" aria-labelledby="catalog-title">
       <div class="wiki-section-heading">
         <p class="wiki-eyebrow">Каталог</p>
         <h2 id="catalog-title">Найти статью</h2>
@@ -68,6 +68,7 @@
         <button class="wiki-button wiki-button-quiet" id="wiki-reset" type="button">Сбросить</button>
       </div>
       <p class="wiki-count" id="wiki-count" role="status" aria-live="polite">В архиве: @@ARTICLE_COUNT@@</p>
+      <button class="wiki-button wiki-button-quiet wiki-retry" id="wiki-retry" type="button" hidden>Повторить загрузку</button>
       <div class="wiki-results" id="wiki-results">
 @@ARTICLE_LIST@@
       </div>

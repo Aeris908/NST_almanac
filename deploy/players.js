@@ -11,6 +11,7 @@
   // когда у дисциплины будет своя страница и реальные матчи.
   const DISCIPLINE_PAGES = {
     soccer: { page: 'soccer.html', label: 'футбол' },
+    basketball: { page: 'acme-basketball.html', label: 'ACME Basketball' },
   };
 
   const state = { disc: 'all', query: '', sort: 'matches' };
@@ -233,7 +234,7 @@
     modal.innerHTML = `<div class="dossier-in" style="--edge:${edge}">
       <button class="dossier-close" id="dossierClose" aria-label="Закрыть">✕</button>
       <div class="dossier-head">
-        <div class="dossier-portrait"><span class="ini">${esc(initials(p.nick))}</span><img src="${esc(p.avatar)}" alt="" onerror="this.style.display='none'"></div>
+        <div class="dossier-portrait"><span class="ini">${esc(initials(p.nick))}</span><img loading="lazy" decoding="async" src="${esc(p.avatar)}" alt="" onerror="this.style.display='none'"></div>
         <div><h2 id="dossierTitle">${esc(p.nick)}</h2><div class="vk">${esc(p.vk_name)}${eloLine}</div><span class="badge">${esc(p.status_badge)}</span></div>
       </div>
       <div class="dossier-sec">Карьера · все дисциплины</div>

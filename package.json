@@ -1,0 +1,12 @@
+{
+  "name": "nst-almanac-checks",
+  "private": true,
+  "description": "Изолированные браузерные проверки статического альманаха",
+  "scripts": {
+    "test:browser": "playwright test --config tests/browser/playwright.config.cjs",
+    "test:ui": "node tests/ui_regressions.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

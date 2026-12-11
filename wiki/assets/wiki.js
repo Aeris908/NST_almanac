@@ -8,7 +8,7 @@ function fold(value) {
 export function filterArticles(items, query, sort = "title") {
   const needle = fold(query).trim();
   const found = items.filter((item) => !needle
-    || fold(`${item.title} ${item.text}`).includes(needle));
+    || fold(`${item.title || ""} ${item.text || ""}`).includes(needle));
   return found.sort((left, right) => {
     if (sort === "updated") {
       return String(right.published_at || "").localeCompare(String(left.published_at || ""));
@@ -29,7 +29,7 @@ function resultCard(document, item) {
 
   const excerpt = document.createElement("p");
   excerpt.className = "wiki-result-excerpt";
-  excerpt.textContent = item.excerpt || item.text.slice(0, 220);
+  excerpt.textContent = item.excerpt || String(item.text || "").slice(0, 220);
 
   const meta = document.createElement("div");
   meta.className = "wiki-result-meta";
@@ -51,8 +51,9 @@ export async function mountWikiSearch(options = {}) {
   const root = options.root;
   if (!root) throw new Error("Не найден блок публичного поиска");
   const document = root.ownerDocument;
-  const location = options.location || window.location;
-  const history = options.history || window.history;
+  const view = document.defaultView || globalThis.window;
+  const location = options.location || view.location;
+  const history = options.history || view.history;
   const fetcher = options.fetch || globalThis.fetch?.bind(globalThis);
   const input = root.querySelector("#wiki-query");
   const sort = root.querySelector("#wiki-sort");
@@ -61,13 +62,33 @@ export async function mountWikiSearch(options = {}) {
   const results = root.querySelector("#wiki-results");
   const empty = root.querySelector("#wiki-empty");
   const more = root.querySelector("#wiki-more");
+  const retry = root.querySelector("#wiki-retry");
   if (!fetcher) throw new Error("Браузер не поддерживает загрузку поискового индекса");
 
-  let articles = [];
+  const loaded = new Map();
+  const pending = new Map();
   let visible = PAGE_SIZE;
-  let ready = false;
+  let version = 0;
   let destroyed = false;
   const controller = new AbortController();
+
+  function load(kind) {
+    if (loaded.has(kind)) return Promise.resolve(loaded.get(kind));
+    if (pending.has(kind)) return pending.get(kind);
+    const url = kind === "search" ? root.dataset.searchUrl : root.dataset.catalogUrl;
+    const request = (async () => {
+      const response = await fetcher(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const items = await response.json();
+      if (!Array.isArray(items)) throw new Error("Индекс вики должен быть списком");
+      const safe = items.filter((item) => item && typeof item.title === "string"
+        && typeof item.url === "string" && ARTICLE_URL.test(item.url));
+      loaded.set(kind, safe);
+      return safe;
+    })().finally(() => pending.delete(kind));
+    pending.set(kind, request);
+    return request;
+  }
 
   function syncUrl() {
     const url = new URL(location.href);
@@ -77,10 +98,8 @@ export async function mountWikiSearch(options = {}) {
     history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
-  function render() {
-    if (!ready) return;
-    const filtered = filterArticles(articles, input.value, sort.value)
-      .filter((item) => ARTICLE_URL.test(item.url));
+  function render(articles, query, sorting) {
+    const filtered = filterArticles(articles, query, sorting);
     const shown = filtered.slice(0, visible);
     const fragment = document.createDocumentFragment();
     for (const item of shown) fragment.append(resultCard(document, item));
@@ -88,54 +107,66 @@ export async function mountWikiSearch(options = {}) {
     count.textContent = `Найдено: ${filtered.length}`;
     empty.hidden = filtered.length !== 0;
     more.hidden = visible >= filtered.length;
+    more.disabled = false;
     more.textContent = `Показать ещё`;
   }
 
-  function update() {
-    if (!ready) return;
-    visible = PAGE_SIZE;
-    syncUrl();
-    render();
+  async function update({ sync = false, resetPage = true } = {}) {
+    if (destroyed) return;
+    if (resetPage) visible = PAGE_SIZE;
+    if (sync) syncUrl();
+    const current = ++version;
+    const query = input.value;
+    const sorting = sort.value;
+    const kind = query.trim() ? "search" : "catalog";
+    retry.hidden = true;
+    more.disabled = true;
+    root.setAttribute("aria-busy", "true");
+    count.textContent = kind === "search" ? "Загрузка полнотекстового поиска…" : "Загрузка каталога…";
+    try {
+      const articles = await load(kind);
+      // Старый запрос не меняет список после нового ввода, сброса или ухода со страницы.
+      if (destroyed || current !== version) return;
+      render(articles, query, sorting);
+    } catch (error) {
+      if (destroyed || current !== version || error.name === "AbortError") return;
+      count.textContent = kind === "search"
+        ? "Не удалось загрузить полнотекстовый поиск. Показан предыдущий список."
+        : "Не удалось загрузить каталог. Показана версия страницы.";
+      retry.hidden = false;
+      more.hidden = true;
+      empty.hidden = true;
+    } finally {
+      if (!destroyed && current === version) root.setAttribute("aria-busy", "false");
+    }
   }
 
-  const onInput = () => update();
-  const onSort = () => update();
+  const onInput = () => update({ sync: true });
+  const onSort = () => update({ sync: true });
   const onReset = () => {
     input.value = "";
     sort.value = "title";
-    update();
+    return update({ sync: true });
   };
   const onMore = () => {
-    if (!ready) return;
+    if (more.disabled) return;
     visible += PAGE_SIZE;
-    render();
+    return update({ resetPage: false });
+  };
+  const onRetry = () => update({ resetPage: false });
+  const onPopstate = () => {
+    input.value = new URL(location.href).searchParams.get("q") || "";
+    return update();
   };
   input.addEventListener("input", onInput);
   sort.addEventListener("change", onSort);
   reset.addEventListener("click", onReset);
   more.addEventListener("click", onMore);
+  retry.addEventListener("click", onRetry);
+  view?.addEventListener("popstate", onPopstate);
 
   input.value = new URL(location.href).searchParams.get("q") || "";
-  root.setAttribute("aria-busy", "true");
-  try {
-    const response = await fetcher(root.dataset.searchUrl, { signal: controller.signal });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const loaded = await response.json();
-    if (!Array.isArray(loaded)) throw new Error("Поисковый индекс должен быть списком");
-    if (destroyed) return { destroy() {} };
-    articles = loaded;
-    ready = true;
-    root.setAttribute("aria-busy", "false");
-    render();
-  } catch (error) {
-    if (destroyed || error.name === "AbortError") return { destroy() {} };
-    root.setAttribute("aria-busy", "false");
-    input.disabled = true;
-    sort.disabled = true;
-    reset.disabled = true;
-    more.disabled = true;
-    count.textContent = "Не удалось обновить поиск. Показана версия страницы.";
-  }
+  await update();
 
   return {
     destroy() {
@@ -145,6 +176,8 @@ export async function mountWikiSearch(options = {}) {
       sort.removeEventListener("change", onSort);
       reset.removeEventListener("click", onReset);
       more.removeEventListener("click", onMore);
+      retry.removeEventListener("click", onRetry);
+      view?.removeEventListener("popstate", onPopstate);
     },
   };
 }

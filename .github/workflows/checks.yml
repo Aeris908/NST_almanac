@@ -1,0 +1,82 @@
+name: Проверки без публикации
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: Python и клиентская логика (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      NST_RUN_LIVE_TESTS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Зависимости проверок
+        run: python -m pip install -r requirements.txt pytest==8.4.2
+      - name: Locked DOM-зависимости без install-скриптов
+        run: npm --prefix wiki/admin ci --ignore-scripts --no-audit --no-fund
+      - name: Рабочая БД физически отсутствует
+        run: python -c "from pathlib import Path; assert not Path('data/nst.db').exists()"
+      - name: Две независимые БД, валидатор и offline-защита
+        run: python -B tests/run_offline.py --script tests/fixture_db.py
+      - name: Полный набор без внешней БД и секретов
+        run: python -B tests/run_offline.py -ra --junitxml=scratch/offline-tests.xml
+      - name: Клиентская маршрутизация
+        run: node tests/ui_regressions.cjs
+      - name: Результаты Python
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-${{ matrix.os }}
+          path: scratch/offline-tests.xml
+          if-no-files-found: ignore
+
+  browser:
+    name: Статический архив в Chromium
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      NST_RUN_LIVE_TESTS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Зависимости проверок
+        run: |
+          python -m pip install -r requirements.txt
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: Сценарии архива и отказа чанка
+        run: npm run test:browser
+      - name: Отчёты, трассы и скриншоты отказов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-results
+          path: |
+            scratch/browser-results.xml
+            scratch/browser-results/
+          if-no-files-found: ignore
