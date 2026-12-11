@@ -24,7 +24,7 @@ SITE_URL = "https://nekketsu.site"
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 HEADING = re.compile(r"<h([2-6])(\s[^>]*)?>(.*?)</h\1>", re.S)
 MANIFEST_NAME = ".nst-wiki-manifest.json"
-MANAGED_FILE = re.compile(r"(?:index|[a-z0-9]+(?:-[a-z0-9]+)*)\.html|search-index\.json|sitemap\.xml")
+MANAGED_FILE = re.compile(r"(?:index|[a-z0-9]+(?:-[a-z0-9]+)*)\.html|(?:catalog|search)-index\.json|sitemap\.xml")
 MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня",
           "июля", "августа", "сентября", "октября", "ноября", "декабря")
 
@@ -183,13 +183,25 @@ def _article_page(article):
     })
 
 
-def _search_index(articles):
-    items = [{
+def _catalog_items(articles):
+    """Метаданные карточек без полного текста статей."""
+    return [{
         "slug": article["slug"], "title": article["title"],
         "url": f"/wiki/{article['slug']}.html", "excerpt": article["excerpt"],
-        "text": article["text"], "published_at": article["published_at"],
+        "published_at": article["published_at"],
         "revision": article["revision"], "hash": article["hash"],
     } for article in articles]
+
+
+def _catalog_index(articles):
+    return json.dumps(_catalog_items(articles), ensure_ascii=False,
+                      sort_keys=True, separators=(",", ":")) + "\n"
+
+
+def _search_index(articles):
+    """Прежний полнотекстовый формат загружается только при поиске."""
+    items = [{**item, "text": article["text"]}
+             for item, article in zip(_catalog_items(articles), articles)]
     return json.dumps(items, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
 
 
@@ -263,6 +275,7 @@ def main(db_path=DB_PATH, output_dir=OUTPUT_DIR):
     pages.update({f"{article['slug']}.html": _article_page(article) for article in articles})
     files = {
         **pages,
+        "catalog-index.json": _catalog_index(articles),
         "search-index.json": _search_index(articles),
         "sitemap.xml": _sitemap(articles),
     }

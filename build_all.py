@@ -49,7 +49,7 @@ WIKI_MANIFEST = ".nst-wiki-manifest.json"
 ADMIN_MANIFEST = ".nst-wiki-admin-manifest.json"
 WIKI_ASSETS = ("assets/wiki.js", "assets/wiki.css")
 WIKI_FILE = re.compile(
-    r"(?:index|[a-z0-9]+(?:-[a-z0-9]+)*)\.html|search-index\.json|sitemap\.xml|assets/[A-Za-z0-9._-]+")
+    r"(?:index|[a-z0-9]+(?:-[a-z0-9]+)*)\.html|(?:catalog|search)-index\.json|sitemap\.xml|assets/[A-Za-z0-9._-]+")
 ADMIN_FILE = re.compile(r"index\.html|assets/[A-Za-z0-9._-]+")
 
 
