@@ -60,3 +60,20 @@ def connect(path=None):
     con = sqlite3.connect(target)
     con.create_function("fold", 1, fold, deterministic=True)
     return con
+
+
+def connect_sqlite_readonly(path):
+    """Существующий SQLite-файл для snapshot/статических читателей, без hosted fallback."""
+    if is_pg(path):
+        raise ValueError("Для защищённого SQLite-чтения нужен локальный файл")
+    target = Path(path).resolve(strict=True)
+    if not target.is_file():
+        raise ValueError("Источник защищённого чтения должен быть файлом SQLite")
+    con = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)
+    try:
+        con.create_function("fold", 1, fold, deterministic=True)
+        con.execute("pragma query_only=on")
+    except BaseException:
+        con.close()
+        raise
+    return con
