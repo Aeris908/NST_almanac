@@ -82,11 +82,11 @@ Preflight `OPTIONS` не требует token:
 | Метод и путь | Вход | Ответ | Ошибки/особенности |
 |---|---|---|---|
 | `GET /api/state` | Нет | `{ok, revision, publication_revision, matches, visible, manual, corrections_live, queue}` | 401, 403, 404 |
-| `GET /api/log?limit=20` | `limit` | `{ok, entries, operations}` | entries 1–200; operations 1–20; нечисловое значение локально может оборвать соединение |
-| `GET /api/queue[?task_id=id]` | Необязательный ID | `{ok, tasks}` | Только `conflict`; нечисловой ID локально не обёрнут |
+| `GET /api/log?limit=20` | `limit` | `{ok, entries, operations}` | entries 1–200; operations 1–20; нечисловой limit → JSON 400 |
+| `GET /api/queue[?task_id=id]` | Необязательный ID | `{ok, tasks}` | Только `conflict`; нечисловой ID → JSON 400 |
 | `GET /api/containers` | Нет | `{ok, docs, seasons, disciplines}` | 401/403 |
-| `GET /api/doc?doc_key=...` | Ключ документа | `{ok, doc}` | Нет документа → `EditError`; локальный GET не превращает его в 400 |
-| `GET /api/players?q=&limit=30` | Поиск, limit 1–200 | `{ok, players}` | Нечисловой limit может дать локальную необработанную ошибку |
+| `GET /api/doc?doc_key=...` | Ключ документа | `{ok, doc}` | Нет документа → JSON 404 |
+| `GET /api/players?q=&limit=30` | Поиск, limit 1–200 | `{ok, players}` | Нечисловой limit → JSON 400 |
 | `GET /api/search` | `season`, `tournament`, `tour`, `player`, `include_hidden` | `{ok, total, shown, fetched, collapsed, rows, seasons, tournaments}` | `include_hidden` принимает `1/true/yes` |
 | `GET /api/publish` | Нет | `{ok, requests, corrections_live}` | На PostgreSQL статически вероятен SQLite-specific сбой |
 | `POST /api/locate` | `{a,b,season?,tour?,score?,include_hidden?}` | `{ok, candidates}` | `p1/p2` как aliases для `a/b` |
@@ -147,7 +147,10 @@ emoji/парные суррогаты и конечные JSON-числа ост
 - `KeyError`, `TypeError`, `ValueError` → 400 «непонятный запрос»;
 - прочее → 500 «сервер не справился».
 
-Локальные GET матчевых endpoints не имеют общего try/except. Wiki GET уже обёрнут собственным guard и возвращает JSON 400/500. Vercel `_guarded()` превращает необработанные ошибки в JSON 500. Ошибки разбора тела после этой HTTP-правки возвращаются с CORS разрешённого Origin.
+Локальные GET имеют общий guard: `EditError` для матчевых читателей → 404,
+ошибки параметров → 400, неожиданные сбои → 500. Wiki GET сохраняет собственный
+контракт `EditError` → 400. Hosted-наследник использует тот же `serve.Handler`,
+включая ошибки framing/JSON, а не отдельную копию валидации.
 
 ## Wiki: ревизии и optimistic locking
 
@@ -368,9 +371,10 @@ API отдаёт только `conflict`. Задача содержит row, lin
 | Неверная конфигурация CORS allowlist | `serve.py` `_origin()` | Динамический Vercel preview нужно явно перечислить в `NST_EDITOR_ORIGINS`; near-miss origins уже отклоняются |
 | Общий identity | `editor_name()` | Невозможно различить нескольких лороведов в журнале |
 | Необязательный `expect` | Клиент может не передать ревизию | Без `expect` проверка устаревшего намерения не выполняется |
-| Ошибки локальных не-wiki GET без JSON | нет общего guard | Обрыв вместо внятного 400/500; wiki GET уже защищён |
 | SQLite-only publish | `db/publish.py` | Hosted endpoint может упасть |
 | Live PostgreSQL не проверен | Табличные блокировки/снимки и restore проверены офлайн | Настоящий PG требует отдельной тестовой среды |
 | Смешанный `match_id` response | document IDs используют тот же response field | Клиент может привязать unrelated match к document operation |
 
-Эти риски подтверждены статическим чтением кода. Они не означают, что эксплуатация уже произошла.
+Ограничения установлены по текущему коду и границам проверок; они не означают,
+что эксплуатация уже произошла. Исходный GET guard и новая атомарность не входят
+в отдельный адресный HTTP-кандидат задачи №2 автоматически.

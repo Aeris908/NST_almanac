@@ -191,6 +191,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(403, {"ok": False, "error": "источник запроса не разрешён"})
         if not self._authorized():
             return self._reply(401, {"ok": False, "error": "нужен токен редактора"}, origin=origin)
+
+        try:
+            return self._dispatch_get(path, origin)
+        except edit.EditError as error:
+            return self._reply(404, {"ok": False, "error": str(error)}, origin=origin)
+        except (KeyError, TypeError, ValueError) as error:
+            return self._reply(400, {"ok": False, "error": f"непонятный запрос: {error}"},
+                               origin=origin)
+        except Exception as error:  # noqa: BLE001 — ошибка чтения тоже должна вернуть JSON
+            sys.stderr.write(f"500 {path}: {type(error).__name__}: {error}\n")
+            return self._reply(500, {"ok": False, "error": f"сервер не справился: {error}"},
+                               origin=origin)
+
+    def _dispatch_get(self, path, origin):
         if path == "/api/state":
             return self._reply(200, {"ok": True, **api.state()}, origin=origin)
         if path == "/api/log":
@@ -199,8 +213,9 @@ class Handler(BaseHTTPRequestHandler):
                                      "operations": api.journal_operations(max(1, min(limit, 20)))},
                                origin=origin)
         if path == "/api/queue":
-            asked=(parse_qs(urlparse(self.path).query).get('task_id') or [''])[0]
-            return self._reply(200, {"ok": True, "tasks": api.queue(task_id=int(asked)) if asked else api.queue()}, origin=origin)
+            asked = (parse_qs(urlparse(self.path).query).get("task_id") or [""])[0]
+            return self._reply(200, {"ok": True, "tasks": api.queue(task_id=int(asked)) if asked else api.queue()},
+                               origin=origin)
         if path == "/api/containers":
             return self._reply(200, {"ok": True, **api.containers()}, origin=origin)
         if path == "/api/doc":
@@ -208,8 +223,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(200, {"ok": True, "doc": api.doc_frame(key)}, origin=origin)
         if path == "/api/players":
             found = (parse_qs(urlparse(self.path).query).get("q") or [""])[0]
-            count=(parse_qs(urlparse(self.path).query).get('limit') or ['30'])[0]
-            return self._reply(200, {"ok": True, "players": api.players(found,limit=max(1,min(int(count),200)))}, origin=origin)
+            count = (parse_qs(urlparse(self.path).query).get("limit") or ["30"])[0]
+            return self._reply(200, {"ok": True, "players": api.players(found, limit=max(1, min(int(count), 200)))},
+                               origin=origin)
         if path == "/api/search":
             asked = parse_qs(urlparse(self.path).query)
             word = {name: (asked.get(name) or [""])[0] for name in

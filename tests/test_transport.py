@@ -148,9 +148,33 @@ def test_journal_matches_the_local_server():
     assert len(matches("GET", "/api/log?limit=5")[0]["body"]["entries"]) <= 5
 
 
-def test_players_with_empty_query_matches_the_local_server():
-    answer, _ = matches("GET", "/api/players?q=")
-    assert answer["statusCode"] == 200 and answer["body"]["players"]
+def test_bad_get_query_parameters_return_json_400():
+    for path in ("/api/log?limit=не-число", "/api/log?limit=1.5",
+                 "/api/players?limit=не-число", "/api/players?limit=1.5",
+                 "/api/queue?task_id=не-число", "/api/queue?task_id=1.5"):
+        answer, _ = matches("GET", path)
+        assert answer["statusCode"] == 400, path
+        assert answer["body"]["ok"] is False
+        assert "непонятный запрос" in answer["body"]["error"]
+
+
+def test_missing_document_frame_returns_json_404():
+    answer, _ = matches("GET", "/api/doc?doc_key=missing-document")
+    assert answer["statusCode"] == 404
+    assert answer["body"]["ok"] is False
+    assert "турнира" in answer["body"]["error"].lower()
+
+
+def test_internal_failure_on_local_get_returns_json_500(monkeypatch):
+    """Локальный сервер и функция возвращают JSON при сбое обработчика чтения."""
+    def explode(*args, **kwargs):
+        raise RuntimeError("проверка чтения")
+
+    monkeypatch.setattr(serve.api, "state", explode, raising=False)
+    answer, _ = matches("GET", "/api/state")
+    assert answer["statusCode"] == 500
+    assert answer["body"]["ok"] is False
+    assert "сервер не справился" in answer["body"]["error"]
 
 
 def test_queue_and_containers_match_the_local_server():
@@ -165,18 +189,18 @@ def test_document_frame_matches_the_local_server(find):
     assert answer["statusCode"] == 200 and answer["body"]["doc"]
 
 
-def test_internal_failure_answered_with_json_500_like_the_local_server(monkeypatch):
-    """`db/serve.py` защищён от аварии внутри ручки только на записи: на сбое чтения локальный
-    сервер рвёт соединение молча, а панель обязана увидеть текст, поэтому функция доотвечает сама."""
+def test_internal_failure_on_get_returns_json_500(monkeypatch):
+    """Оба HTTP-обработчика возвращают JSON при сбое обработчика чтения."""
     def explode(*args, **kwargs):
-        raise RuntimeError("проверка отказа")
+        raise RuntimeError("проверка чтения")
 
     monkeypatch.setattr(serve.api, "state", explode, raising=False)
-    with pytest.raises(RuntimeError):
-        served("GET", "/api/state")
-    answer = function("GET", "/api/state")
-    assert answer["statusCode"] == 500 and answer["body"]["ok"] is False
-    assert "проверка отказа" in answer["body"]["error"]
+    local = served("GET", "/api/state")
+    deployed = function("GET", "/api/state")
+    for answer in (local, deployed):
+        assert answer["statusCode"] == 500
+        assert answer["body"]["ok"] is False
+        assert "проверка чтения" in answer["body"]["error"]
 
 
 def test_failure_during_a_write_refused_with_the_same_text(monkeypatch):
