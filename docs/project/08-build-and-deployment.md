@@ -1,12 +1,17 @@
 # 08. Сборка и развёртывание
 
 > Актуальная инструкция для публичного сайта — [сборка и выкладка на VPS](13-vps-build-and-release.md). Разделы о Vercel ниже описывают прежнюю схему.
+>
+> **Текущая реализация проверена 2026-12-11:** `build_all.py` готовит страницы в
+> изолированной рабочей копии и может сохранить `.deploy-ready-*` без изменения
+> `deploy/`. Подробности и точные ключи — в разделе 13. Старая карта шагов ниже
+> сохранена для исторического контекста и не описывает новый порядок сборки.
 
 ## Требования
 
 - Python с `requests` и `psycopg[binary]` из `requirements.txt`;
 - Git Bash/cmd для Windows-обёрток;
-- локальная `data/nst.db` для `--from-store`, preview PostgreSQL и работы редактора;
+- согласованный SQLite-срез для генерации страниц; PG-preview редактора использует снимок PostgreSQL и не требует локальной SQLite;
 - PostgreSQL URL для hosted editing/sync;
 - Vercel project с environment variables;
 - `uv` в Vercel build environment;
@@ -38,7 +43,7 @@ build.bat
 
 Перед любой pull/push сделать отдельную резервную копию **того среза, который будет заменён**.
 
-## Пайплайн `build_all.py`
+## Прежний пайплайн `build_all.py` (историческая карта)
 
 | Шаг | Скрипт | Результат |
 |---:|---|---|
@@ -58,11 +63,14 @@ build.bat
 | 14 | `build_wiki.py` | Публичная вики, search index, sitemap и manifest |
 | 15 | `copy_to_deploy()` | Копия страниц/assets/audio/site-data/wiki/admin в `deploy/` |
 
-Любой шаг запускается с `check=True`; ошибка останавливает сборку. После генерации копируются пять страниц, JS/CSS, аудио, `site-data/`, публичная вики и production-админка.
+Историческая таблица выше описывает ранний порядок. Текущий список генераторов
+включает также ACME-архив и дополнительные страницы поиска, профилей игроков и
+хронологии; выводы о корневых побочных эффектах и числе шагов сверяйте с
+`build_all.py` и разделом 13.
 
 ## Публичная вики и manifest-aware deploy
 
-`build_wiki.py` выбирает последнюю опубликованную ревизию каждой статьи и создаёт `wiki/index.html`, `wiki/<slug>.html`, `wiki/search-index.json`, `wiki/sitemap.xml` и `.nst-wiki-manifest.json`.
+`build_wiki.py` выбирает последнюю опубликованную ревизию каждой статьи и создаёт `wiki/index.html`, `wiki/<slug>.html`, лёгкий `wiki/catalog-index.json`, загружаемый при поиске `wiki/search-index.json`, `wiki/sitemap.xml` и `.nst-wiki-manifest.json`.
 
 Генерация и deploy-копирование используют общий `portal/file_publish.py`:
 
@@ -74,11 +82,14 @@ build.bat
 - manifest записывается последним;
 - перед заменой сохраняется backup managed-файлов; ошибка замены, stale cleanup или manifest replace откатывает файлы, созданные каталоги и manifest к прежнему состоянию.
 
-`copy_to_deploy()` использует `.nst-wiki-manifest.json` и `.nst-wiki-admin-manifest.json`: проверяет владение файлами, копирует через staging и очищает только собственные stale-файлы. Публичная вики получает HTML/search/sitemap и ровно два production assets — `assets/wiki.js` и `assets/wiki.css`; оба входят в source set и итоговый manifest. Админка — только `index.html` и compiled `assets`, без `src`, тестов, `node_modules`, package files и Vite config.
+`copy_to_deploy()` использует `.nst-wiki-manifest.json` и `.nst-wiki-admin-manifest.json`: проверяет владение файлами, копирует через staging и очищает только собственные stale-файлы. Публичная вики получает HTML, catalog/search indexes, sitemap и ровно два production assets — `assets/wiki.js` и `assets/wiki.css`; оба входят в source set и итоговый manifest. Админка — только `index.html` и compiled `assets`, без `src`, тестов, `node_modules`, package files и Vite config.
 
 ## `--from-store`
 
-Пропускает только `db/build_db.py`, `db/import_stores.py`, `db/import_live.py` и связанный hosted pull. Всё ещё выполняются:
+Пропускает пересоздание таблиц из импортных носителей и работает на согласованном
+снимке выбранной SQLite-базы. Текущая реализация готовит комплект в отдельной
+рабочей копии; обычная команда может переключить целевой bundle, а
+`--prepare-only` только сохраняет его. Всё ещё выполняются:
 
 - audio scan;
 - Elo review queue generation;
@@ -87,7 +98,10 @@ build.bat
 - все страницы и публичную вики;
 - manifest-aware deploy copy.
 
-Режим нужен, чтобы сохранить ручной срез лороведа. Он **не read-only**: очереди, аудиоманифесты, JSON и страницы меняются. Без SQLite-базы команда отказывается работать.
+Режим нужен, чтобы сохранить ручной срез лороведа. Генераторы работают в
+изолированной копии, поэтому исходные SQLite и корневые generated-файлы не
+перезаписываются; публикация целевого каталога остаётся отдельным действием.
+Без выбранного SQLite-среза команда отказывается работать.
 
 ## Переменные окружения
 
@@ -147,20 +161,25 @@ SQLite на Vercel доступен только на чтение по замы
 
 ## SQLite ↔ PostgreSQL
 
-`db/sync.py` переносит 16 таблиц в порядке:
+`db/sync.py` переносит 19 таблиц в порядке схемы проекта, включая standings и
+wiki-таблицы. Точный перечень см. в `db/schema.sql`:
 
 ```text
 disciplines, tournaments, stages, series, tournament_docs,
 players, player_aliases, matches, match_sides, side_players,
 match_links, incoming, corrections, publish_requests,
-wiki_articles, wiki_revisions
+wiki_articles, wiki_revisions, standings, standing_rows,
+standing_row_players
 ```
 
 Перед PostgreSQL `TRUNCATE` выполняется preflight полной локальной схемы относительно `db/schema.sql`; несовпадение таблицы, колонки или порядка колонок останавливает `push` до открытия PostgreSQL. На 2026-11-28 локальный wiki-срез в PostgreSQL не синхронизирован, Vercel не задеплоен, live PostgreSQL tests не запускались.
 
 ### `status`
 
-Сравнивает количества строк. Равенство не доказывает равенство содержимого, версий, FK-графа или provenance.
+Сравнивает версионированные содержательные SHA-256 таблиц, нормализуя значения
+и порядок строк. Количества остаются справочными; расхождение содержимого
+обнаруживается при равном числе строк. `push` и `pull` остаются полной заменой,
+это не merge.
 
 ### `push`
 
