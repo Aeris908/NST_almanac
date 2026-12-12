@@ -68,7 +68,7 @@ def build_fixture(path):
         close_early = close_early_mirrors.main
         # Явный путь важен и при второй сборке в том же процессе: прежние параметры уже захвачены.
         with ExitStack() as stack:
-            stack.enter_context(patch.object(import_stores.dataset, "load", lambda: load(path)))
+            stack.enter_context(patch.object(import_stores.dataset, "load", lambda **options: load(path, **options)))
             stack.enter_context(patch.object(close_sportcup_pairs, "DB_PATH", path))
             stack.enter_context(patch.object(close_cup_pairs, "main", lambda: close_cup(path)))
             stack.enter_context(patch.object(close_early_mirrors, "main", lambda: close_early(path)))

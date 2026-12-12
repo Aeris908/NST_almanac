@@ -91,25 +91,20 @@ def test_series_preserve_ordered_legs_and_only_recorded_winner():
     assert quarter["tournament_id"] == archive["tournaments"][0]["id"]
 
 
-def test_bracket_detects_complete_progression_and_connects_winners():
+def test_bracket_preserves_rounds_without_inferring_winner_progression():
     data = complete_carrier()
     data["matches"] = [row for row in data["matches"] if row["ref"] != "regular"
                        and row.get("series_ref") not in ("s1", "f1")]
     data["matches"].extend(series("f1", "ACME Cup", "Финал", "A", "C", (2, 0), [(95, 85), (96, 86)]))
     bracket = build_archive(data)["tournaments"][0]["brackets"][0]
-    assert bracket["mode"] == "tree"
     assert [row["name"] for row in bracket["rounds"]] == ["1/4 финала", "Финал"]
-    assert bracket["links"] == [
-        {"from": "q1", "to": "f1", "side": 0},
-        {"from": "q2", "to": "f1", "side": 1},
-    ]
+    assert bracket["edges"] == []
 
 
 def test_bracket_falls_back_to_series_when_progression_is_incomplete():
     bracket = build_archive(complete_carrier())["tournaments"][0]["brackets"][0]
-    assert bracket["mode"] == "list"
-    assert bracket["links"] == []
-    assert "не полностью" in bracket["note"]
+    assert bracket["edges"] == []
+    assert {ref for round_ in bracket["rounds"] for ref in round_["series"]} == {"q1", "q2", "s1", "f1"}
 
 
 def test_player_dossiers_keep_aliases_unknown_identity_and_match_history():
@@ -162,24 +157,20 @@ def test_bracket_and_rivals_do_not_merge_case_distinct_source_names():
     data["matches"].extend(series("f1", "ACME Cup", "Финал", "a", "C", (2, 0), [(95, 85), (96, 86)]))
     data["matches"].append(game("case", "ACME Cup", "Season 1", "Регулярный сезон", [["A"], ["a"]], (70, 60)))
     archive = build_archive(data)
-    assert archive["tournaments"][0]["brackets"][0]["mode"] == "list"
+    assert archive["tournaments"][0]["brackets"][0]["edges"] == []
     alpha = next(row for row in archive["players"] if row["player"] == "A")
     lower = next(row for row in archive["players"] if row["player"] == "a")
     assert next(row for row in alpha["rivals"] if row["player"] == "a")["matches"] == 1
     assert next(row for row in lower["rivals"] if row["player"] == "A")["matches"] == 1
 
 
-def test_bracket_uses_only_confirmed_aliases_for_progression():
+def test_bracket_does_not_infer_edges_from_confirmed_aliases():
     data = complete_carrier()
     data["matches"] = [row for row in data["matches"] if row.get("series_ref") not in ("s1", "f1")]
     data["matches"].extend(series("f1", "ACME Cup", "Финал", "a", "C", (2, 0), [(95, 85), (96, 86)]))
     data["player_aliases"] = {"Alpha": ["A", "a"]}
     bracket = build_archive(data)["tournaments"][0]["brackets"][0]
-    assert bracket["mode"] == "tree"
-    assert bracket["links"] == [
-        {"from": "q1", "to": "f1", "side": 0},
-        {"from": "q2", "to": "f1", "side": 1},
-    ]
+    assert bracket["edges"] == []
 
 
 def test_source_block_reconstructs_series_and_normalizes_alternating_sides():
@@ -260,8 +251,21 @@ def test_real_carrier_builds_all_tournaments_matches_and_player_cards():
                 if not game.get("review") and acme_archive._is_playoff(game.get("stage"))}
     assert len(covered) == len(set(covered)) == len(playoffs)
     assert set(covered) == playoffs
-    assert sum(bracket["mode"] == "tree" for tournament in archive["tournaments"]
-               for bracket in tournament["brackets"]) == 3
+    series_by_ref = {row["ref"]: row for row in archive["series"]}
+    locators = {game["ref"]: game["source_locator"] for game in carrier["matches"]}
+    def locator(ref):
+        return locators[series_by_ref[ref]["match_refs"][0]]
+    edges = {(locator(edge["from"]), locator(edge["to"]), edge["side"])
+             for tournament in archive["tournaments"] for bracket in tournament["brackets"]
+             for edge in bracket["edges"]}
+    assert edges == {
+        ("topic-33381890#post5105", "topic-33381890#post5106", 0),
+        ("topic-33381890#post4930", "topic-33381890#post5106", 1),
+        ("topic-49760776#post29710", "topic-49760776#post29728", 0),
+        ("topic-49760776#post29691", "topic-49760776#post29728", 1),
+        ("topic-40367869#post20386", "topic-40367869#post20598", 0),
+        ("topic-40367869#post20424", "topic-40367869#post20598", 1),
+    }
     wiki_series = [row for row in archive["series"] if row["source_type"] == "series"
                    and source_page_for_series(row, carrier).endswith(".html")]
     assert wiki_series and all(row["aggregate"] is None for row in wiki_series)
@@ -280,3 +284,12 @@ def test_real_carrier_builds_all_tournaments_matches_and_player_cards():
 def source_page_for_series(row, carrier):
     match = next(game for game in carrier["matches"] if game["ref"] == row["match_refs"][0])
     return match.get("source_page") or ""
+
+
+def test_removing_one_protocol_only_removes_its_reviewed_edge():
+    carrier = json.loads((ROOT / "data/acme_basketball.json").read_text(encoding="utf-8"))
+    carrier["matches"] = [game for game in carrier["matches"]
+                          if game["source_locator"] != "topic-33381890#post4930"]
+    cup = next(row for row in build_archive(carrier)["tournaments"] if row["name"] == "Two Bunnies, One Cup")
+    assert len(cup["brackets"][0]["edges"]) == 1
+    assert cup["brackets"][0]["edges"][0]["side"] == 0

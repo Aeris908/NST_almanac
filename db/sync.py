@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from db import pg, store
+from db import acme_events, pg, store
 from db.content_fingerprint import database_fingerprint
 from portal.env_file import secret
 
@@ -65,6 +65,9 @@ IDENTITY_TABLES = (
     "wiki_articles",
     "wiki_revisions",
 )
+
+# Журнал имеет серверную схему без id; её нельзя выдумывать в canonical DDL/init.
+OPTIONAL_TABLES = (acme_events.TABLE,)
 
 
 def get_pg_url(url=None):
@@ -118,6 +121,25 @@ def _check_local_schema(con):
     return expected
 
 
+def _check_catalog(actual, expected, label):
+    """Обязательны все canonical-таблицы; разрешено только именованное расширение."""
+    missing = set(expected) - set(actual)
+    extra = set(actual) - set(expected) - set(OPTIONAL_TABLES)
+    problems = []
+    if missing:
+        problems.append("нет таблиц " + ", ".join(sorted(missing)))
+    if extra:
+        problems.append("неизвестные таблицы " + ", ".join(sorted(extra)))
+    for table in set(expected) & set(actual):
+        columns = [name for name, _ in actual[table]]
+        if set(columns) != set(expected[table]) or len(columns) != len(expected[table]):
+            problems.append(f"{table}: несовпадающие колонки")
+    if problems:
+        raise ValueError(f"Несовместимая схема {label}: " + "; ".join(problems))
+    if acme_events.TABLE in actual:
+        acme_events.check_columns(actual[acme_events.TABLE])
+
+
 def push(sqlite_path=None, pg_url=None):
     """Переносит весь срез данных из SQLite в Postgres."""
     url = get_pg_url(pg_url)
@@ -127,18 +149,25 @@ def push(sqlite_path=None, pg_url=None):
     with contextlib.closing(store.connect(target)) as sqlite_con:
         expected = _check_local_schema(sqlite_con)
         sqlite_con.execute("BEGIN")  # все таблицы читаются из одного среза
+        local_columns = acme_events.table_columns(sqlite_con)
+        _check_catalog(local_columns, expected, "SQLite")
         with psycopg.connect(url) as pg_con:
+            remote_columns = acme_events.table_columns(pg_con)
+            _check_catalog(remote_columns, expected, "Postgres")
+            if (acme_events.TABLE in local_columns) != (acme_events.TABLE in remote_columns):
+                raise ValueError("acme_editor_events есть только с одной стороны; push остановлен до очистки")
+            tables = (*TABLES_ORDER, *(table for table in OPTIONAL_TABLES if table in remote_columns))
             # 1. Очистка таблиц в Postgres в безопасном режиме
             with pg_con.cursor() as cur:
                 # Снимаем циклические внешние ключи на время массовой заливки
                 cur.execute("ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_duplicate_of_fkey;")
                 cur.execute("ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_hidden_by_fkey;")
-                tables_list = ", ".join(f'"{t}"' for t in TABLES_ORDER)
+                tables_list = ", ".join(f'"{t}"' for t in tables)
                 cur.execute(f"TRUNCATE TABLE {tables_list} CASCADE;")
             # 2. Перенос данных по каждой таблице
             total_rows = 0
-            for table in TABLES_ORDER:
-                columns = expected[table]
+            for table in tables:
+                columns = expected[table] if table in expected else acme_events.COLUMNS
                 cols_sql = ", ".join(f'"{c}"' for c in columns)
                 placeholders = ", ".join(["%s"] * len(columns))
                 insert_sql = f'INSERT INTO "{table}" ({cols_sql}) VALUES ({placeholders})'
@@ -187,6 +216,10 @@ def pull(sqlite_path=None, pg_url=None):
     with contextlib.closing(store.connect(target)) as local, psycopg.connect(url) as remote:  # noqa: SIM117
         with remote.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            expected = _check_local_schema(local)
+            _check_catalog(acme_events.table_columns(local), expected, "SQLite")
+            remote_columns = acme_events.table_columns(remote)
+            _check_catalog(remote_columns, expected, "Postgres")
             local.execute("PRAGMA foreign_keys = OFF")
             with local:
                 local.execute("BEGIN IMMEDIATE")
@@ -204,6 +237,9 @@ def pull(sqlite_path=None, pg_url=None):
                         f'INSERT INTO "{table}" ({cols_sql}) VALUES ({placeholders})', rows)
                     total_rows += len(rows)
                     print(f"  {table:18s}: {len(rows):5d} строк получено")
+                events = acme_events.copy(remote, local, source_columns=remote_columns)
+                total_rows += events
+                print(f"  {acme_events.TABLE:18s}: {events:5d} строк получено (optional)")
                 errors = local.execute("PRAGMA foreign_key_check").fetchall()
                 if errors:
                     raise ValueError(f"Нарушены внешние ключи: {len(errors)}")

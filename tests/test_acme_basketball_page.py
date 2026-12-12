@@ -183,8 +183,8 @@ def test_acme_page_renders_protocol_archive_and_filter_controls():
     assert [game["ref"] for game in data["matches"]] == ["g1", "g2", "g3"]
     assert data["featured"]["sides"] == [["A"], ["B"]]
     for marker in (
-        'href="acme-basketball.css"', 'src="acme-basketball.js"',
-        'class="skip-link" href="#/tournaments"',
+        'href="archive-shell.css"', 'href="acme-basketball.css"', 'src="acme-basketball.js"',
+        'class="skip-link" href="#mainContent"',
         'id="acmeSearch"', 'id="tournamentFilter"', 'id="seasonFilter"',
         'id="formatFilter"', 'id="matchCount"', 'id="matchFeed"',
         'id="standings"', 'id="sources"', 'id="reviewQueue"',
@@ -256,10 +256,20 @@ def test_acme_page_escapes_source_text_inside_json():
     assert embedded_data(page)["matches"][0]["source_text"] == hostile
 
 
-def test_acme_page_and_assets_are_in_build_bundle():
+def test_acme_page_and_assets_are_in_build_bundle(tmp_path, monkeypatch):
     assert "build_acme_basketball_page.py" in dict(build_all.BUILDERS).values()
     assert "acme-basketball.html" in build_all.PAGES
-    assert {"acme-basketball.css", "acme-basketball.js"} <= set(build_all.ASSETS)
+    assert {"archive-shell.css", "acme-basketball.css", "acme-basketball.js"} <= set(build_all.ASSETS)
+    source, output = tmp_path / "source", tmp_path / "output"
+    source.mkdir()
+    assets = ("tournament-views.js", "tournament-views.css")
+    for asset in assets:
+        (source / asset).write_bytes((ROOT / asset).read_bytes())
+    monkeypatch.setattr(build_all, "ROOT", source)
+    monkeypatch.setattr(build_all, "DEPLOY_DIR", output)
+    build_all.copy_to_deploy()
+    for asset in assets:
+        assert (output / asset).read_bytes() == (ROOT / asset).read_bytes()
 
 
 def test_landing_promotes_acme_and_removes_coming_soon_placeholder():
@@ -274,3 +284,49 @@ def test_landing_promotes_acme_and_removes_coming_soon_placeholder():
     assert "ACME Basketball" in html
     assert "Баскетбол 2x2" not in html
     assert "3" in html
+
+
+def test_research_is_joined_by_tournament_id_and_script_escaped():
+    from build_acme_basketball_page import build_html
+    from portal.acme_archive import build_archive
+
+    data = carrier()
+    tid = build_archive(data)["tournaments"][0]["id"]
+    text = "</script><em>plain text</em>"
+    citation = {"url": "https://example.com/report", "type": "archived_wiki",
+                "archive_path": "wiki/example.html", "locator": "Final"}
+    note = {"summary_ru": text, "summary_sources": ["report"], "sources": {"report": citation},
+            "placements": [], "coverage_note_ru": "Итоги не подтверждены"}
+    html = build_html(data, research={tid: note, "orphan": note})
+    assert text not in html
+    annotations = embedded_data(html)["research"]
+    assert set(annotations) == {tid}
+    assert annotations[tid]["summary_ru"] == text
+    assert annotations[tid]["sources"]["report"]["url"] == citation["url"]
+    assert 'id="tournamentResearch"' in html
+
+
+def test_checked_in_research_covers_every_tournament_and_resolves_citations():
+    from urllib.parse import urlsplit
+
+    data = embedded_data((ROOT / "acme-basketball.html").read_text(encoding="utf-8"))
+    research = json.loads((ROOT / "data/acme_tournament_research.json").read_text(encoding="utf-8"))["tournaments"]
+    assert data["research"] == research
+    assert set(research) == {row["id"] for row in data["archive"]["tournaments"]}
+    for note in research.values():
+        groups = [note["summary_sources"], *(row["sources"] for row in note["placements"])]
+        assert all(groups)
+        for source_id in [*note.get("coverage_sources", []), *(item for group in groups for item in group)]:
+            target = urlsplit(note["sources"][source_id]["url"])
+            assert target.scheme in {"http", "https"} and target.netloc
+
+
+def test_acme_editor_is_discoverable_and_bundled():
+    import build_all
+    from pathlib import Path
+    for path in ('templates/acme_basketball_page.html', 'acme-basketball.html', 'deploy/acme-basketball.html'):
+        assert 'href="acme-editor.html"' in Path(path).read_text(encoding='utf-8')
+    assert 'acme-editor.html' in build_all.PAGES
+    for path in ('acme-editor.js', 'acme-editor.css'):
+        assert path in build_all.ASSETS
+        assert Path(path).read_bytes() == Path('deploy', path).read_bytes()

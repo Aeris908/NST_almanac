@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from db import (
+    acme_events,
     edit,
     store,
     transactions,
@@ -652,7 +653,8 @@ def _copy_connection(source, target):
             destination.executescript((ROOT / "db" / "schema.sql").read_text(encoding="utf-8"))
         destination.execute("PRAGMA foreign_keys = OFF")
         tables = [row[0] for row in destination.execute(
-            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]
+            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")
+                  if row[0] != acme_events.TABLE]
         with destination:
             for table in tables:
                 destination.execute(f'delete from "{table}"')
@@ -663,6 +665,7 @@ def _copy_connection(source, target):
                 rows = source.execute(f'select {names} from "{table}" order by id').fetchall()
                 destination.executemany(f'insert into "{table}" ({names}) values ({placeholders})',
                                         [tuple(row) for row in rows])
+            acme_events.copy(source, destination)
             if destination.execute("PRAGMA foreign_key_check").fetchall():
                 raise edit.EditError("Не удалось получить целостный срез правки: нарушены внешние ключи")
     finally:

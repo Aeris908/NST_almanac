@@ -42,9 +42,10 @@ BUILDERS = (
 # «читать базу такой, какая она есть», а не «собрать её заново из носителей».
 STORE_STEPS = ("db/build_db.py", "db/import_stores.py", "db/import_live.py", "db/import_acme_basketball.py")
 
-PAGES = ("index.html", "soccer.html", "quotes.html", "players.html", "acme-basketball.html", "queue.html",
+PAGES = ("index.html", "acme-full.html", "acme-editor.html", "soccer.html", "quotes.html", "players.html", "acme-basketball.html", "queue.html",
          "search.html", "timeline.html")
-ASSETS = ("favicon.svg", "avatars.js", "audio-player.js", "audio-player.css", "soccer.css", "soccer-router.js", "soccer.js", "editor.js", "editor.css",
+ASSETS = ("acme-compact.css", "acme-compact.js", "acme-editor.js", "acme-editor.css",
+          "archive-shell.css", "tournament-views.js", "tournament-views.css", "favicon.svg", "avatars.js", "audio-player.js", "audio-player.css", "soccer.css", "soccer-router.js", "soccer.js", "editor.js", "editor.css",
           "players.js", "players.css", "acme-basketball.js", "acme-basketball.css", "queue.js", "queue.css", "site-data.js", "report-helper.js",
           "search.js", "search.css", "player-pages.css", "timeline.css")
 BUNDLE_DIRECTORIES = ("audio", "site-data", "player")

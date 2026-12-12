@@ -2,14 +2,16 @@
 
 ``acme_from_db(db_path=None, metadata=None)`` возвращает снимок для ``build_archive`` /
 ``build_statistics`` и ленивых чанков: matches, standings, player_aliases, report,
-review_matches, parity. У матчей ``scores`` — буквально числа из match_sides,
+review_matches, parity, editor_events, nickname_decisions. У матчей ``scores`` — буквально числа из match_sides,
 ``scores_final=True`` запрещает ещё раз прибавлять ОТ из исходного протокола.
 ``ref`` сохраняет source_ref; без него используется db:<id>. Коллизии публичных ref
 разрешаются с учётом всех исходных ключей, включая ключи с префиксами source:/db:.
 Сам source_ref (включая NULL) и source передаются отдельно, без подмены.
 """
 
+import json
 import re
+import sqlite3
 from collections import Counter, defaultdict
 from copy import deepcopy
 from pathlib import Path
@@ -18,6 +20,7 @@ from db import store, transactions
 from portal.acme_archive import effective_scores
 
 SOURCE = "acme_basketball"
+LEGACY_SOURCE = "acme_pixel_fighters_xlsx"
 
 # В баскетболе есть и демонстрационный матч другого турнира. ACME определяется
 # происхождением матча/таблицы, а не названием и не одним лишь discipline_id=2.
@@ -32,30 +35,23 @@ join disciplines d on d.id=t.discipline_id
 join stages s on s.id=m.stage_id
 where d.slug='basketball' and m.hidden_by is null
   and m.status in ('played', 'technical')
-  and (m.source=?
-       or exists (select 1 from matches origin
-                  where origin.tournament_id=t.id and origin.source=?)
-       or exists (select 1 from standings origin
-                  where origin.tournament_id=t.id and origin.source=?))
+   and (m.source in (?,?)
+        or exists (select 1 from matches origin
+                   where origin.tournament_id=t.id and origin.source in (?,?))
+        or exists (select 1 from standings origin
+                   where origin.tournament_id=t.id and origin.source in (?,?)))
 order by m.order_in_source, m.id
 """
 
 SIDES_SQL = """
-select s.id, s.match_id, s.side_index, s.score, s.outcome, s.label, s.roster
+select s.id, s.match_id, s.side_index, s.score, s.outcome, s.label, s.roster,
+       p.nick as linked_player
 from match_sides s join matches m on m.id=s.match_id
 join tournaments t on t.id=m.tournament_id
 join disciplines d on d.id=t.discipline_id
-where d.slug='basketball' order by s.match_id, s.side_index
-"""
-
-PLAYERS_SQL = """
-select sp.side_id, p.nick from side_players sp
-join players p on p.id=sp.player_id
-join match_sides s on s.id=sp.side_id
-join matches m on m.id=s.match_id
-join tournaments t on t.id=m.tournament_id
-join disciplines d on d.id=t.discipline_id
-where d.slug='basketball' order by sp.side_id, sp.seat_index, sp.id
+left join side_players sp on sp.side_id=s.id
+left join players p on p.id=sp.player_id
+where d.slug='basketball' order by s.match_id, s.side_index, sp.seat_index, sp.id
 """
 
 LINKS_SQL = """
@@ -71,12 +67,12 @@ select st.id, st.source, st.source_ref, st.stage, st.league, st.source_url,
        st.source_locator, st.source_hash, t.name as tournament, t.season, t.kind
 from standings st join tournaments t on t.id=st.tournament_id
 join disciplines d on d.id=t.discipline_id
-where st.source=? and d.slug='basketball' order by st.id
+where st.source in (?,?) and d.slug='basketball' order by st.id
 """
 
 STANDING_ROWS_SQL = """
 select r.* from standing_rows r join standings st on st.id=r.standings_id
-where st.source=? order by r.standings_id, r.id
+where st.source in (?,?) order by r.standings_id, r.id
 """
 
 STANDING_NUMBERS = ("rank", "games", "wins", "overtime_wins", "overtime_losses", "losses",
@@ -149,12 +145,15 @@ def _public_refs(records):
 
 
 def _matches(con, metadata):
-    records = _rows(con, MATCHES_SQL, (SOURCE, SOURCE, SOURCE))
+    records = _rows(con, MATCHES_SQL, (SOURCE, LEGACY_SOURCE) * 3)
     sides, linked, links = defaultdict(list), defaultdict(list), defaultdict(list)
+    seen_sides = set()
     for row in _rows(con, SIDES_SQL):
-        sides[row["match_id"]].append(row)
-    for row in _rows(con, PLAYERS_SQL):
-        linked[row["side_id"]].append(row["nick"])
+        if row["id"] not in seen_sides:
+            sides[row["match_id"]].append(row)
+            seen_sides.add(row["id"])
+        if row["linked_player"] is not None:
+            linked[row["id"]].append(row["linked_player"])
     for row in _rows(con, LINKS_SQL):
         links[row["match_id"]].append([row["kind"], row["url"]])
     series_refs = _series_refs(records, metadata)
@@ -258,10 +257,10 @@ def _standing_row(record, original):
 
 def _standings(con, metadata):
     grouped = defaultdict(list)
-    for row in _rows(con, STANDING_ROWS_SQL, (SOURCE,)):
+    for row in _rows(con, STANDING_ROWS_SQL, (SOURCE, LEGACY_SOURCE)):
         grouped[row["standings_id"]].append(row)
     result = []
-    for record in _rows(con, STANDINGS_SQL, (SOURCE,)):
+    for record in _rows(con, STANDINGS_SQL, (SOURCE, LEGACY_SOURCE)):
         original = metadata.get((record["source"], record["source_ref"]), {})
         originals = {row.get("label"): row for row in original.get("rows", [])}
         result.append({
@@ -274,10 +273,95 @@ def _standings(con, metadata):
     return result
 
 
+def _editor_events(con):
+    """Отсутствие старого журнала допустимо; прочие ошибки чтения остаются ошибками.
+
+    На Postgres UndefinedTable отменяет читающую транзакцию. Поэтому это последний
+    SQL читателя: после него только работа в памяти и rollback read_snapshot.
+    """
+    try:
+        return _rows(con, """select kind,item_key,version,source_version,value_json,reason,editor,saved_at
+                             from acme_editor_events""")
+    except Exception as error:
+        if (isinstance(error, sqlite3.OperationalError)
+                and str(error) == "no such table: acme_editor_events"):
+            return []
+        if getattr(error, "sqlstate", None) == "42P01":
+            return []
+        raise
+
+
+def _nickname_value(event, players):
+    """Принять только явное решение по существующему player_id, без догадок по нику."""
+    prefix = f"ACME nickname {event['item_key']!r}: "
+    for key in ("item_key", "source_version", "reason", "editor", "saved_at"):
+        if not isinstance(event[key], str) or not event[key].strip():
+            raise ValueError(prefix + f"некорректное поле {key}")
+    if type(event["version"]) is not int or event["version"] < 1:
+        raise ValueError(prefix + "version должна быть положительным целым числом")
+    try:
+        value = json.loads(event["value_json"]) if isinstance(event["value_json"], str) else event["value_json"]
+    except (ValueError, TypeError) as error:
+        raise ValueError(prefix + "некорректный value_json") from error
+    if not isinstance(value, dict) or type(value.get("player_id")) is not int:
+        raise ValueError(prefix + "нужен явный целочисленный player_id")
+    player = players.get(value["player_id"])
+    if player is None or player["kind"] != "player":
+        raise ValueError(prefix + "player_id не указывает на игрока каталога")
+    if value.get("slug") != player["slug"]:
+        raise ValueError(prefix + "slug решения не совпадает с каталогом")
+    return {**event, "player_id": player["player_id"], "slug": player["slug"],
+            "canonical_player": player["nick"]}
+
+
+def _identities(con):
+    """Дополнить публичные aliases подтверждениями, сохраняя исходный журнал целиком.
+
+    Актуальность определяется максимальной числовой version для точного item_key;
+    saved_at/source_version остаются доказательствами, а не заменяют номер версии.
+    Разные решения одной версии и конфликты подтверждений не разрешаются порядком.
+    В player_aliases БД ничего не записывается.
+    """
+    players, aliases, claims = {}, {}, defaultdict(set)
+    for row in _rows(con, """select p.id as player_id,p.slug,p.nick,p.kind,a.alias
+                            from players p left join player_aliases a on a.player_id=p.id
+                            order by a.id,p.id"""):
+        player_id, nick, alias = row["player_id"], row["nick"], row["alias"]
+        players[player_id] = row
+        claims[nick.strip().casefold()].add(player_id)
+        if alias is not None:
+            aliases.setdefault(nick, []).append(alias)
+            claims[alias.strip().casefold()].add(player_id)
+    events = _editor_events(con)
+    versions = defaultdict(dict)
+    for event in events:
+        if event["kind"] != "nickname":
+            continue
+        decision = _nickname_value(event, players)
+        history = versions[event["item_key"]]
+        previous = history.get(event["version"])
+        if previous is not None and previous != decision:
+            raise ValueError(f"ACME nickname {event['item_key']!r}: конфликт одной version")
+        history[event["version"]] = decision
+    decisions = {name: history[max(history)] for name, history in sorted(versions.items())}
+    for name, decision in decisions.items():
+        key, player_id = name.strip().casefold(), decision["player_id"]
+        if claims[key] - {player_id}:
+            raise ValueError(f"ACME nickname {name!r}: конфликт с подтверждённой личностью")
+        claims[key].add(player_id)
+        names = aliases.setdefault(decision["canonical_player"], [])
+        if name not in names:
+            names.append(name)
+    events.sort(key=lambda row: (str(row["kind"]), str(row["item_key"]),
+                                row["version"] if type(row["version"]) is int else -1,
+                                json.dumps(row, ensure_ascii=False, sort_keys=True)))
+    return aliases, events, decisions
+
+
 def acme_from_db(db_path=None, metadata=None):
     """Прочитать актуальный публичный срез без записей, импорта и fallback на JSON.
 
-    Область: источник ACME и остальные строки его баскетбольных турниров (включая
+    Область: оба известных источника ACME и остальные строки их баскетбольных турниров (включая
     редакторские); hidden_by, void и scheduled не входят в сыгранный архив.
     Метаданные необязательны: без них остаются матчи, составы, протоколы, ссылки,
     числовые таблицы и серии с db-series:<id> вместо старого архивного ref.
@@ -292,14 +376,11 @@ def acme_from_db(db_path=None, metadata=None):
         with transactions.read_snapshot(con):
             matches, coverage = _matches(con, _metadata_index(metadata.get("matches", [])))
             standings = _standings(con, _metadata_index(metadata.get("standings", [])))
-            aliases = {}
-            for nick, alias in con.execute(
-                "select p.nick,a.alias from player_aliases a join players p on p.id=a.player_id order by a.id"
-            ):
-                aliases.setdefault(nick, []).append(alias)
+            aliases, events, decisions = _identities(con)
             return {"version": 1, "matches": matches, "standings": standings,
-                    "parity": {**parity_report(matches, metadata), "roster_coverage": coverage},
-                    "player_aliases": aliases, "report": deepcopy(metadata.get("report", [])),
+                     "parity": {**parity_report(matches, metadata), "roster_coverage": coverage},
+                    "player_aliases": aliases, "editor_events": events, "nickname_decisions": decisions,
+                    "report": deepcopy(metadata.get("report", [])),
                     "review_matches": deepcopy([row for row in metadata.get("matches", []) if row.get("review")])}
     finally:
         con.close()

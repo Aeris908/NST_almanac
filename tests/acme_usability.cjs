@@ -1,0 +1,68 @@
+const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
+const { resolve } = require('node:path');
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch();
+  const base = pathToFileURL(resolve('acme-basketball.html')).href;
+  try {
+    for (const width of [390, 1280]) {
+      const page = await browser.newPage({ viewport: { width, height: 720 }, hasTouch: width === 390, isMobile: width === 390 });
+      page.setDefaultTimeout(5000);
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route(/^https?:/, route => route.abort());
+      await page.goto(base);
+      if (process.env.ACME_SCREENSHOTS) await page.screenshot({path: `${process.env.ACME_SCREENSHOTS}-${width}.png`});
+      const first = page.locator('#tournamentGrid h3 a').first();
+      const y = (await first.boundingBox()).y;
+      console.log(`${width}px: first tournament at ${y}px`);
+      const open = locator => width === 390 ? locator.tap() : locator.press('Enter');
+      if (width === 390) assert.ok(y < 590);
+      const title = await first.textContent();
+      await page.locator('#hubSearch').fill(title);
+      await page.waitForURL(/#\/tournaments\?search=/, {waitUntil: "commit"});
+      const catalog = page.url();
+      await open(first);
+      await page.locator('#tournamentView:visible .back-link').click();
+      await page.waitForURL(catalog, {waitUntil: "commit"});
+      assert.equal(await page.locator('#hubSearch').inputValue(), title);
+      await open(page.getByRole('link', {name: 'Найти игрока ACME', exact: true}));
+      const playerSearch = page.locator('#playerSearch:visible');
+      const player = page.locator('#playersGrid a[href^="#/player/"]').first();
+      const playerName = await player.evaluate(a => decodeURIComponent(a.hash.split('/').pop()));
+      await playerSearch.fill(playerName);
+      await page.waitForURL(/#\/players\?search=/, {waitUntil: "commit"});
+      const playerCatalog = page.url();
+      await open(player);
+      await page.locator('#playerView:visible .back-link').click();
+      await page.waitForURL(playerCatalog, {waitUntil: "commit"});
+      assert.equal(await playerSearch.inputValue(), playerName);
+      const nickname = await page.evaluate(() => ACME.matches[0].sides[0][0]);
+      await page.goto(base + '#/matches?search=' + encodeURIComponent(nickname));
+      const origin = page.url();
+      const protocol = page.locator('#matchFeed .protocol-button').first();
+      await open(protocol);
+      await page.locator('#protocolModal:visible').waitFor();
+      if (width === 390) await page.locator('[data-close="protocolModal"]').tap();
+      else await page.keyboard.press('Escape');
+      await page.waitForURL(origin, {timeout: 2000});
+      await page.waitForFunction(() => document.activeElement.matches('#matchFeed .protocol-button'));
+      assert.equal(await page.locator('#acmeSearch').inputValue(), nickname);
+      const bracket = await page.evaluate(() => ACME.archive.tournaments.find(t => t.brackets.some(b => b.edges.length)).id);
+      await page.goto(base + '#/tournament/' + encodeURIComponent(bracket) + '?view=bracket');
+      const toggle = page.locator('.bracket-toggle').first();
+      await open(toggle);
+      assert.equal(await toggle.textContent(), 'Показать сетку');
+      const leg = page.locator('.series-list:visible').getByRole('link', {name: /^Протокол: игра/}).first();
+      await open(leg);
+      await page.locator('#protocolModal:visible').waitFor();
+      await page.goBack();
+      await leg.waitFor({state:'visible'});
+      assert.equal(await toggle.textContent(), 'Показать сетку');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

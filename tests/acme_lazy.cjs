@@ -5,8 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const template = fs.readFileSync(path.join(ROOT, 'templates/acme_basketball_page.html'), 'utf8');
-const script = fs.readFileSync(path.join(ROOT, 'acme-basketball.js'), 'utf8');
+const template = fs.readFileSync(path.join(ROOT, 'templates/acme_compact.html'), 'utf8');
+const script = fs.readFileSync(path.join(ROOT, 'acme-compact.js'), 'utf8');
 const loader = fs.readFileSync(path.join(ROOT, 'site-data.js'), 'utf8');
 const clone = value => JSON.parse(JSON.stringify(value));
 
@@ -224,7 +224,7 @@ function run(options = {}) {
   };
   vm.createContext(context);
   vm.runInContext(loader,context,{filename:'site-data.js'});
-  vm.runInContext(script,context,{filename:'acme-basketball.js'});
+  vm.runInContext(script,context,{filename:'acme-compact.js'});
   return {data,document,requests,byId:id => document.getElementById(id),
     fail:url => failures.set(url,1),release:url => {assert.ok(pending.has(url)); holds.delete(url); pending.get(url)();},
     route:hash => {location.hash=hash; (events.hashchange || []).forEach(handler => handler());},

@@ -28,8 +28,8 @@ harness._compile(source.replace(marker,
   'module.exports = { acmeApp, chunk, jsonResponse, drain, retryButton };'), filename);
 const {acmeApp, chunk, jsonResponse, drain, retryButton} = harness.exports;
 const hash = name => crypto.createHash('sha256').update(fs.readFileSync(name)).digest('hex');
-const sourceSha = hash(path.join(root, 'acme-basketball.js'));
-assert.equal(sourceSha, hash(path.join(sandbox, 'acme-basketball.js')),
+const sourceSha = hash(path.join(root, 'acme-compact.js'));
+assert.equal(sourceSha, hash(path.join(sandbox, 'acme-compact.js')),
   'Исполняются точные байты нынешнего продукта');
 const plain = row => JSON.parse(JSON.stringify(row));
 const live = app => app.window.eval('ACME');

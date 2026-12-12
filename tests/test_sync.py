@@ -3,9 +3,10 @@
 import re
 import shutil
 import sqlite3
+from contextlib import closing
 
 import pytest
-from test_content_fingerprint import FakePostgres
+from test_content_fingerprint import FakeCursor, FakePostgres
 
 from db import api, store, sync
 
@@ -30,6 +31,12 @@ class Remote:
     def execute(self, sql):
         if sql.startswith("SET TRANSACTION"):
             return
+        if "information_schema.columns" in sql:
+            tables = [row[0] for row in self.con.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+            self.rows = [(table, row[1], row[2].lower()) for table in tables
+                         for row in self.con.execute(f'PRAGMA table_info("{table}")')]
+            return
         table = re.search(r'FROM "(\w+)"', sql)[1]
         if table == self.fail_table:
             raise RuntimeError("обрыв чтения")
@@ -39,6 +46,9 @@ class Remote:
 
     def fetchall(self):
         return self.rows
+
+    def close(self):
+        """Закрытие совмещённого курсора не закрывает соединение до __exit__."""
 
 
 def contents(path):
@@ -112,6 +122,15 @@ def test_push_does_not_commit_truncate_before_copy_finishes(db_path, monkeypatch
         def execute(self, sql):
             pass
 
+        def fetchall(self):
+            """Схема доступна до моделируемого обрыва первой вставки."""
+            with closing(store.connect(db_path)) as con:
+                return [(table, row[1], row[2].lower()) for table in sync.TABLES_ORDER
+                        for row in con.execute(f'PRAGMA table_info("{table}")')]
+
+        def close(self):
+            """Закрытие тестового курсора не фиксирует соединение."""
+
         def executemany(self, sql, rows):
             raise RuntimeError("обрыв записи")
 
@@ -133,8 +152,23 @@ def test_postgres_preview_clones_server_rows(db_path, tmp_path, monkeypatch):
 
     Column = namedtuple("Column", "name")
 
+    class PreviewCursor(FakeCursor):
+        """PgCursor передаёт параметры optional-introspection отдельным аргументом."""
+
+        def execute(self, sql, params=None):
+            if "information_schema.columns" in sql and params is not None:
+                self.connection.statements.append(sql.strip())
+                self.rows = [(row[1], row[2].lower()) for row in self.connection.con.execute(
+                    f'PRAGMA table_info("{params["p1"]}")')]
+                self.description = [Column("column_name"), Column("data_type")]
+                return self
+            return super().execute(sql)
+
     class PreviewPostgres(FakePostgres):
         """Локальная адаптация двойника к настоящим PgConnection/PgCursor."""
+
+        def cursor(self):
+            return PreviewCursor(self)
 
         def query(self, sql):
             rows, description = super().query(

@@ -116,7 +116,8 @@ def store_rows():
     Спец- и командные турниры отдаются документами, а не плоским списком игр: строке нужен
     документ, к которому она принадлежит, — иначе рамку турнира нельзя собрать обратно.
     """
-    data = dataset.load()
+    # Каталог предшествует расчёту мастер-таблицы и не читает её поля.
+    data = dataset.load(include_master=False)
     combined = build_catalog(data)
     for match in combined:
         enrich_vk_source(match, data.vk_sources_lookup)

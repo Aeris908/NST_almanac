@@ -293,7 +293,7 @@ async function main() {
       dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
       const context = dom.getInternalVMContext();
       vm.runInContext('const ACME = ' + JSON.stringify(data) + ';', context);
-      vm.runInContext(read('acme-basketball.js'), context);
+      vm.runInContext(read('acme-compact.js'), context);
       dom.window.document.querySelector('#matchFeed .protocol-button').click();
       assert.equal(dom.window.document.querySelector('[data-r4-injected]'), null);
       assert.equal(dom.window.document.querySelector('#protocolBody pre').textContent, injected);
@@ -315,7 +315,7 @@ async function main() {
 
   for (const finding of findings) console.log(JSON.stringify(finding));
   const sizes = {};
-  for (const name of ['soccer.html', 'soccer.js', 'acme-basketball.html', 'acme-basketball.js', 'wiki/index.html', 'wiki/search-index.json']) {
+  for (const name of ['soccer.html', 'soccer.js', 'acme-basketball.html', 'acme-compact.js', 'wiki/index.html', 'wiki/search-index.json']) {
     const bytes = fs.readFileSync(path.join(sourceRoot, name));
     sizes[name] = { bytes: bytes.length, gzip9: zlib.gzipSync(bytes, { level: 9 }).length };
   }
@@ -364,7 +364,7 @@ function acmeApp(options = {}) {
   const context = dom.getInternalVMContext();
   vm.runInContext('const ACME = ' + JSON.stringify(data) + ';', context);
   vm.runInContext(dataSource, context);
-  vm.runInContext(read('acme-basketball.js'), context);
+  vm.runInContext(read('acme-compact.js'), context);
   return {
     data, window, document, requests, errors,
     route(hash) {

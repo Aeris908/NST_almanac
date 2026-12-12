@@ -119,7 +119,7 @@ def reviewed(tmp_path_factory):
                        ("acme-full.json", json.dumps(full, ensure_ascii=False))]:
         (target / name).write_text(text, encoding="utf-8", newline="\n")
     (target / "wiki-fulltext-before.json").write_bytes(expected_wiki)
-    for name in ["site-data.js", "acme-basketball.js", "wiki/assets/wiki.js"]:
+    for name in ["site-data.js", "acme-compact.js", "wiki/assets/wiki.js"]:
         destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes((ROOT / name).read_bytes())

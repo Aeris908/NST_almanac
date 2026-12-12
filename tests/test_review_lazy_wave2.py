@@ -31,8 +31,8 @@ const full = JSON.parse(fs.readFileSync(path.join(sandbox, 'acme-full.json'), 'u
 const html = fs.readFileSync(path.join(sandbox, 'acme-basketball.html'), 'utf8');
 const bootstrap = JSON.parse(html.match(/const ACME\s*=\s*(\{[\s\S]*?\});\s*<\/script>/)[1]);
 const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const sourceSha = digest(path.join(root, 'acme-basketball.js'));
-assert.equal(sourceSha, digest(path.join(sandbox, 'acme-basketball.js')),
+const sourceSha = digest(path.join(root, 'acme-compact.js'));
+assert.equal(sourceSha, digest(path.join(sandbox, 'acme-compact.js')),
   'DOM исполняет точные байты нынешнего продукта');
 const plain = value => JSON.parse(JSON.stringify(value));
 const live = app => app.window.eval('ACME');

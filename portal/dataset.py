@@ -40,7 +40,7 @@ def load_optional_json(path, default):
         return default
 
 
-def load(db_path=DB_PATH):
+def load(db_path=DB_PATH, *, include_master=True):
     """Всё, из чего собирается страница: игра — из базы, сырьё для базы — с диска.
 
     Спец- и командные турниры приходят из `db.docs`: их игры живут в `matches` на тех же правах,
@@ -50,7 +50,7 @@ def load(db_path=DB_PATH):
     """
     return SourceData(
         avatars=load_json("player_avatars.json"),
-        master_db=load_json("nekketsu_master_table.json"),
+        master_db=load_json("nekketsu_master_table.json") if include_master else {},
         early_matches=load_json("early_seasons_matches.json"),
         vk_matches=load_json("all_vk_seasons_matches.json"),
         wiki_matches=load_json("wiki_seasons_matches.json"),

@@ -9,67 +9,74 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="audio-player.css">
+  <link rel="stylesheet" href="archive-shell.css">
+  <link rel="stylesheet" href="tournament-views.css">
   <link rel="stylesheet" href="acme-basketball.css">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 <body data-discipline="basketball">
-  <a class="skip-link" href="#/tournaments">Перейти к турнирам</a>
-  <header class="site-header">
+  <a class="skip-link" href="#mainContent">Перейти к содержимому</a>
+  <header>
     <div class="header-inner">
       <a href="index.html" class="logo-block">
         <span class="logo-badge">ACME</span>
-        <span class="logo-text"><strong>BASKETBALL ARCHIVE</strong><small>Nekketsu Sports Tournaments</small></span>
+        <div class="logo-text"><h1>ACME Basketball</h1><p>Nekketsu Sports Tournaments</p></div>
       </a>
-      <nav class="header-links" aria-label="Разделы альманаха">
-        <a href="index.html">В альманах</a>
-        <a href="soccer.html">Футбол</a>
-        <a href="quotes.html">Цитатник</a>
-        <a href="players.html">Игроки</a>
-        <a href="wiki/index.html">Вики</a>
-        <a href="search.html">Поиск</a>
-        <a href="timeline.html">Хронология</a>
+      <nav class="header-meta-stats" aria-label="Разделы альманаха">
+        <span class="meta-stat-pill">🎮 <strong>@@ACME_MATCHES@@</strong> матчей</span>
+        <span class="meta-stat-pill">👥 <strong>@@ACME_PLAYERS@@</strong> ников</span>
+        <a class="meta-vk-btn" href="index.html">🏛️ В Альманах</a>
+        <a class="meta-vk-btn" href="soccer.html">⚽ Футбол</a>
+        <a class="meta-vk-btn" href="quotes.html">💬 Цитатник ↗</a>
+        <a class="meta-vk-btn" href="players.html">Игроки</a>
+        <a class="meta-vk-btn" href="acme-basketball.html" id="compactArchive">Быстрый просмотр</a>
+        <a class="meta-vk-btn" href="search.html">Поиск</a>
+        <a class="meta-vk-btn" href="timeline.html">Хронология</a>
+        <a class="meta-vk-btn" href="wiki/index.html">Вики</a>
+      </nav>
+    </div>
+    <div class="nav-bar-container">
+      <nav class="nav-bar" aria-label="Разделы ACME">
+        <a class="nav-btn active" href="#/tournaments" data-section="tournaments" aria-current="page">Турниры</a>
+        <a class="nav-btn" href="#/players" data-section="players">Карточки игроков</a>
+        <a class="nav-btn" href="#/h2h" data-section="h2h">Личные встречи</a>
+        <a class="nav-btn" href="#/matches" data-section="matches">Протоколы</a>
+        <a class="nav-btn" href="#/tables" data-section="tables">Рейтинг и таблицы</a>
+        <a class="nav-btn" href="#/hof" data-section="hof">Зал славы</a>
+        <a class="nav-btn" href="#/sources" data-section="sources">Источники</a>
       </nav>
     </div>
   </header>
 
-  <main>
-    <section class="acme-hero" aria-labelledby="pageTitle">
-      <div class="court-lines" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div class="hero-copy">
-        <p class="eyebrow"><span></span> Турнирный архив ACME</p>
-        <h1 id="pageTitle">ACME<br><em>BASKETBALL</em></h1>
-        <p class="hero-lede">Турниры, полные результаты, серии и плей-офф — как в футбольном альманахе. Каждая цифра остаётся привязана к протоколу, а неизвестные личности не выдаются за подтверждённых игроков.</p>
-        <div class="hero-actions">
-          <a class="primary-action" href="#/tournaments">Выбрать турнир <span aria-hidden="true">↓</span></a>
-          <a class="text-action" href="#players">Карточки игроков <span aria-hidden="true">↗</span></a>
-        </div>
-      </div>
-      <div class="hero-scoreboard">
-        <div class="ball-mark" aria-hidden="true">
-          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><path d="M5 50h90M50 5c-20 20-20 70 0 90M50 5c20 20 20 70 0 90M13 22c29 9 45 31 47 65M87 22C58 31 42 53 40 87"/></svg>
-        </div>
-        <p class="scoreboard-label">Матч из архива</p>
-        <div class="scoreboard">
-          <div><strong>@@FEATURED_LEFT@@</strong><span>Сторона 1</span></div>
-          <div class="score"><b>@@FEATURED_SCORE_LEFT@@</b><i>:</i><b>@@FEATURED_SCORE_RIGHT@@</b></div>
-          <div><strong>@@FEATURED_RIGHT@@</strong><span>Сторона 2</span></div>
-        </div>
-        <p class="scoreboard-meta">@@FEATURED_TOURNAMENT@@ · @@FEATURED_STAGE@@</p>
-        <a class="protocol-link" id="featuredSource" href="#sources">Открыть исходный протокол <span aria-hidden="true">↗</span></a>
-      </div>
-    </section>
-
-    <section class="archive-stats" aria-label="Сводка архива">
-      <div><strong>@@ACME_MATCHES@@</strong><span>проверенных матчей</span></div>
-      <div><strong>@@ACME_TOURNAMENTS@@</strong><span>турниров</span></div>
-      <div><strong>@@ACME_SEASONS@@</strong><span>сезонов</span></div>
-      <div><strong>@@ACME_PLAYERS@@</strong><span>ников в протоколах</span></div>
-    </section>
-
-    <section class="archive-section" id="tournamentHub" aria-labelledby="hubTitle">
+  <main class="container" id="mainContent" tabindex="-1">
+    <p><a href="acme-editor.html">Редактор ACME</a></p>
+    <div class="view-tools"><a id="currentViewLink" href="#/tournaments">Текущий раздел и фильтры</a><button type="button" class="filter-btn" id="copyViewLink">Скопировать ссылку</button><span id="copyViewStatus" role="status"></span></div>
+    <section class="archive-section" id="duelView" aria-labelledby="duelTitle" hidden>
       <div class="section-heading">
-        <div><p class="eyebrow">Лиги · командные · кубки</p><h2 id="hubTitle" tabindex="-1">Турниры ACME</h2></div>
-        <p>Выберите соревнование: внутри доступны описание, все матчи, исходные таблицы, плей-офф и участники.</p>
+        <div><p class="eyebrow">Только 1×1</p><h2 id="duelTitle" tabindex="-1">Личные встречи</h2></div>
+        <p>Только опубликованные матчи из архива ACME: командные игры исключены, технические результаты включены и отмечены. Ники сравниваются в исходном написании, без объединения алиасов.</p>
+      </div>
+      <div class="filter-panel duel-filters">
+        <label><span>Первый ник</span><select id="duelFirst"><option value="">Выберите ник…</option></select></label>
+        <label><span>Второй ник</span><select id="duelSecond"><option value="">Выберите ник…</option></select></label>
+      </div>
+      <div id="duelResult"></div>
+    </section>
+    <section class="archive-section" id="tournamentHub" aria-labelledby="hubTitle">
+      <div class="court-masthead">
+        <svg class="court-diagram" viewBox="0 0 640 360" aria-hidden="true" focusable="false">
+          <path d="M2 2H638V358H2ZM320 2V358M2 116H132V244H2M638 116H508V244H638M2 41H37a143 143 0 0 1 0 278H2M638 41H603a143 143 0 0 0 0 278H638M25 153V207M615 153V207"/>
+          <circle cx="320" cy="180" r="60"/><circle cx="132" cy="180" r="48"/><circle cx="508" cy="180" r="48"/><circle cx="37" cy="180" r="10"/><circle cx="603" cy="180" r="10"/>
+        </svg>
+        <div class="court-title">
+          <p class="eyebrow">Баскетбольный альманах / NST</p>
+          <h2 id="hubTitle" tabindex="-1">Турниры ACME</h2>
+          <p>Лиги, командные турниры и кубки ACME.</p>
+        </div>
+      </div>
+      <div class="catalog-heading">
+        <h3 class="index-label">Каталог турниров</h3>
+        <a class="protocol-button player-entry" href="#/players">Найти игрока ACME</a>
       </div>
       <div class="filter-panel hub-filters">
         <label class="search-field"><span>Поиск турнира</span><input id="hubSearch" type="search" placeholder="Название или сезон…" autocomplete="off"></label>
@@ -80,12 +87,33 @@
       <div class="feed-toolbar"><p id="tournamentCount" role="status" aria-live="polite"></p><button type="button" id="resetHubFilters">Сбросить фильтры</button></div>
       <div class="tournament-grid" id="tournamentGrid"></div>
       <p class="empty-state" id="tournamentEmpty" hidden>Турниров не найдено. Измените запрос или сбросьте фильтры.</p>
+      <aside class="archive-highlight" aria-label="Сводка и матч из архива">
+        <div class="hero-scoreboard">
+          <p class="scoreboard-label">Матч из архива</p>
+          <div class="scoreboard">
+            <div><strong>@@FEATURED_LEFT@@</strong><span>Сторона 1</span></div>
+            <div class="score"><b>@@FEATURED_SCORE_LEFT@@</b><i>:</i><b>@@FEATURED_SCORE_RIGHT@@</b></div>
+            <div><strong>@@FEATURED_RIGHT@@</strong><span>Сторона 2</span></div>
+          </div>
+          <p class="scoreboard-meta">@@FEATURED_TOURNAMENT@@ · @@FEATURED_STAGE@@</p>
+          <a class="protocol-link" id="featuredSource" href="#sources">Открыть исходный протокол <span aria-hidden="true">↗</span></a>
+        </div>
+        <section class="archive-stats" aria-label="Сводка архива">
+          <div><strong>@@ACME_MATCHES@@</strong><span>проверенных матчей</span></div>
+          <div><strong>@@ACME_TOURNAMENTS@@</strong><span>турниров</span></div>
+          <div><strong>@@ACME_SEASONS@@</strong><span>сезонов</span></div>
+          <div><strong>@@ACME_PLAYERS@@</strong><span>ников в протоколах</span></div>
+        </section>
+      </aside>
+      <details class="archive-intro">
+        <summary>Об архиве ACME</summary>
+        <p>Турниры, полные результаты, серии и плей-офф — как в футбольном альманахе. Каждая цифра остаётся привязана к протоколу, а неизвестные личности не выдаются за подтверждённых игроков.</p>
+        <a href="#/tournaments">Выбрать турнир</a> · <a href="#players">Карточки игроков ↗</a>
+      </details>
     </section>
 
     <section class="tournament-view" id="tournamentView" hidden aria-labelledby="tournamentTitle">
       <a class="back-link" href="#/tournaments">← Все турниры</a>
-      <div id="tournamentLoad" class="lazy-state" hidden></div>
-      <div id="tournamentContent">
       <header class="tournament-heading">
         <div><p class="eyebrow" id="tournamentEyebrow"></p><h2 id="tournamentTitle" tabindex="-1"></h2><p id="tournamentSeason"></p></div>
         <dl id="tournamentFacts"></dl>
@@ -99,27 +127,30 @@
         <button type="button" id="tab-players" role="tab" aria-selected="false" aria-controls="tournamentPlayers" data-tab="players" tabindex="-1">Игроки</button>
       </nav>
       <div class="tab-panel active" id="tournamentOverview" data-panel="overview" role="tabpanel" aria-labelledby="tab-overview">
+        <section class="panel tournament-research" id="tournamentResearch" hidden></section>
         <div class="overview-grid">
           <section class="panel"><h3>Как устроен архив турнира</h3><p id="tournamentCoverage"></p><div id="tournamentStages"></div></section>
           <section class="panel"><h3>Последние сохранённые протоколы</h3><div class="match-feed compact-feed" id="tournamentRecent"></div></section>
         </div>
       </div>
       <div class="tab-panel" id="tournamentMatches" data-panel="matches" role="tabpanel" aria-labelledby="tab-matches" hidden>
-        <div class="section-heading"><div><p class="eyebrow">Без сокращений</p><h3>Все результаты</h3></div><p id="tournamentMatchCount"></p></div>
+        <div class="section-heading"><div><p class="eyebrow">Без сокращений</p><h3>Все результаты</h3></div><p id="tournamentMatchCount" role="status"></p></div>
+        <div id="tournamentMatchFilters" class="filter-panel tournament-match-filters" role="group" aria-label="Фильтры матчей турнира"></div>
+        <p id="tournamentMatchEmpty" class="empty-state" hidden>Нет матчей по выбранным фильтрам.</p>
         <div id="tournamentStageGroups"></div>
       </div>
       <div class="tab-panel" id="tournamentTables" data-panel="tables" role="tabpanel" aria-labelledby="tab-tables" hidden>
         <div class="section-heading"><div><p class="eyebrow">Отдельный источник</p><h3>Турнирные таблицы</h3></div><p>Таблицы показаны так, как опубликованы, и не пересчитаны из матчей.</p></div>
-        <div id="tournamentTablesContainer"></div>
+        <div id="tournamentTablesContent"></div>
+        <div id="tournamentCrosstable"></div>
       </div>
       <div class="tab-panel" id="tournamentBracket" data-panel="bracket" role="tabpanel" aria-labelledby="tab-bracket" hidden>
-        <div class="section-heading"><div><p class="eyebrow">Только подтверждённые связи</p><h3>Плей-офф</h3></div><p>Если источник не сохранил всю сетку, раздел честно показывает список серий.</p></div>
+        <div class="section-heading"><div><p class="eyebrow">Только подтверждённые связи</p><h3>Плей-офф</h3></div><p>Неподтверждённые переходы не показаны. Все сохранённые серии доступны в списке.</p></div>
         <div id="tournamentBracketContent"></div>
       </div>
       <div class="tab-panel" id="tournamentPlayers" data-panel="players" role="tabpanel" aria-labelledby="tab-players" hidden>
         <div class="section-heading"><div><p class="eyebrow">Участники протоколов</p><h3>Игроки турнира</h3></div><p>Ники приведены в написании источника; связь с общим каталогом показана отдельно.</p></div>
-        <div class="player-grid" id="tournamentPlayersGrid"></div>
-      </div>
+        <div class="player-grid" id="tournamentPlayersContent"></div>
       </div>
     </section>
 
@@ -144,13 +175,13 @@
         <button type="button" id="resetFilters">Сбросить фильтры</button>
       </div>
       <div class="match-feed" id="matchFeed"></div>
-      <button type="button" class="load-more" id="loadMore" hidden>Открыть список матчей</button>
+      <button type="button" class="load-more" id="loadMore" hidden>Показать ещё</button>
       <p class="empty-state" id="emptyState" hidden>Матчей не найдено. Измените запрос или сбросьте фильтры.</p>
     </section>
 
     <section class="players-section" id="players" aria-labelledby="playersTitle">
       <div class="section-heading">
-        <div><p class="eyebrow">@@ACME_PLAYERS@@ исходных ников</p><h2 id="playersTitle" tabindex="-1">Карточки игроков</h2></div>
+        <div><p class="eyebrow">108 исходных ников</p><h2 id="playersTitle" tabindex="-1">Карточки игроков</h2></div>
         <p>Статистика только по ACME. Регистр написания сохранён; алиасы и статус личности не смешиваются.</p>
       </div>
       <div class="filter-panel player-filters">
@@ -158,28 +189,35 @@
         <label><span>Сортировка</span><select id="playerSort"><option value="matches">по матчам</option><option value="points">по очкам</option><option value="wins">по победам</option><option value="name">по имени</option></select></label>
         <label><span>Связь с каталогом</span><select id="playerIdentity"><option value="">Все ники</option><option value="linked">связанные</option><option value="unknown">не подтверждённые</option></select></label>
       </div>
-      <div class="feed-toolbar"><p id="playerCount" role="status" aria-live="polite"></p></div>
+      <div class="feed-toolbar"><p id="playerCount" role="status" aria-live="polite"></p><button type="button" id="resetPlayerFilters">Сбросить фильтры</button></div>
       <div class="player-grid" id="playersGrid"></div>
       <p class="empty-state" id="playersEmpty" hidden>Игроки не найдены.</p>
     </section>
 
-    <div class="archive-grid">
+    <div class="archive-grid" id="archiveTables">
       <section class="panel leaders-panel" aria-labelledby="leadersTitle">
-        <div class="panel-heading"><div><p class="eyebrow">По суммарным очкам</p><h2 id="leadersTitle">Лидеры архива</h2></div><span>Топ-12</span></div>
-        <p class="panel-note">В командном матче очки и результат засчитываются каждому участнику стороны.</p>
-        <div class="table-scroll"><table><thead><tr><th>#</th><th>Игрок</th><th>М</th><th>В</th><th>П</th><th>Очки</th><th>±</th></tr></thead><tbody id="leadersBody"></tbody></table></div>
+        <div class="panel-heading"><div><p class="eyebrow">Все форматы</p><h2 id="leadersTitle" tabindex="-1">Карьерный рейтинг</h2></div><span id="careerCount"></span></div>
+        <p class="panel-note">По исходным никам, без объединения псевдонимов. В командном матче очки стороны и результат засчитываются каждому её участнику.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="leadersTitle"><table><thead><tr><th scope="col">#</th><th scope="col"><button type="button" data-career-sort="player" aria-label="Сортировать: Игрок">Игрок</button></th><th scope="col"><button type="button" data-career-sort="matches" aria-label="Сортировать: Матчи">М</button></th><th scope="col"><button type="button" data-career-sort="wins" aria-label="Сортировать: Победы">В</button></th><th scope="col"><button type="button" data-career-sort="losses" aria-label="Сортировать: Поражения">П</button></th><th scope="col"><button type="button" data-career-sort="points_for" aria-label="Сортировать: Очки">Очки</button></th><th scope="col"><button type="button" data-career-sort="point_diff" aria-label="Сортировать: Разница очков">±</button></th></tr></thead><tbody id="leadersBody"></tbody></table></div>
       </section>
 
       <section class="panel standings-panel" id="standings" aria-labelledby="standingsTitle">
-        <div class="panel-heading"><div><p class="eyebrow">Не выведены из матчей</p><h2 id="standingsTitle">Турнирные таблицы</h2></div><span id="standingsCount"></span></div>
+        <div class="panel-heading"><div><p class="eyebrow">Не выведены из матчей</p><h2 id="standingsTitle" tabindex="-1">Турнирные таблицы</h2></div><span id="standingsCount"></span></div>
         <p class="panel-note">Турнирные таблицы сохранены отдельно от матчей — именно так, как опубликованы в источниках.</p>
         <div id="standingsList"></div>
       </section>
     </div>
 
+    <section class="panel hof-panel" id="hof" aria-labelledby="hofTitle" hidden>
+      <div class="panel-heading"><div><p class="eyebrow">Только подтверждённые результаты</p><h2 id="hofTitle" tabindex="-1">Зал славы ACME</h2></div><span id="honorCount"></span></div>
+      <p class="panel-note">Финалы и серии за третье место с опубликованными счётами игр. Командные результаты показаны целиком. Групповые таблицы, одиночные записи и неполные серии не считаются наградами. Совпадающие записи одной серии показаны один раз.</p>
+      <p class="empty-state" id="hofEmpty" hidden>Нет подтверждённых серий за призовые места.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="hofTitle" id="hofTable"><table><thead><tr><th scope="col">Турнир · этап</th><th scope="col">Место</th><th scope="col">Участники</th><th scope="col">Подтверждение</th></tr></thead><tbody id="hofBody"></tbody></table></div>
+    </section>
+
     <section class="source-section" id="sources" aria-labelledby="sourcesTitle">
       <div class="section-heading">
-        <div><p class="eyebrow">Проверяемость</p><h2 id="sourcesTitle">Откуда взяты результаты</h2></div>
+        <div><p class="eyebrow">Проверяемость</p><h2 id="sourcesTitle" tabindex="-1">Откуда взяты результаты</h2></div>
         <p>VK-обсуждения — основной источник результатов, вики дополняет турнирные сетки. Недоступные страницы отмечены в журнале.</p>
       </div>
       <div class="source-groups" id="sourceGroups"></div>
@@ -187,7 +225,7 @@
     </section>
 
     <section class="review-panel" id="reviewQueue" aria-labelledby="reviewTitle">
-      <div><p class="eyebrow">Без тихих догадок</p><h2 id="reviewTitle">Ручная проверка</h2><p>Неизвестные ники не привязаны к игрокам автоматически. Конфликтующие протоколы исключены из статистики до решения редактора.</p></div>
+      <div><p class="eyebrow">Без тихих догадок</p><h2 id="reviewTitle" tabindex="-1">Ручная проверка</h2><p>Неизвестные ники не привязаны к игрокам автоматически. Конфликтующие протоколы исключены из статистики до решения редактора.</p></div>
       <dl><div><dt>Неизвестных ников</dt><dd id="unknownPlayers">—</dd></div><div><dt>Конфликт источников</dt><dd id="sourceConflicts">—</dd></div><div><dt>Всего к проверке</dt><dd id="reviewRows">—</dd></div></dl>
       <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener">Обсудить в VK <span aria-hidden="true">↗</span></a>
     </section>
@@ -199,9 +237,8 @@
   </footer>
   <dialog id="protocolModal" class="acme-dialog" aria-labelledby="protocolTitle"><button type="button" class="dialog-close" data-close="protocolModal" aria-label="Закрыть протокол">✕</button><div id="protocolBody"></div></dialog>
   <dialog id="playerModal" class="acme-dialog player-dialog" aria-labelledby="playerModalTitle"><button type="button" class="dialog-close" data-close="playerModal" aria-label="Закрыть досье">✕</button><div id="playerModalBody"></div></dialog>
-  <script src="avatars.js"></script>
   <script>const ACME = @@ACME_JSON@@;</script>
-  <script src="site-data.js"></script>
+  <script src="tournament-views.js"></script>
   <script src="acme-basketball.js"></script>
   <script src="audio/playlist-manifest.js"></script>
   <script src="audio-player.js"></script>

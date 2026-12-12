@@ -190,8 +190,8 @@ def test_broken_or_ambiguous_references_fail_instead_of_losing_matches(tmp_path)
 
 
 def test_template_uses_common_loader_and_has_unique_ids():
-    template = (ROOT / "templates/acme_basketball_page.html").read_text(encoding="utf-8")
-    assert template.index('src="site-data.js"') < template.index('src="acme-basketball.js"')
+    template = (ROOT / "templates/acme_compact.html").read_text(encoding="utf-8")
+    assert template.index('src="site-data.js"') < template.index('src="acme-compact.js"')
     assert 'href="search.html"' in template and 'href="timeline.html"' in template
     identifiers = re.findall(r'\bid="([^"]+)"', template)
     assert len(identifiers) == len(set(identifiers))

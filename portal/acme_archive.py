@@ -68,9 +68,7 @@ def _leg_scores(game, sides):
     return scores
 
 
-def _side_key(side, identities=None):
-    if identities:
-        return tuple(sorted(identities.get(_fold(name), name) for name in side))
+def _side_key(side):
     return tuple(sorted(side))
 
 
@@ -178,54 +176,52 @@ def _singleton_series(game):
     }
 
 
-def _bracket(series_rows, identities=None):
+# Reviewed semifinal → final slots, reconstructed from these protocol pairs.
+# No other progression is inferred from participant names alone.
+_ADVANCEMENT = (
+    ("topic-33381890#post5105", "topic-33381890#post5106", 0),
+    ("topic-33381890#post4930", "topic-33381890#post5106", 1),
+    ("topic-49760776#post29710", "topic-49760776#post29728", 0),
+    ("topic-49760776#post29691", "topic-49760776#post29728", 1),
+    ("topic-40367869#post20386", "topic-40367869#post20598", 0),
+    ("topic-40367869#post20424", "topic-40367869#post20598", 1),
+)
+
+
+def _bracket(series_rows, matches_by_ref):
     rounds = OrderedDict()
     for row in series_rows:
         rounds.setdefault(row["round_order"], {"name": row["round"], "order": row["round_order"],
                                                "series": []})["series"].append(row["ref"])
+    by_locator = {}
+    for row in series_rows:
+        locators = {matches_by_ref[ref].get("source_locator") for ref in row["match_refs"]}
+        if len(locators) == 1:
+            by_locator.setdefault(next(iter(locators)), []).append(row)
+    edges = []
+    for start, end, side in _ADVANCEMENT:
+        sources, targets = by_locator.get(start, []), by_locator.get(end, [])
+        if len(sources) != 1 or len(targets) != 1:
+            continue
+        source, target = sources[0], targets[0]
+        if (source["round_order"] != ROUND_NAMES["1/2"][0] or
+                target["round_order"] != ROUND_NAMES["final"][0] or not source["winner"]):
+            continue
+        winner = source["winner"]["names"]
+        if start == "topic-49760776#post29710":
+            winner = ["Taeda" if name == "Таёда" else name for name in winner]
+        if _side_key(winner) == _side_key(target["sides"][side]):
+            edges.append({"from": source["ref"], "to": target["ref"], "side": side})
+    # Обе витрины проводят линии только по подтверждённым переходам.
     ordered = sorted(rounds.values(), key=lambda row: row["order"])
-    main = [row for row in ordered if row["order"] != ROUND_NAMES["third"][0]]
-    by_ref = {row["ref"]: row for row in series_rows}
-    links = []
-    complete = len(main) >= 2
-    previous = []
-    for round_row in main:
-        current = [by_ref[ref] for ref in round_row["series"]]
-        if not all(row["complete"] and row["winner"] for row in current):
-            complete = False
-            break
-        if previous:
-            winners = {_side_key(row["winner"]["names"], identities): row["ref"] for row in previous}
-            if len(winners) != len(previous):
-                complete = False
-                break
-            consumed = []
-            for row in current:
-                for side_index, side in enumerate(row["sides"]):
-                    source = winners.get(_side_key(side, identities))
-                    if not source:
-                        complete = False
-                        break
-                    links.append({"from": source, "to": row["ref"], "side": side_index})
-                    consumed.append(_side_key(side, identities))
-                if not complete:
-                    break
-            if not complete or len(consumed) != len(set(consumed)) or set(consumed) != set(winners):
-                complete = False
-                break
-        previous = current
-    if not complete:
-        links = []
-    return {
-        "mode": "tree" if complete else "list",
-        "rounds": ordered,
-        "links": links,
-        "note": ("Связь раундов восстановлена по победителям сохранённых серий." if complete else
-                 "Связь раундов восстановлена не полностью; показаны сохранённые серии без выдуманных пар."),
-    }
+    return {"rounds": ordered, "edges": edges, "links": edges,
+            "mode": "tree" if edges else "list",
+            "note": "Показаны только переходы, подтверждённые протоколами." if edges
+                    else "Переходы между раундами не подтверждены. Серии показаны списком."}
 
 
-def _build_tournaments(matches, standings, identities=None):
+def _build_tournaments(matches, standings):
+    matches_by_ref = {game["ref"]: game for game in matches}
     grouped = OrderedDict()
     for game in matches:
         grouped.setdefault(_tournament_key(game), []).append(game)
@@ -257,7 +253,7 @@ def _build_tournaments(matches, standings, identities=None):
         bracket_groups = OrderedDict()
         for row in all_series:
             bracket_groups.setdefault(row.get("league") or "Общая сетка", []).append(row)
-        brackets = [{"name": league, **_bracket(rows, identities)} for league, rows in bracket_groups.items()]
+        brackets = [{"name": league, **_bracket(rows, matches_by_ref)} for league, rows in bracket_groups.items()]
         tournaments.append({
             "id": tournament_id, "name": name, "season": season, "kind": kind,
             "kind_label": kind_label, "formats": formats, "format_label": format_label,
@@ -332,7 +328,7 @@ def build_archive(carrier):
     matches = [game for game in carrier.get("matches", []) if not game.get("review")]
     aliases = carrier.get("player_aliases") or {}
     identities = _identity_index(aliases)
-    tournaments = _build_tournaments(matches, carrier.get("standings", []), identities)
+    tournaments = _build_tournaments(matches, carrier.get("standings", []))
     series = []
     for tournament in tournaments:
         tournament_matches = [game for game in matches if _tournament_id(game) == tournament["id"]]
