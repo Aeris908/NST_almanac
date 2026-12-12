@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS acme_editor_events (
 
 def _raw(connection):
     """Снять только известные обёртки транзакции и PG, не открывая второго соединения."""
-    while hasattr(connection, "connection"):
+    while getattr(connection, "connection", connection) is not connection:
         connection = connection.connection
     return getattr(connection, "_raw", connection)
 
