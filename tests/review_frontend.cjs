@@ -558,6 +558,8 @@ async function task10Main() {
       assert.ok(retryButton(host), 'HTTP200 {} принят как пустой архив; кнопки retry нет');
       malformed = false; retryButton(host).click(); await drain();
       assert.equal(app.requests.length, 2);
+      assert.equal(host.querySelectorAll('.match-card').length,24);
+      app.document.getElementById('showFullFeed').click();
       assert.equal(host.querySelectorAll('.match-card').length, full.matches.length);
     } finally { app.close(); }
   });
