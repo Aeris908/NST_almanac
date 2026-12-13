@@ -12,25 +12,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../player-pages.css">
   <link rel="stylesheet" href="../audio-player.css">
+  <link rel="stylesheet" href="../portal-nav.css">
 </head>
 <body data-discipline="player-archive">
   <a class="skip-link" href="#main">К содержанию</a>
   <div class="page-wrap">
-    <header class="site-header">
-      <a class="site-brand" href="../index.html"><span class="site-badge">NST</span> Альманах</a>
-      <nav aria-label="Разделы альманаха">
-        <a href="../players.html">Игроки</a>
-        <a href="../soccer.html">Футбол</a>
-        <a href="../acme-basketball.html">ACME</a>
-        <a href="../wiki/index.html">Вики</a>
-      </nav>
+    <header class="site-header nst-reader-head">
+      @@READER_NAV@@
     </header>
 
     <main id="main">
       <section class="player-hero" aria-labelledby="player-title">
         <div class="player-mark" aria-hidden="true">@@PLAYER_MARK@@</div>
         <div class="hero-copy">
-          <p class="eyebrow">Архивное досье · постоянная страница</p>
+          <p class="eyebrow">Картотека NST / Игрок</p>
           <h1 id="player-title">@@NICK@@</h1>
           <p class="discipline-line">@@DISCIPLINES@@</p>
           <p class="aliases">Написания в БД: @@ALIASES@@</p>
@@ -40,6 +35,7 @@
       <nav class="profile-links" aria-label="Существующие профили игрока">
         <a class="profile-link" href="@@CATALOG_URL@@">Найти в каталоге</a>
         @@PROFILE_LINKS@@
+        <a class="profile-link" href="#career-title">К турнирам и источникам ↓</a>
       </nav>
 
       <section class="clean-card overview" aria-labelledby="overview-title">

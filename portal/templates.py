@@ -28,9 +28,42 @@ def json_for_script(value):
     )
 
 
+# Только метаданные оформления страниц, а не поля БД. Генераторы данных не знают о шапке.
+_READER_PAGES = {
+    "landing_page.html": ("Альманах", "span"),
+    "soccer_page.html": ("Футбол Goal 3", "h1"),
+    "acme_compact.html": ("Баскетбол", "span"),
+    "quotes_page.html": ("Золотой цитатник", "h1"),
+    "players_page.html": ("Каталог игроков", "h1"),
+    "player_page.html": ("Досье игрока", "span"),
+    "wiki_article.html": ("Вики", "span"),
+    "wiki_index.html": ("Вики", "span"),
+    "search_page.html": ("Архив", "span"),
+    "timeline_page.html": ("Хронология", "span"),
+}
+
+
+def _reader_nav(name):
+    """Один компонент для корневых и вложенных страниц; редактор сохраняет прежний URL."""
+    label, tag = _READER_PAGES[name]
+    root = "../" if name in {"player_page.html", "wiki_article.html", "wiki_index.html"} else ""
+    editors = {
+        "soccer_page.html": 'id="editorEntry" href="soccer.html?edit=1" aria-label="Редактор матчей"',
+        "acme_compact.html": 'href="acme-editor.html" aria-label="Редактор ACME"',
+    }
+    values = {"ROOT": root, "BRAND": f"<{tag}>{label}</{tag}>",
+              "EDITOR": editors.get(name, f'href="{root}wiki/admin/index.html" aria-label="Редактор вики"')}
+    for key, page in (("PLAYERS", "players_page.html"), ("HISTORY", "timeline_page.html"),
+                      ("SEARCH", "search_page.html")):
+        values[key + "_CURRENT"] = ' aria-current="page"' if page == name else ""
+    partial = (TEMPLATES_DIR / "reader_nav.html").read_text(encoding="utf-8")
+    return TOKEN_PATTERN.sub(lambda match: values[match[1]], partial)
+
+
 def load_template(name):
-    """Return a template's text with newline handling normalised to ``\\n``."""
-    return (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+    """Прочитать шаблон и подставить общую шапку до токенов конкретной страницы."""
+    text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+    return text.replace("@@READER_NAV@@", _reader_nav(name)) if "@@READER_NAV@@" in text else text
 
 
 def group_thousands(number):

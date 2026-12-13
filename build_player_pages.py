@@ -16,7 +16,7 @@ from portal.player_pages import build_html, load_player_pages
 
 OUTPUT_DIRECTORY = "player"
 ASSETS = ("player-pages.css",)
-SHARED_ASSETS = ("favicon.svg", "audio-player.css", "audio-player.js", "audio/playlist-manifest.js")
+SHARED_ASSETS = ("favicon.svg", "portal-nav.css", "audio-player.css", "audio-player.js", "audio/playlist-manifest.js")
 
 
 def _check_output_path(path):

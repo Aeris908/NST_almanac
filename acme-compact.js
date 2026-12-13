@@ -478,6 +478,16 @@
     heading.tabIndex = -1;
     title.append(heading, make("p", "", row.canonical_player ? `Каталог: ${row.canonical_player}` : row.identity_status));
     if (row.aliases?.length) title.append(make("p", "player-aliases", `Алиасы: ${row.aliases.join(", ")}`));
+    // Чанк не может перенаправить читателя на другой сайт или за пределы player/.
+    if (typeof row.archive_profile === "string" && /^player\/(?:[A-Za-z0-9_-]|%[A-F0-9]{2})+\.html$/.test(row.archive_profile)) {
+      let filename = "";
+      try { filename = decodeURIComponent(row.archive_profile.slice(7)); } catch (_) { /* Неверный URL: ссылки не будет. */ }
+      if (/^[\p{L}\p{N}_-]+\.html$/u.test(filename)) {
+        const profile = make("a", "dossier-chip", "Карьера и источники игрока →");
+        profile.href = row.archive_profile;
+        title.append(profile);
+      }
+    }
     head.append(title);
     const stats = row.stats, metrics = make("div", "dossier-metrics");
     [["Матчей", stats.matches], ["Побед", stats.wins], ["Ничьих", stats.draws], ["Поражений", stats.losses], ["Очки", stats.points_for], ["Пропущено", stats.points_against], ["±", `${stats.point_diff > 0 ? "+" : ""}${stats.point_diff}`], ["Овертаймы", stats.overtime]].forEach(([label, value]) => {

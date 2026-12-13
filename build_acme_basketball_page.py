@@ -11,6 +11,7 @@ from db.acme import acme_from_db
 from portal.acme_archive import build_archive, effective_scores
 from portal.acme_chunks import acme_summary
 from portal.acme_stats import build_statistics
+from portal.player_pages import player_alias_urls
 from portal.templates import group_thousands, json_for_script, render
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -29,7 +30,7 @@ def load_data(db_path=None, metadata=None):
     return acme_from_db(db_path or store.DB_PATH, metadata)
 
 
-def build_html(carrier=None, *, db_path=None, chunk_dir=None, research=None, editor_db=None):
+def build_html(carrier=None, *, db_path=None, chunk_dir=None, research=None, editor_db=None, profile_urls=None):
     """Отрисовать снимок читателя; без снимка прочитать БД.
 
     При явном db_path переданный carrier — только метаданные, не источник счёта.
@@ -69,6 +70,12 @@ def build_html(carrier=None, *, db_path=None, chunk_dir=None, research=None, edi
         if link:
             row.update(canonical_player=link['nick'], catalog_slug=link['slug'],
                        identity_status='подтверждено редактором ACME', aliases=[])
+    for row in archive['players']:
+        # Только полный, однозначный индекс постоянных страниц. Совпадения в свободном тексте не годятся.
+        targets = {profile_urls[key] for name in (row["player"], row.get("canonical_player"))
+                   if name and profile_urls and (key := name.strip().casefold()) in profile_urls}
+        if len(targets) == 1 and None not in targets:
+            row["archive_profile"] = targets.pop()
     research = research or {}
     annotations = {row["id"]: research[row["id"]] for row in archive["tournaments"] if row["id"] in research}
     payload = {**stats, "archive": archive, "research": annotations, "parity": carrier.get("parity"),
@@ -99,7 +106,8 @@ def main(db_path=None, *, editor_db=None):
     research = json.loads(Path("data/acme_tournament_research.json").read_text(encoding="utf-8"))
     if research.get("schema_version") != 1 or research.get("discipline") != "basketball":
         raise ValueError("Неподдерживаемый формат исследования ACME")
-    options = dict(research=research["tournaments"], editor_db=editor_db)
+    profiles = player_alias_urls(db_path or store.DB_PATH)
+    options = dict(research=research["tournaments"], editor_db=editor_db, profile_urls=profiles)
     html = build_html(carrier, chunk_dir=OUTPUT_PATH.parent / "site-data", **options)
     OUTPUT_PATH.with_name("acme-full.html").write_text(build_html(carrier, **options), encoding="utf-8")
     OUTPUT_PATH.with_name("acme-editor.html").write_bytes(Path("templates/acme_editor.html").read_bytes())

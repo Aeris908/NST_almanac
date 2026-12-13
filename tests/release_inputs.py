@@ -56,7 +56,7 @@ special_tournaments_data.json team_tournaments_data.json
 templates/acme_basketball_page.html templates/landing_page.html templates/player_page.html
 templates/players_page.html templates/queue_page.html templates/quotes_page.html
 templates/search_page.html templates/soccer_page.html templates/timeline_page.html
-templates/wiki_article.html templates/wiki_index.html timeline.css tournament_chronicles_data.py
+templates/reader_nav.html templates/wiki_article.html templates/wiki_index.html timeline.css tournament_chronicles_data.py
 vercel.json vk_match_sources_lookup.json vk_soccer_comments_cache.json wall_tournaments_posts.json
 wiki/admin/assets/index-CXZali32.js wiki/admin/assets/index-CwkmmwmB.css wiki/admin/index.html
 wiki/assets/wiki.css wiki/assets/wiki.js wiki_inspected.json wiki_pages_meta.json

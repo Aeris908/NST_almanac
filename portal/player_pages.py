@@ -85,6 +85,22 @@ def _connect_read_only(db_path):
     return con
 
 
+def _published_wiki(con):
+    """Только та legacy-статья, которую действительно соберёт build_wiki из этого среза."""
+    return {str(row[0]): (row[1], row[2]) for row in con.execute("""
+        SELECT a.legacy_id,a.slug,r.title FROM wiki_articles a JOIN wiki_revisions r ON r.article_id=a.id
+        WHERE a.legacy_id IS NOT NULL AND a.deleted_at IS NULL AND r.revision=(
+            SELECT max(v.revision) FROM wiki_revisions v WHERE v.article_id=a.id AND v.published_at IS NOT NULL
+        )
+    """) if row[1] != "index" and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", row[1])}
+
+
+def _local_wiki(kind, url, published):
+    """Номер чужой группы, обычный пост и похожий ник не доказывают связь."""
+    match = re.fullmatch(r"https?://(?:m\.)?vk\.(?:com|ru)/page-66162180_p?(\d+)", url)
+    return published.get(match[1]) if kind == "wiki" and match else None
+
+
 def _read_matches(con):
     """Метаданные и участие независимо от полноты состава противоположной стороны."""
     matches = {row["id"]: dict(row) for row in con.execute("""
@@ -115,6 +131,7 @@ def _read_matches(con):
     for match in matches.values():
         match["links"] = []
         match["rejected_links"] = 0
+    published = _published_wiki(con)
     for row in con.execute("select match_id,kind,url from match_links order by id"):
         match = matches.get(row["match_id"])
         if match is None:
@@ -122,6 +139,9 @@ def _read_matches(con):
         url = source_url(row["url"])
         if url:
             link = {"kind": row["kind"], "url": url}
+            article = _local_wiki(row["kind"], url, published)
+            if article:
+                link["article"] = article
             if link not in match["links"]:
                 match["links"].append(link)
         else:
@@ -209,6 +229,7 @@ def _tournaments(records, standings):
         ordered_links = sorted(links.values(), key=lambda row: (row["kind"], row["url"]))
         entry["source_links_total"] = len(ordered_links)
         entry["source_links"] = ordered_links[:SOURCE_LINK_LIMIT]
+        entry["wiki_articles"] = sorted({link["article"] for link in ordered_links if link.get("article")})
         result.append(entry)
     return sorted(result, key=lambda row: (row["year"] is None, row["year"] or 0,
                                            row["season"], row["tournament"], row["tournament_id"]))
@@ -245,6 +266,45 @@ def _profile_links(nick, aliases, records, standings, source_names):
     return links
 
 
+def _player_directory(con):
+    """Имена статических страниц и алиасы из одного среза, с общей проверкой коллизий."""
+    players = [dict(row) for row in con.execute(
+        "select id,slug,nick from players where kind='player' order by slug")]
+    filenames = Counter()
+    for player in players:
+        try:
+            player["filename"] = player_filename(player["slug"])
+            player["unavailable_reason"] = None
+            filenames[player["filename"].casefold()] += 1
+        except ValueError:
+            player["filename"] = None
+            player["unavailable_reason"] = "Пустой или небезопасный slug: требуется исправление БД"
+    for player in players:
+        filename = player["filename"]
+        if filename and filenames[filename.casefold()] > 1:
+            player["filename"] = None
+            player["unavailable_reason"] = "Коллизия slug без учёта регистра: требуется исправление БД"
+    aliases = defaultdict(list)
+    for row in con.execute("select player_id,alias from player_aliases order by alias"):
+        aliases[row["player_id"]].append(row["alias"])
+    return players, aliases
+
+
+def player_alias_urls(db_path=store.DB_PATH):
+    """Переход из ACME: только по однозначной связи с реальной постоянной страницей."""
+    con = _connect_read_only(db_path)
+    try:
+        players, aliases = _player_directory(con)
+    finally:
+        con.close()
+    targets = defaultdict(set)
+    for player in players:
+        url = player_page_href(player["slug"]) if player["filename"] else None
+        for name in (player["nick"], *aliases[player["id"]]):
+            targets[name.strip().casefold()].add(url)
+    return {name: next(iter(urls)) if len(urls) == 1 else None for name, urls in targets.items()}
+
+
 def load_player_pages(db_path=store.DB_PATH):
     """Детерминированные досье всех kind=player, включая игроков без учтённых матчей.
 
@@ -253,25 +313,7 @@ def load_player_pages(db_path=store.DB_PATH):
     """
     con = _connect_read_only(db_path)
     try:
-        players = [dict(row) for row in con.execute(
-            "select id,slug,nick from players where kind='player' order by slug")]
-        filenames = Counter()
-        for player in players:
-            try:
-                player["filename"] = player_filename(player["slug"])
-                player["unavailable_reason"] = None
-                filenames[player["filename"].casefold()] += 1
-            except ValueError:
-                player["filename"] = None
-                player["unavailable_reason"] = "Пустой или небезопасный slug: требуется исправление БД"
-        for player in players:
-            filename = player["filename"]
-            if filename and filenames[filename.casefold()] > 1:
-                player["filename"] = None
-                player["unavailable_reason"] = "Коллизия slug без учёта регистра: требуется исправление БД"
-        aliases = defaultdict(list)
-        for row in con.execute("select player_id,alias from player_aliases order by alias"):
-            aliases[row["player_id"]].append(row["alias"])
+        players, aliases = _player_directory(con)
         matches, participation, source_names = _read_matches(con)
         standings = _read_standings(con)
     finally:
@@ -367,6 +409,12 @@ def _tournament_html(tournament):
         f' · пример идентификатора: <span class="reference">{_text(source["reference"])}</span></li>'
         for source in tournament["sources"]
     )
+    articles = "".join(
+        f'<a href="../wiki/{_text(slug)}.html">{_text(title)}</a>'
+        for slug, title in tournament.get("wiki_articles", ())
+    )
+    local_archive = (f'<div class="nst-source-note"><span>Источник в архиве NST</span>{articles}</div>'
+                     if articles else "")
     evidence = (f'<p>Переходы: {len(tournament["source_links"])} из {tournament["source_links_total"]} '
                 f'разных сохранённых URL (выборка).</p><ul class="source-links">{links}</ul>') if links else (
                     '<p>У матчевых записей нет сохранённых публичных HTTP(S)-ссылок.</p>')
@@ -378,7 +426,7 @@ def _tournament_html(tournament):
         f'<p><strong>{stats["matches"]} матчевых записей</strong> · {_record_html(stats)}</p>'
         f'<p>Технические: {stats["technical"]}. Со ссылкой: {stats["with_source_links"]} '
         f'из {stats["matches"]}. С точной датой: {stats["exact_dates"]}.</p>'
-        + _standings_html(tournament["standings"])
+        + local_archive + _standings_html(tournament["standings"])
         + f'<details><summary>Источники и охват турнира</summary>{evidence}'
         + (f'<ul class="source-identifiers">{sources}</ul>' if sources else "")
         + '</details></li>'

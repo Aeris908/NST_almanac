@@ -9,16 +9,12 @@
   <link rel="stylesheet" href="audio-player.css">
   <link rel="stylesheet" href="search.css">
   <script src="search.js" defer></script>
+  <link rel="stylesheet" href="portal-nav.css">
 </head>
 <body data-discipline="search">
   <a class="skip-link" href="#searchQuery">К поиску</a>
-  <header class="site-header">
-    <a class="brand" href="index.html"><span class="logo-badge">NST</span><span>Альманах<small>Nekketsu Sports Tournaments</small></span></a>
-    <nav aria-label="Разделы альманаха">
-      <a href="index.html">Главная</a><a href="soccer.html">Футбол</a>
-      <a href="players.html">Игроки</a><a href="quotes.html">Цитатник</a><a href="wiki/index.html">Вики</a><a href="timeline.html">Хронология</a>
-      <a href="search.html" aria-current="page">Поиск</a>
-    </nav>
+  <header class="site-header nst-reader-head">
+    @@READER_NAV@@
   </header>
 
   <main id="siteSearch" data-index-url="@@INDEX_URL@@">

@@ -18,27 +18,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Rubik:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Russo+One&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/wiki.css">
+  <link rel="stylesheet" href="../portal-nav.css">
 </head>
 <body>
   <a class="wiki-skip-link" href="#mainContent">Перейти к статье</a>
   <header class="wiki-masthead wiki-masthead-compact">
-    <div class="wiki-masthead-inner">
-      <a class="wiki-brand" href="../index.html" aria-label="На главную NST">
-        <span class="wiki-brand-mark">NST</span>
-        <span class="wiki-brand-copy"><strong>Альманах / Вики</strong><small>Архив сообщества</small></span>
-      </a>
-      <nav class="wiki-nav" aria-label="Разделы вики">
-        <a href="./index.html">Все статьи</a>
-        <a href="../index.html">В альманах</a>
-        <a href="./admin/index.html">Редактор</a>
-      </nav>
-    </div>
+    @@READER_NAV@@
   </header>
 
   <main class="wiki-reading-layout" id="mainContent">
     <article class="wiki-article" data-content-hash="@@CONTENT_HASH@@">
       <header class="wiki-article-header">
-        <p class="wiki-eyebrow">Архив / Статья</p>
+        <p class="wiki-eyebrow"><a href="./index.html">Вики</a> / Архивная статья</p>
         <h1>@@TITLE@@</h1>
         <div class="wiki-article-meta">
           <span>Опубликовано <time datetime="@@PUBLISHED_DATE@@">@@DISPLAY_DATE@@</time></span>

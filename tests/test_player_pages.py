@@ -528,3 +528,29 @@ def test_реальные_переходы_на_источники_имеют_с
                         assert (row["id"], row["source_url"]) in standings
     finally:
         con.close()
+
+def test_постоянный_профиль_не_угадывается_по_неоднозначному_алиасу(player_db):
+    with sqlite3.connect(player_db) as con:
+        con.execute("insert into player_aliases(alias,player_id,source) values ('ALPHA',2,'Архив')")
+    names = pages.player_alias_urls(player_db)
+    assert names["a"] == pages.player_page_href("альфа")
+    assert names["alpha"] is None
+    assert names["beta"] == pages.player_page_href("beta")
+
+
+def test_только_опубликованная_вики_nst_появляется_рядом_с_источником(player_db):
+    with sqlite3.connect(player_db) as con:
+        con.execute("insert into wiki_articles(id,legacy_id,slug,title) values(1,123,'source-123','Черновик')")
+        con.executemany("insert into wiki_revisions(article_id,revision,title,published_at) values(1,?,?,?)",
+                        [(1, "Статья & протоколы", "2020-01-01"), (2, "Скрытая редакция", None)])
+        con.execute("insert into match_links(match_id,kind,url) values(1,'wiki','https://vk.ru/page-66162180_p123')")
+    html = pages.build_html(by_id(player_db))
+    assert '<a href="../wiki/source-123.html">Статья &amp; протоколы</a>' in html
+    assert "Скрытая редакция" not in html
+    with sqlite3.connect(player_db) as con:
+        con.execute("update match_links set url='https://vk.ru/page-42_p123' where url like '%_p123'")
+    assert "../wiki/source-123.html" not in pages.build_html(by_id(player_db))
+    with sqlite3.connect(player_db) as con:
+        con.execute("update match_links set url='https://vk.com/page-66162180_123' where url like '%_p123'")
+        con.execute("update wiki_articles set deleted_at='2021-01-01',deleted_by='Тест'")
+    assert "../wiki/source-123.html" not in pages.build_html(by_id(player_db))
