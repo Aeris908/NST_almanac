@@ -3,7 +3,7 @@
   'use strict';
 
   const KINDS = ['player', 'tournament', 'article', 'quote'];
-  const LABELS = { player: 'Игрок', tournament: 'Турнир', article: 'Статья', quote: 'Цитата' };
+  const LABELS = { comparison: 'Личные встречи', player: 'Игрок', tournament: 'Турнир', article: 'Статья', quote: 'Цитата' };
   const PAGE_SIZE = 40;
   const QUERY_LIMIT = 200;
   const INDEX_URL = /^site-data\/search-[a-f0-9]{64}\.json$/;
@@ -14,6 +14,14 @@
 
   function safeHref(value) {
     if (typeof value !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(value)) return null;
+    if (value.startsWith('player/')) {
+      const match = /^player\/([A-Za-z0-9_%-]+)\.html$/.exec(value);
+      if (!match) return null;
+      try {
+        const slug = decodeURIComponent(match[1]);
+        return /^[\p{L}\p{N}_-]+$/u.test(slug) ? value : null;
+      } catch (_) { return null; }
+    }
     const allowed = /^(?:quotes\.html|acme-basketball\.html(?:#\/tournament\/t-[a-zA-Z0-9_%~-]+-[a-f0-9]{8})?|players\.html\?q=[a-zA-Z0-9_.~%-]+&disc=all|wiki\/[a-z0-9]+(?:-[a-z0-9]+)*\.html|soccer\.html#\/(?:season\/[1-9]\?view=matches|(?:team|special)\/[a-zA-Z0-9_.~%-]+\?view=about|seasons|teams|special))$/;
     if (!allowed.test(value) || value === 'wiki/index.html') return null;
     try { decodeURIComponent(value); } catch (_) { return null; }
@@ -31,14 +39,16 @@
     }
     const ids = new Set();
     const counts = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
-    const fields = new Set(['id', 'kind', 'title', 'url', 'meta', 'aliases', 'text']);
-    const urls = { player: 'players.html?', article: 'wiki/', quote: 'quotes.html', tournament: '' };
+    const fields = new Set(['id', 'kind', 'title', 'url', 'meta', 'aliases', 'text', 'h2h']);
+    const urls = { article: 'wiki/', quote: 'quotes.html', tournament: '' };
     const items = data.items.map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).some((key) => !fields.has(key)) ||
           !KINDS.includes(item.kind) || typeof item.title !== 'string' || !item.title.trim() ||
           typeof item.meta !== 'string' || !item.meta.trim() || typeof item.url !== 'string' ||
           (item.url === '' ? item.kind !== 'tournament' : !safeHref(item.url)) ||
-          (item.kind !== 'tournament' && !item.url.startsWith(urls[item.kind])) ||
+          (item.kind === 'player' && !/^(?:player\/|players\.html\?)/.test(item.url)) ||
+          (item.h2h !== undefined && (item.kind !== 'player' || item.h2h !== true)) ||
+          (Object.hasOwn(urls, item.kind) && item.kind !== 'tournament' && !item.url.startsWith(urls[item.kind])) ||
           (item.kind === 'tournament' && item.url && !/^(?:soccer|acme-basketball)\.html/.test(item.url)) ||
           typeof item.id !== 'string' || !/^(?:player|tournament|document|article|quote):[1-9][0-9]*$/.test(item.id) ||
           (item.id.split(':')[0] === 'document' ? item.kind !== 'tournament' : item.id.split(':')[0] !== item.kind) ||
@@ -56,6 +66,33 @@
     return items;
   }
 
+  // Не угадываем коллизии алиасов, разбиения составных ников и полные имена игроков.
+  function comparison(items, needle) {
+    if (!needle.includes(' ')) return null;
+    const names = new Map();
+    for (const player of items) {
+      if (player.kind !== 'player') continue;
+      for (const name of [player._title, ...player._aliases]) {
+        if (!names.has(name)) names.set(name, player);
+        else if (names.get(name) !== player) names.set(name, null);
+      }
+    }
+    if (names.has(needle)) return null;
+    const words = needle.split(' ');
+    let pair;
+    for (let i = 1; i < words.length; i++) {
+      const left = words.slice(0, i).join(' '), right = words.slice(i).join(' ');
+      if (!names.has(left) || !names.has(right)) continue;
+      const a = names.get(left), b = names.get(right);
+      if (!a || !b || a === b || !a.h2h || !b.h2h || (pair && (a !== pair[0] || b !== pair[1]))) return null;
+      pair = [a, b];
+    }
+    if (!pair) return null;
+    const [a, b] = pair;
+    return {kind: 'comparison', title: a.title + ' — ' + b.title, meta: 'Сравнить игроков в Goal 3',
+      url: 'soccer.html#/h2h?' + new URLSearchParams({p1: a.title, p2: b.title})};
+  }
+
   function search(items, query, kind = 'all') {
     const needle = fold(String(query || '').slice(0, QUERY_LIMIT));
     const terms = needle.split(' ').filter(Boolean);
@@ -68,9 +105,12 @@
       if (item._title.includes(needle)) return 4;
       return 5;
     }
-    return items.filter((item) => (kind === 'all' || item.kind === kind) && terms.every((term) => item._search.includes(term)))
+    const found = items.filter((item) => (kind === 'all' || item.kind === kind) && terms.every((term) => item._search.includes(term)))
       .sort((a, b) => rank(a) - rank(b) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) ||
         a.title.localeCompare(b.title, 'ru') || a.id.localeCompare(b.id));
+    const pair = (kind === 'all' || kind === 'player') && comparison(items, needle);
+    if (pair) found.unshift(pair);
+    return found;
   }
 
   function readState(href) {
@@ -107,7 +147,7 @@
       card.dataset.kind = item.kind;
       card.append(node('span', 'result-kind', LABELS[item.kind]));
       const title = node('h3');
-      const href = safeHref(item.url);
+      const href = item.kind === 'comparison' ? item.url : safeHref(item.url);
       if (href) {
         const link = node('a', '', item.title); link.href = item.kind === 'quote' ? href + '?id=' + item.id.split(':')[1] : href;
         title.append(link);

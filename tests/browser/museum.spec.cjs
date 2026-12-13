@@ -26,8 +26,16 @@ test('Поиск: ленивый HTTP-индекс, фильтр и перехо
   await page.reload();
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/\/players\.html\?q=ectoPower/);
-  await expect(page.locator('#playersGrid [data-nick="ectoPower"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/player\/[^/]+\.html$/);
+  await expect(page.locator('#player-title')).toHaveText('ectoPower');
+});
+
+test('Поиск известных соперников открывает их личную встречу', async ({ page }) => {
+  await page.goto('/search.html?q=Memori+Kunio');
+  await page.locator('#searchResults [data-kind=comparison] a').click();
+  await expect(page).toHaveURL(/soccer\.html#\/h2h\?p1=Memori&p2=Kunio$/);
+  await expect(page.locator('#h2hSelectP1')).toHaveValue('Memori');
+  await expect(page.locator('#h2hSelectP2')).toHaveValue('Kunio');
 });
 
 test('Поиск: реальный HTTP 503 индекса и успешный retry', async ({ page, request }) => {
