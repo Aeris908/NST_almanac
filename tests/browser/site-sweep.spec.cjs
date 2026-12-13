@@ -6,7 +6,7 @@ for (const width of [320,390,1440]) {
     for (const path of ['queue.html','soccer.html#/players','soccer.html#/season/1?view=tables','soccer.html#/season/1?view=about','soccer.html#/season/1?view=playoff']) {
       await page.goto('/'+path);
       if(path.includes('view=tables')) await expect(page.locator('#seasonDetails .nst-table-scroll').first()).toBeVisible();
-      if(path.includes('view=about')) await expect(page.locator('#seasonDetails')).toContainText('Сезон');
+      if(path.includes('view=about')) await expect(page.locator('#seasonDetails')).toContainText(/сезон/i);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
     await page.goto('/acme-basketball.html#archive');

@@ -113,6 +113,8 @@
       box.textContent = text;
     }
     function hidePlayerModal() {
+      if (sourceDialog?.id === 'videoModal') closeVideoModal();
+      else if (sourceDialog) closeSourceDialog(sourceDialog);
       const modal = document.getElementById('playerModal');
       if (!modal.classList.contains('active')) return;
       modal.classList.remove('active');
@@ -801,10 +803,15 @@
       return id;
     }
 
-    let sourceDialog = null, sourceOpener = null;
+    let sourceDialog = null, sourceOpener = null, sourceBackground = [];
     function openSourceDialog(modal) {
-      if (sourceDialog !== modal) sourceOpener = document.activeElement;
-      sourceDialog = modal;
+      if (sourceDialog !== modal) {
+        if (sourceDialog) closeSourceDialog(sourceDialog);
+        sourceOpener = document.activeElement;
+        sourceBackground = [...document.body.children].filter(el=>!['SCRIPT','STYLE','LINK'].includes(el.tagName)).map(el=>[el,el.inert]);
+        sourceBackground.forEach(([el])=>{ el.inert = el !== modal; });
+        sourceDialog = modal;
+      }
       modal.style.display = 'flex';
       modal.querySelector('.modal-close')?.focus();
     }
@@ -813,7 +820,9 @@
       modal.style.display = 'none';
       if (sourceDialog === modal) {
         sourceDialog = null;
-        if (sourceOpener?.isConnected) sourceOpener.focus();
+        sourceBackground.forEach(([el,previous])=>{ el.inert = previous; });
+        sourceBackground = [];
+        if (sourceOpener?.isConnected && !sourceOpener.closest('[inert]')) sourceOpener.focus();
         sourceOpener = null;
       }
     }
