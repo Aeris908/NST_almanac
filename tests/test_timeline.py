@@ -511,7 +511,11 @@ def test_static_navigation_has_unique_targets_and_accessible_structure(timeline_
     assert "main" in parsed.tags
     # Три события и отдельная раскрываемая справка к ленте.
     assert '<summary id="archive-key-title">Как читать эту ленту</summary>' in html
-    assert parsed.tags.count("details") == parsed.tags.count("summary") == 4
+    # Общесайтовое меню тоже использует details, но не относится к данным хронологии.
+    content = Structure()
+    content.feed(html[html.index("<main "):html.index("</main>")])
+    assert content.tags.count("details") == content.tags.count("summary") == 4
+    assert parsed.tags.count("details") == parsed.tags.count("summary") == 5
     assert '<html lang="ru">' in html
     assert 'class="skip-link" href="#main"' in html
     assert 'tabindex="-1"' in html
