@@ -358,15 +358,31 @@
       return b.stats.matches - a.stats.matches || a.player.localeCompare(b.player, "ru");
     });
   };
-  const renderPlayers = (target, rows) => {
-    const box = byId(target);
-    box.replaceChildren(...rows.map(playerCard));
-    if (target === "playersGrid") {
-      byId("playersEmpty").hidden = rows.length > 0;
-      byId("playerCount").textContent = `Показано ${rows.length} из ${players.length} исходных ников`;
-    }
+  // Tournament participants still show the complete team. Only the global catalog is paged.
+  const renderPlayers = (target, rows) => byId(target).replaceChildren(...rows.map(playerCard));
+  const PLAYER_BATCH = 12;
+  let catalogRows = [];
+  let catalogShown = 0;
+  const appendPlayerBatch = (moveFocus = false) => {
+    const next = catalogRows.slice(catalogShown, catalogShown + PLAYER_BATCH).map(playerCard);
+    if (!next.length && catalogShown) return;
+    byId("playersGrid").append(...next);
+    catalogShown += next.length;
+    const remaining = catalogRows.length - catalogShown;
+    byId("playerCount").textContent = `Показано ${catalogShown} из ${catalogRows.length} · всего ников: ${players.length}`;
+    byId("playersEmpty").hidden = catalogRows.length !== 0;
+    const more = byId("morePlayers");
+    more.hidden = remaining === 0;
+    more.textContent = `Показать ещё ${Math.min(PLAYER_BATCH, remaining)}`;
+    if (moveFocus && next.length) next[0].querySelector("a")?.focus({preventScroll: false});
   };
-  const renderPlayerCatalog = () => renderPlayers("playersGrid", visiblePlayers());
+  const renderPlayerCatalog = () => {
+    catalogRows = visiblePlayers();  // Always filter and sort the full archive.
+    catalogShown = 0;
+    byId("playersGrid").replaceChildren();
+    appendPlayerBatch();
+  };
+  byId("morePlayers").addEventListener("click", () => appendPlayerBatch(document.activeElement === byId("morePlayers")));
   ["playerSearch", "playerSort", "playerIdentity"].forEach((id) => byId(id).addEventListener(byId(id).tagName === "INPUT" ? "input" : "change", renderPlayerCatalog));
 
   const renderTournamentHub = () => {

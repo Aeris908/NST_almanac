@@ -83,6 +83,20 @@
       <div><strong>@@ACME_PLAYERS@@</strong><span>ников в протоколах</span></div>
     </section>
 
+    <div class="archive-grid">
+      <section class="panel leaders-panel" aria-labelledby="leadersTitle">
+        <div class="panel-heading"><div><p class="eyebrow">По суммарным очкам</p><h2 id="leadersTitle">Лидеры архива</h2></div><span>Топ-12</span></div>
+        <p class="panel-note">В командном матче очки и результат засчитываются каждому участнику стороны.</p>
+        <div class="table-scroll"><table><thead><tr><th>#</th><th>Игрок</th><th>М</th><th>В</th><th>П</th><th>Очки</th><th>±</th></tr></thead><tbody id="leadersBody"></tbody></table></div>
+      </section>
+
+      <section class="panel standings-panel" id="standings" aria-labelledby="standingsTitle">
+        <div class="panel-heading"><div><p class="eyebrow">Не выведены из матчей</p><h2 id="standingsTitle">Турнирные таблицы</h2></div><span id="standingsCount"></span></div>
+        <p class="panel-note">Турнирные таблицы сохранены отдельно от матчей — именно так, как опубликованы в источниках.</p>
+        <div id="standingsList"></div>
+      </section>
+    </div>
+
     <section class="archive-section" id="tournamentHub" aria-labelledby="hubTitle">
       <div class="section-heading">
         <div><p class="eyebrow">Лиги · командные · кубки</p><h2 id="hubTitle" tabindex="-1">Турниры ACME</h2></div>
@@ -177,22 +191,9 @@
       </div>
       <div class="feed-toolbar"><p id="playerCount" role="status" aria-live="polite"></p></div>
       <div class="player-grid" id="playersGrid"></div>
+      <button type="button" class="load-more" id="morePlayers" aria-controls="playersGrid" hidden>Показать ещё игроков</button>
       <p class="empty-state" id="playersEmpty" hidden>Игроки не найдены.</p>
     </section>
-
-    <div class="archive-grid">
-      <section class="panel leaders-panel" aria-labelledby="leadersTitle">
-        <div class="panel-heading"><div><p class="eyebrow">По суммарным очкам</p><h2 id="leadersTitle">Лидеры архива</h2></div><span>Топ-12</span></div>
-        <p class="panel-note">В командном матче очки и результат засчитываются каждому участнику стороны.</p>
-        <div class="table-scroll"><table><thead><tr><th>#</th><th>Игрок</th><th>М</th><th>В</th><th>П</th><th>Очки</th><th>±</th></tr></thead><tbody id="leadersBody"></tbody></table></div>
-      </section>
-
-      <section class="panel standings-panel" id="standings" aria-labelledby="standingsTitle">
-        <div class="panel-heading"><div><p class="eyebrow">Не выведены из матчей</p><h2 id="standingsTitle">Турнирные таблицы</h2></div><span id="standingsCount"></span></div>
-        <p class="panel-note">Турнирные таблицы сохранены отдельно от матчей — именно так, как опубликованы в источниках.</p>
-        <div id="standingsList"></div>
-      </section>
-    </div>
 
     <section class="source-section" id="sources" aria-labelledby="sourcesTitle">
       <div class="section-heading">
