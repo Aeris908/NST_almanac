@@ -449,6 +449,10 @@ async function task10Main() {
       try {
         await drain();
         assert.deepEqual(app.requests, [app.data.match_index.lazy_url]);
+        assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, 24);
+        app.document.getElementById('loadMore').click();
+        assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, 48);
+        app.document.getElementById('showFullFeed').click();
         assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, full.matches.length);
         assert.deepEqual(app.errors, []);
       } finally { app.close(); }
@@ -460,6 +464,8 @@ async function task10Main() {
     try {
       app.intersect(); app.intersect(); await drain();
       assert.equal(app.requests.length, 1);
+      assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length,24);
+      app.document.getElementById("showFullFeed").click();
       assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, full.matches.length);
     } finally { app.close(); }
   });
@@ -505,10 +511,12 @@ async function task10Main() {
       const needle = index.find(row => row.search_note)?.search_note;
       assert.ok(needle);
       app.input('acmeSearch', needle); await drain();
+      app.document.getElementById('showFullFeed').click();
       assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length,
         index.filter(game => [game.tournament, game.season, game.stage, game.league,
           game.search_note, ...(game.sides || []).flat()].join(' ').toLocaleLowerCase('ru').includes(needle.toLocaleLowerCase('ru'))).length);
       app.input('acmeSearch', ''); app.input('tournamentFilter', tournaments[0].name); await drain();
+      app.document.getElementById("showFullFeed").click();
       assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, tournaments[0].match_refs.length);
       assert.equal(app.requests.length, 1);
     } finally { app.close(); }
@@ -644,6 +652,7 @@ async function task10Main() {
     const app = acmeApp({ hash: '#archive' });
     try {
       await drain(); app.input('acmeSearch', game.sides[0][0]); await drain();
+      app.document.getElementById("showFullFeed").click();
       const card = [...app.document.querySelectorAll('#matchFeed .match-card')]
         .find(row => row.textContent.includes(game.sides[1][0]) && row.querySelector('.match-stage b').textContent === '78:78');
       assert.ok(card); card.querySelector('.protocol-button').click(); await drain();

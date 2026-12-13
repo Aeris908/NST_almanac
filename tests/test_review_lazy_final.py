@@ -80,7 +80,7 @@ async function retryMalformed(kind, mutate) {
     broken=false; retryButton(host).click(); await drain();
     assert.equal(app.requests.filter(url => url === affected).length,before+1,kind + ': retry обязан сделать НОВЫЙ fetch');
     assert.equal(retryButton(host),undefined,kind + ': валидный ответ убирает retry');
-    if (kind === 'index') assert.equal(host.querySelectorAll('.match-card').length,742);
+    if (kind === 'index') { assert.equal(host.querySelectorAll('.match-card').length,24); app.document.getElementById('showFullFeed').click(); assert.equal(host.querySelectorAll('.match-card').length,742); }
     if (kind === 'protocol') assert.ok(host.querySelector('pre').textContent.length);
     if (kind === 'tournament') assert.equal(app.document.getElementById('tournamentContent').hidden,false);
     if (kind === 'dossier') assert.ok(host.querySelector('.match-card'));
@@ -230,6 +230,7 @@ async function canonical() {
   try {
     await drain();
     const game=chunk(app.data.match_index.lazy_url).matches.find(row => row.ref === canonical.ref);
+    app.document.getElementById('showFullFeed').click();
     const buttons=app.document.querySelectorAll('#matchFeed .protocol-button');
     const index=chunk(app.data.match_index.lazy_url).matches.findIndex(row => row.ref === canonical.ref);
     assert.equal(buttons[index].closest('.match-card').querySelector('.match-stage b').textContent,'78:78');

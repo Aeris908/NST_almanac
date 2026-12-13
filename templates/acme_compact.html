@@ -24,6 +24,7 @@
   </header>
 
   <main>
+    <noscript><p>Для интерактивного каталога ACME нужен JavaScript. Без него доступны: <a href="players.html">Досье игроков</a> · <a href="wiki/index.html">Архив вики</a> · <a href="timeline.html">Хронология</a>.</p></noscript>
     <section class="acme-hero" aria-labelledby="pageTitle">
       <div class="court-lines" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="hero-copy">
@@ -151,7 +152,8 @@
         <button type="button" id="resetFilters">Сбросить фильтры</button>
       </div>
       <div class="match-feed" id="matchFeed"></div>
-      <button type="button" class="load-more" id="loadMore" hidden>Открыть список матчей</button>
+      <div class="feed-actions"><button type="button" class="load-more" id="loadMore" aria-controls="matchFeed" hidden>Открыть список матчей</button>
+        <button type="button" class="load-more" id="showFullFeed" aria-controls="matchFeed" hidden>Показать весь список</button></div>
       <p class="empty-state" id="emptyState" hidden>Матчей не найдено. Измените запрос или сбросьте фильтры.</p>
     </section>
 

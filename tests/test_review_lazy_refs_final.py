@@ -83,6 +83,7 @@ async function membership() {
       if (preload === 'index') {
         app.route('#archive'); await drain();
         assert.ok(live(app).matches.some(match => match.ref === leg.ref));
+        assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, 24); app.document.getElementById('showFullFeed').click();
         assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, 742);
       }
       const beforeRequests = app.requests.length;

@@ -607,6 +607,8 @@
       return !query || fold([game.tournament, game.season, game.stage, game.league, game.search_note ?? game.note, names(game.sides?.[0]), names(game.sides?.[1])].join(" ")).includes(query);
     });
   };
+  const feedStep = 24;
+  let feedRows = [], shownMatches = 0;
   let feedLoaded = !data.match_index, feedStarted = !data.match_index;
   const renderFeed = () => {
     feedStarted = true;
@@ -618,11 +620,25 @@
       matches.splice(0, matches.length, ...(data.match_index.matches || []).map(rememberMatch));
       feedLoaded = true;
     }
-    const rows = filteredMatches();
-    byId("matchFeed").replaceChildren(...rows.map(matchCard));
-    byId("matchCount").textContent = `${rows.length} матчей · показаны все`;
-    byId("emptyState").hidden = rows.length !== 0; byId("matchFeed").hidden = rows.length === 0;
+    feedRows = filteredMatches();
+    shownMatches = 0;
+    byId("matchFeed").replaceChildren();
+    appendMatches(feedStep, false);
   };
+  function appendMatches(step, focusNew) {
+    const first = shownMatches, end = Math.min(first + step, feedRows.length);
+    const cards = feedRows.slice(first, end).map(matchCard);
+    const host = byId("matchFeed");
+    host.append(...cards); shownMatches = end;
+    const remaining = feedRows.length - end;
+    byId("matchCount").textContent = `Матчей найдено: ${feedRows.length} · показано: ${end}`;
+    byId("emptyState").hidden = feedRows.length !== 0; host.hidden = feedRows.length === 0;
+    byId("loadMore").hidden = remaining === 0;
+    byId("loadMore").textContent = `Показать ещё ${Math.min(feedStep, remaining)}`;
+    const all = byId("showFullFeed");
+    if (all) all.hidden = remaining <= feedStep;
+    if (focusNew && cards[0]) cards[0].querySelector(".protocol-button")?.focus();
+  }
   let feedTimer;
   Object.values(filters).forEach((control) => control.addEventListener(control.tagName === "INPUT" ? "input" : "change", () => {
     if (control.tagName !== "INPUT") { renderFeed(); return; }
@@ -634,7 +650,8 @@
     Object.values(filters).forEach((control) => { control.value = ""; });
     renderFeed(); filters.search.focus();
   });
-  byId("loadMore").addEventListener("click", renderFeed);
+  byId("loadMore").addEventListener("click", () => feedLoaded ? appendMatches(feedStep, true) : renderFeed());
+  byId("showFullFeed")?.addEventListener("click", () => appendMatches(feedRows.length, true));
   if (!feedStarted) {
     byId("matchCount").textContent = `${data.match_index.count} матчей · список загружается при открытии`;
     byId("loadMore").hidden = false;
