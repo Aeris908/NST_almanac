@@ -66,6 +66,23 @@ def test_catalog_excludes_fulltext_and_preserves_public_metadata(wiki_snapshot, 
     assert hashlib.sha256(wiki_snapshot.read_bytes()).hexdigest() == before
 
 
+def test_server_directory_keeps_every_article_link_but_only_first_fifty_cards():
+    items = [{
+        "slug": f"p{i}", "title": f"Статья <{i}>", "excerpt": f"Выдержка {i}!",
+        "published_date": "2026-01-01", "display_date": "1 января 2026",
+        "revision": 1, "hash": "1" * 64,
+    } for i in range(120)]
+    markup = build_wiki._initial_catalog(items)
+    assert markup.count('class="wiki-result-card"') == 50
+    assert "Остальные статьи (70)" in markup
+    assert "Выдержка 49!" in markup and "Выдержка 50!" not in markup
+    for i in range(len(items)):
+        assert markup.count(f'href="/wiki/p{i}.html"') == 1
+        assert f"Статья &lt;{i}&gt;" in markup
+    assert "<details" not in build_wiki._initial_catalog(items[:50])
+    assert build_wiki._initial_catalog([]) == ""
+
+
 def test_both_indexes_are_managed_and_deterministic(wiki_snapshot, tmp_path):
     output = tmp_path / "wiki"
     build_wiki.main(wiki_snapshot, output)
@@ -236,8 +253,10 @@ test("bootstrap, сортировка и пагинация не загружа�
   assert.deepEqual(f.requests.map(item => item.url), ["catalog-index.json"]);
   assert.equal(f.results.children.length, 50);
   assert.equal(f.count.textContent, "Найдено: 120");
+  const firstCard = f.results.children[0];
   await f.more.fire("click");
   assert.equal(f.results.children.length, 100);
+  assert.equal(f.results.children[0], firstCard, "existing cards and links are not replaced");
   await f.more.fire("click");
   assert.equal(f.results.children.length, 120);
   assert.equal(f.more.hidden, true);

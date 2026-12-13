@@ -52,8 +52,8 @@ def _heading_slug(value):
     return re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")
 
 
-def _article_body(source):
-    clean = wiki_render.render_html(source).body_html
+def _anchor_body(clean):
+    """Add links to headings in HTML already sanitized by wiki_render."""
     used = set()
     headings = []
 
@@ -126,8 +126,8 @@ def _prepare(db_path):
         title = raw["title"]
         if not isinstance(title, str):
             raise ValueError(f"название статьи {slug} должно быть текстом")
-        body_html, toc = _article_body(raw["body_html"])
         rendered = wiki_render.render_html(raw["body_html"])
+        body_html, toc = _anchor_body(rendered.body_html)
         digest = _content_hash(title, rendered.body_html)
         excerpt = _excerpt(rendered.body_text)
         articles.append({
@@ -154,13 +154,28 @@ def _result_card(article):
     )
 
 
+def _initial_catalog(articles):
+    # The first screen needs cards, not hundreds of hidden excerpts. All other
+    # published articles remain reachable with no script or a failed fetch.
+    first, rest = articles[:50], articles[50:]
+    blocks = [_result_card(article) for article in first]
+    if rest:
+        links = "".join(
+            f'<li><a href="/wiki/{article["slug"]}.html">{html.escape(article["title"], quote=False)}</a></li>'
+            for article in rest
+        )
+        blocks.append(f'<details class="wiki-archive-links"><summary>Остальные статьи ({len(rest)})</summary>'
+                      f'<ul>{links}</ul></details>')
+    return "\n".join(blocks)
+
+
 def _index_page(articles):
     return render("wiki_index.html", {
         "ARTICLE_COUNT": len(articles),
         "EMPTY_COUNT": sum(not article["text"] for article in articles),
         "LATEST_DATE": max(articles, key=lambda item: item["published_at"])["display_date"]
         if articles else "—",
-        "ARTICLE_LIST": "\n".join(_result_card(article) for article in articles),
+        "ARTICLE_LIST": _initial_catalog(articles),
     })
 
 

@@ -344,3 +344,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   overflow-wrap: anywhere;
 }
 .wiki-search-controls input, .wiki-search-controls select { min-width: 0; max-width: 100%; }
+/* Compact, keyboard-accessible directory for readers without JavaScript. */
+.wiki-archive-links { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.wiki-archive-links summary { cursor: pointer; font-weight: 700; padding-block: .75rem; }
+.wiki-archive-links ul { columns: 18rem; padding-inline-start: 1.5rem; }
+.wiki-archive-links li { break-inside: avoid; margin-block-end: .4rem; }

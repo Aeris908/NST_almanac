@@ -5,16 +5,30 @@ function fold(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ru-RU");
 }
 
+const titleOrder = new Intl.Collator("ru-RU");
+
+function makeFilter() {
+  // Index rows are immutable for this mount. Keep per-row keys, not every user query.
+  const titles = new WeakMap();
+  const texts = new WeakMap();
+  const titleOf = (item) => {
+    if (!titles.has(item)) titles.set(item, fold(item.title));
+    return titles.get(item);
+  };
+  return (items, query, sort = "title") => {
+    const needle = fold(query).trim();
+    const found = needle ? items.filter((item) => {
+      if (!texts.has(item)) texts.set(item, fold(`${item.title || ""} ${item.text || ""}`));
+      return texts.get(item).includes(needle);
+    }) : items.slice();
+    return found.sort(sort === "updated"
+      ? (left, right) => String(right.published_at || "").localeCompare(String(left.published_at || ""))
+      : (left, right) => titleOrder.compare(titleOf(left), titleOf(right)));
+  };
+}
+
 export function filterArticles(items, query, sort = "title") {
-  const needle = fold(query).trim();
-  const found = items.filter((item) => !needle
-    || fold(`${item.title || ""} ${item.text || ""}`).includes(needle));
-  return found.sort((left, right) => {
-    if (sort === "updated") {
-      return String(right.published_at || "").localeCompare(String(left.published_at || ""));
-    }
-    return fold(left.title).localeCompare(fold(right.title), "ru-RU");
-  });
+  return makeFilter()(items, query, sort);
 }
 
 function resultCard(document, item) {
@@ -67,7 +81,9 @@ export async function mountWikiSearch(options = {}) {
 
   const loaded = new Map();
   const pending = new Map();
-  let visible = PAGE_SIZE;
+  const filter = makeFilter();
+  let filtered = [];
+  let visible = 0;
   let version = 0;
   let destroyed = false;
   const controller = new AbortController();
@@ -98,22 +114,28 @@ export async function mountWikiSearch(options = {}) {
     history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
-  function render(articles, query, sorting) {
-    const filtered = filterArticles(articles, query, sorting);
-    const shown = filtered.slice(0, visible);
+  function renderPage(append) {
+    const start = append ? visible : 0;
+    visible = Math.min(start + PAGE_SIZE, filtered.length);
     const fragment = document.createDocumentFragment();
-    for (const item of shown) fragment.append(resultCard(document, item));
-    results.replaceChildren(fragment);
+    let firstLink;
+    for (const item of filtered.slice(start, visible)) {
+      const card = resultCard(document, item);
+      if (append && !firstLink && document.activeElement === more) firstLink = card.querySelector("a");
+      fragment.append(card);
+    }
+    if (append) results.append(fragment);
+    else results.replaceChildren(fragment);
     count.textContent = `Найдено: ${filtered.length}`;
     empty.hidden = filtered.length !== 0;
     more.hidden = visible >= filtered.length;
     more.disabled = false;
-    more.textContent = `Показать ещё`;
+    more.textContent = "Показать ещё";
+    if (firstLink) firstLink.focus();
   }
 
-  async function update({ sync = false, resetPage = true } = {}) {
+  async function update({ sync = false } = {}) {
     if (destroyed) return;
-    if (resetPage) visible = PAGE_SIZE;
     if (sync) syncUrl();
     const current = ++version;
     const query = input.value;
@@ -127,7 +149,8 @@ export async function mountWikiSearch(options = {}) {
       const articles = await load(kind);
       // Старый запрос не меняет список после нового ввода, сброса или ухода со страницы.
       if (destroyed || current !== version) return;
-      render(articles, query, sorting);
+      filtered = filter(articles, query, sorting);
+      renderPage(false);
     } catch (error) {
       if (destroyed || current !== version || error.name === "AbortError") return;
       count.textContent = kind === "search"
@@ -149,11 +172,9 @@ export async function mountWikiSearch(options = {}) {
     return update({ sync: true });
   };
   const onMore = () => {
-    if (more.disabled) return;
-    visible += PAGE_SIZE;
-    return update({ resetPage: false });
+    if (!more.disabled && !more.hidden) renderPage(true);
   };
-  const onRetry = () => update({ resetPage: false });
+  const onRetry = () => update();
   const onPopstate = () => {
     input.value = new URL(location.href).searchParams.get("q") || "";
     return update();
