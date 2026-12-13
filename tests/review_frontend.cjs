@@ -416,13 +416,14 @@ async function task10Main() {
   const tournaments = full.archive.tournaments;
   const people = full.archive.players;
 
-  await probe('ACME старт: 0 fetch, 14 турниров и 108 игроков без протоколов', async () => {
+  await probe('ACME старт: 0 fetch, 14 турниров и первые 12 игроков без протоколов', async () => {
     const app = acmeApp();
     try {
       await drain();
       assert.equal(app.requests.length, 0);
       assert.equal(app.document.querySelectorAll('#tournamentGrid .tournament-card').length, tournaments.length);
-      assert.equal(app.document.querySelectorAll('#playersGrid .player-card').length, people.length);
+      assert.equal(app.document.querySelectorAll('#playersGrid .player-card').length, Math.min(12, people.length));
+      assert.match(app.document.getElementById('playerCount').textContent, new RegExp('всего ников: '+people.length+'$'));
       assert.equal(app.document.querySelectorAll('#matchFeed .match-card').length, 0);
       assert.deepEqual(app.errors, []);
       return { tournaments: tournaments.length, players: people.length, requests: 0 };
