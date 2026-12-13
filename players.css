@@ -185,3 +185,6 @@ body {
   .catalog-mode button {font-size:13px; padding:10px 12px}
   .dossier-disc .st {display:none}
 }
+
+.catalog-noscript ul { columns: 12rem; margin:1rem 0; padding-inline-start:1.5rem; }
+.catalog-noscript li { break-inside:avoid; padding:.25rem; }

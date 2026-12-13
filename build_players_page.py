@@ -1,5 +1,7 @@
 # build_players_page.py
 """Build the NST player catalog page (players.html) — общая витрина боевых карточек."""
+from html import escape
+import re
 import sys
 from pathlib import Path
 
@@ -14,7 +16,13 @@ OUTPUT_PATH = Path("players.html")
 
 def build_html(dataset):
     """Шаблон каталога с встроенными данными; render бросит KeyError на лишний маркер."""
+    links = []
+    for row in dataset.get("players", []):
+        href = row.get("page_url") or ""
+        if re.fullmatch(r"player/(?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+\.html", href):
+            links.append(f'<li><a href="{escape(href, quote=True)}">{escape(str(row["nick"]))}</a></li>')
     return render("players_page.html", {
+        "STATIC_PLAYER_LINKS": "".join(links),
         "PLAYERS_JSON": json_for_script(catalog_summary(dataset)),
     })
 

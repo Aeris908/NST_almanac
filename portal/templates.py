@@ -43,10 +43,10 @@ _READER_PAGES = {
 }
 
 
-def _reader_nav(name):
+def reader_nav(name, *, nested=False):
     """Один компонент для корневых и вложенных страниц; редактор сохраняет прежний URL."""
     label, tag = _READER_PAGES[name]
-    root = "../" if name in {"player_page.html", "wiki_article.html", "wiki_index.html"} else ""
+    root = "../" if nested or name in {"player_page.html", "wiki_article.html", "wiki_index.html"} else ""
     editors = {
         "soccer_page.html": 'id="editorEntry" href="soccer.html?edit=1" aria-label="Редактор матчей"',
         "acme_compact.html": 'href="acme-editor.html" aria-label="Редактор ACME"',
@@ -63,7 +63,7 @@ def _reader_nav(name):
 def load_template(name):
     """Прочитать шаблон и подставить общую шапку до токенов конкретной страницы."""
     text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
-    return text.replace("@@READER_NAV@@", _reader_nav(name)) if "@@READER_NAV@@" in text else text
+    return text.replace("@@READER_NAV@@", reader_nav(name)) if "@@READER_NAV@@" in text else text
 
 
 def group_thousands(number):

@@ -17,7 +17,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from portal.templates import group_thousands, render
+from portal.templates import group_thousands, reader_nav, render
 from portal.timeline import DEFAULT_DB, build_timeline, safe_source_url
 
 ROOT = Path(__file__).resolve().parent
@@ -201,7 +201,10 @@ def _year_pages(events, index_name, stylesheet):
                 f'<title>Хронология · {_esc(label)} · NST</title>'
                 f'<link rel="canonical" href="{_esc(canonical)}"><meta property="og:url" content="{_esc(canonical)}">'
                 f'<link rel="stylesheet" href="{_esc(stylesheet)}">'
-                f'</head><body><main class="timeline-wrap"><a href="../{_esc(index_name)}#'
+                f'<link rel="stylesheet" href="../portal-nav.css"></head><body>'
+                f'<a class="skip-link" href="#year-main">К событиям года</a>'
+                f'<header class="site-header nst-reader-head">{reader_nav("timeline_page.html", nested=True)}</header>'
+                f'<main class="timeline-wrap" id="year-main" tabindex="-1"><a href="../{_esc(index_name)}#'
                 f'{"undated" if year == "undated" else "year-" + year}">← Все годы</a><h1>{_esc(label)}</h1>'
                 f'<ol class="timeline-list">{cards}</ol></main></body></html>').encode("utf-8")
         header = _year_prefix(index_name, year) + hashlib.sha256(body).hexdigest().encode("ascii") + b" -->\n"
