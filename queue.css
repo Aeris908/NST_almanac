@@ -188,7 +188,7 @@ html, body {
 }
 
 .btn-primary {
-  background: #0284c7;
+  background: #0369a1;
   color: #fff;
   border: 1px solid #38bdf8;
   padding: 6px 14px;
@@ -200,7 +200,7 @@ html, body {
 }
 
 .btn-primary:hover {
-  background: #0369a1;
+  background: #075985;
 }
 
 /* ── Статистика и табы ───────────────────────────────────────────────── */

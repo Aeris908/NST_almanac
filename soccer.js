@@ -103,6 +103,7 @@
     let profileFocus = null;
     let profileScroll = 0;
     let profileBackground = [];
+    let sourceDialog = null, sourceOpener = null, sourceBackground = [];
     function escapeHTML(value) {
       return String(value == null ? '' : value).replace(/[&<>"']/g,
         ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -803,7 +804,6 @@
       return id;
     }
 
-    let sourceDialog = null, sourceOpener = null, sourceBackground = [];
     function openSourceDialog(modal) {
       if (sourceDialog !== modal) {
         if (sourceDialog) closeSourceDialog(sourceDialog);
