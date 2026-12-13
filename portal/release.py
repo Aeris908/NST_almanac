@@ -328,13 +328,23 @@ def _matches_inventory(saved, actual):
 def check_chunk_references(directory):
     """Не публиковать успешный HTML/JSON, ссылающийся на пропавший lazy-чанк."""
     files = files_in(directory)
+    year_file = re.compile(r'timeline-(?:[0-9]{4}|undated)-([0-9a-f]{20})\.html')
+    year_href = re.compile(r'(?:^|\s)href=["\'](site-data/timeline-(?:[0-9]{4}|undated)(?:-[0-9a-f]{20})?\.html)(?:#[^"\']*)?["\']', re.I)
     for name, path in files.items():
-        if (name.startswith('site-data/') and re.fullmatch(r'[0-9a-f]{20,64}\.json', path.name)
-                and not sha256_file(path).startswith(path.stem)):
-            raise ValueError(f"имя content-addressed чанка не совпадает с SHA-256: {name}")
+        if name.startswith('site-data/'):
+            digest = path.stem if re.fullmatch(r'[0-9a-f]{20,64}\.json', path.name) else None
+            year = year_file.fullmatch(path.name)
+            if year:
+                digest = year.group(1)
+            if digest and not sha256_file(path).startswith(digest):
+                raise ValueError(f"имя content-addressed чанка не совпадает с SHA-256: {name}")
         if path.suffix not in {'.html', '.json', '.js'}:
             continue
-        for url in re.findall(r'site-data/[A-Za-z0-9_./-]+\.json', path.read_text(encoding='utf-8')):
+        content = path.read_text(encoding='utf-8')
+        references = re.findall(r'site-data/[A-Za-z0-9_./-]+\.json', content)
+        if name == 'timeline.html':
+            references.extend(year_href.findall(content))
+        for url in references:
             safe_name(url)
             if url not in files:
                 raise ValueError(f"в {name} не подготовлен обязательный чанк: {url}")
