@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from db import store
 from portal.acme_archive import tournament_id
+from portal.player_pages import player_page_href
 
 KINDS = ("player", "tournament", "article", "quote")
 WIKI_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -60,6 +61,22 @@ def _players(con):
     aliases = defaultdict(list)
     for row in con.execute("SELECT player_id, alias FROM player_aliases ORDER BY id"):
         aliases[row["player_id"]].append(_text(row["alias"], "алиас"))
+    # Генератор досье запрещает коллизии имён файлов даже с участником, скрытым в поиске.
+    profile_rows = list(con.execute("SELECT id, slug FROM players WHERE kind = 'player'"))
+    filename_counts = Counter(row["slug"].casefold() for row in profile_rows if player_page_href(row["slug"]))
+    profile_urls = {row["id"]: player_page_href(row["slug"]) for row in profile_rows
+                    if row["slug"] and filename_counts[row["slug"].casefold()] == 1}
+    # Только ники, реально попадающие в форму H2H как участники опубликованных сезонов.
+    soccer_players = {row[0] for row in con.execute("""
+        SELECT DISTINCT sp.player_id FROM matches m
+        JOIN tournaments t ON t.id=m.tournament_id JOIN disciplines d ON d.id=t.discipline_id
+        JOIN match_sides s ON s.match_id=m.id JOIN side_players sp ON sp.side_id=s.id
+        WHERE d.slug='soccer' AND t.season GLOB 'Season [1-9]' AND m.row_set='catalog'
+          AND m.source NOT IN ('demo','cup_tables') AND m.hidden_by IS NULL
+          AND m.status IN ('played','technical') AND s.side_index IN (0,1)
+          AND EXISTS (SELECT 1 FROM match_sides other JOIN side_players rival ON rival.side_id=other.id
+                      WHERE other.match_id=m.id AND other.side_index=1-s.side_index)
+    """)}
     # Игрок без матчей остаётся в справочнике; исключительно демо-участник — нет.
     rows = con.execute("""
         SELECT p.id, p.nick FROM players p WHERE p.kind = 'player' AND (
@@ -70,11 +87,18 @@ def _players(con):
                        WHERE sp.player_id = p.id AND m.source <> 'demo'))
         ORDER BY p.id
     """)
-    return [_item(
-        "player", f"player:{row['id']}", row["nick"],
-        "players.html?q=" + quote(row["nick"], safe="") + "&disc=all",
-        "Игрок · открыть в каталоге", aliases=aliases[row["id"]],
-    ) for row in rows]
+    items = []
+    for row in rows:
+        nick = row["nick"]
+        permalink = profile_urls.get(row["id"])
+        item = _item("player", f"player:{row['id']}", nick,
+                     permalink or "players.html?q=" + quote(nick, safe="") + "&disc=all",
+                     "Игрок · постоянный профиль" if permalink else "Игрок · открыть в каталоге",
+                     aliases=aliases[row["id"]])
+        if row["id"] in soccer_players:
+            item["h2h"] = True
+        items.append(item)
+    return items
 
 
 def _document_url(doc):

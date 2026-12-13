@@ -151,6 +151,24 @@ test('Ранжирование и порядок стабильны при пе�
   assert.ok(raw.items.every((row) => !Object.hasOwn(row, '_search')));
 });
 
+test('Однозначная пара из футбола получает канонический H2H, а спорные имена — нет', () => {
+  const players = [item('player', 7, 'Memori', {h2h: true, aliases: ['Memo']}),
+    item('player', 8, 'Kunio', {h2h: true}), item('player', 9, 'Два слова', {h2h: true}),
+    item('player', 10, 'Баскетбол')];
+  const rows = validateIndex(index(...players));
+  for (const [query, a, b] of [['Memo KUNIO', 'Memori', 'Kunio'], ['Два слова Kunio', 'Два слова', 'Kunio']]) {
+    const first = search(rows, query)[0];
+    assert.equal(first.kind, 'comparison');
+    assert.equal(first.url, 'soccer.html#/h2h?' + new URLSearchParams({p1:a, p2:b}));
+  }
+  for (const q of ['Memori Memori', 'Два слова', 'Kunio Баскетбол', 'Нет Kunio', 'Memo Kuni'])
+    assert.ok(!search(rows, q).some(r => r.kind === 'comparison'));
+  assert.ok(!search(rows, 'Memori Kunio', 'article').some(r => r.kind === 'comparison'));
+  const uncertain = validateIndex(index(...players, item('player', 11, 'Третий', {h2h:true, aliases:['Memo']})));
+  assert.ok(!search(uncertain, 'Memo Kunio').some(r => r.kind === 'comparison'));
+  assert.equal(safeHref('player/%D0%9C%D0%B5%D0%BC%D0%BE.html'), 'player/%D0%9C%D0%B5%D0%BC%D0%BE.html');
+});
+
 test('Белый список URL допускает только существующие локальные типы маршрутов', () => {
   const allowed = ['acme-basketball.html#/tournament/t-cup-0123abcd', 'quotes.html', 'acme-basketball.html', 'players.html?q=%D0%81%D0%B6%20%26%2F%3F&disc=all',
     'wiki/good-slug.html', 'soccer.html#/season/9?view=matches', 'soccer.html#/special/club_1?view=about',

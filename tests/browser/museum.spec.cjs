@@ -26,8 +26,16 @@ test('Поиск: ленивый HTTP-индекс, фильтр и перехо
   await page.reload();
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/\/players\.html\?q=ectoPower/);
-  await expect(page.locator('#playersGrid [data-nick="ectoPower"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/player\/[^/]+\.html$/);
+  await expect(page.locator('#player-title')).toHaveText('ectoPower');
+});
+
+test('Поиск известных соперников открывает их личную встречу', async ({ page }) => {
+  await page.goto('/search.html?q=Memori+Kunio');
+  await page.locator('#searchResults [data-kind=comparison] a').click();
+  await expect(page).toHaveURL(/soccer\.html#\/h2h\?p1=Memori&p2=Kunio$/);
+  await expect(page.locator('#h2hSelectP1')).toHaveValue('Memori');
+  await expect(page.locator('#h2hSelectP2')).toHaveValue('Kunio');
 });
 
 test('Поиск: реальный HTTP 503 индекса и успешный retry', async ({ page, request }) => {
@@ -62,8 +70,13 @@ test('Хронология: явные даты, неизвестные годы
   await expect(page.locator('#timeline-title')).toHaveText('Хронология архива');
   const first = page.locator('.dated-timeline .event-card').first();
   await expect(first.locator('time').first()).toHaveAttribute('datetime', /^\d{4}(?:-\d{2}-\d{2})?$/);
-  await first.locator('summary').click();
-  await expect(first.locator('details[open]')).toContainText('Запись контейнера:');
+  const id = await first.getAttribute('id');
+  await first.locator('h3 a').click();
+  await expect(page).toHaveURL(new RegExp('/site-data/timeline-[0-9]{4}-[a-f0-9]{20}\\.html#' + id + '$'));
+  const detail = page.locator('#' + id);
+  await detail.locator('summary').click();
+  await expect(detail.locator('details[open]')).toContainText('Запись контейнера:');
+  await page.goBack();
   await page.locator('.year-nav a[href="#undated"]').click();
   await expect(page).toHaveURL(/#undated$/);
   await expect(page.locator('.undated-section .event-card').first()).toContainText('Год неизвестен');

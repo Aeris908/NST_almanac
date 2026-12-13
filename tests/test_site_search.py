@@ -143,8 +143,7 @@ def test_catalog_keeps_no_games_and_document_only_records_without_guessing(searc
     assert set(players) == {"player:1", "player:2", "player:3", "player:6"}
     assert players["player:1"]["aliases"] == sorted(
         ['<script>alert("алиас")</script>', "Ёж", "еж"], key=lambda value: (value.casefold(), value))
-    assert players["player:1"]["url"] == (
-        "players.html?q=" + quote('<img src=x> Ёж & "А" / ?', safe="") + "&disc=all")
+    assert players["player:1"]["url"] == "player/safe.html"
     tournaments = records(index, "tournament")
     assert "tournament:5" not in tournaments
     assert tournaments["tournament:1"]["url"] == "soccer.html#/season/9?view=matches"
@@ -161,6 +160,16 @@ def test_catalog_keeps_no_games_and_document_only_records_without_guessing(searc
     assert {key for key in tournaments if key.startswith("document:")} == {"document:3", "document:4", "document:5"}
     assert all(item["url"] == "quotes.html" for item in records(index, "quote").values())
     assert all(item["id"] != "document:1" for item in index["items"])
+
+
+def test_profile_slug_collision_keeps_existing_catalog_link(search_sources):
+    db, quotes = search_sources
+    with closing(sqlite3.connect(db)) as con:
+        con.execute("UPDATE players SET slug='ALPHA' WHERE id=5")
+        con.commit()
+    players = records(site_search.build_index(db, quotes), "player")
+    assert players["player:2"]["url"] == "players.html?q=Alpha&disc=all"
+    assert players["player:3"]["url"] == "player/other-alpha.html"
 
 
 def test_read_only_snapshot_never_changes_sources_and_refuses_writes(search_sources):
