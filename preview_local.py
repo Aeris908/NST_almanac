@@ -28,7 +28,7 @@ class Preview(SimpleHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="проверить запуск без браузера")
-    parser.add_argument("--site", default="scratch/site5", help="каталог собранного сайта")
+    parser.add_argument("--site", default="scratch/site6", help="каталог собранного сайта")
     args = parser.parse_args()
     root = (Path(__file__).parent / args.site).resolve()
     if not (root / "index.html").is_file() or not (root / ".nst-release-manifest.json").is_file():

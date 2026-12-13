@@ -81,3 +81,42 @@ test('Личные встречи загружаются отдельно, до�
   await expect(result.locator('.duel-score-large')).toHaveText(score);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+test('Зал славы загружается по запросу и повторно открывается без сети', async ({page, request}) => {
+  const {fault} = require('./fixtures.cjs');
+  const chunks = [];
+  page.on('request', r => { if (r.url().includes('/site-data/')) chunks.push(r.url()); });
+  await page.goto('/soccer.html');
+  await expect(page.locator('#tableBody tr').first()).toBeVisible();
+  expect(chunks).toHaveLength(0);
+  await fault(request, {status:200, body:'{}'});
+  const hall = page.locator('#tab-clutch');
+  const tab = page.locator('.nav-btn').filter({hasText:'Зал славы'});
+  await tab.click();
+  await hall.getByText('Повторить загрузку').click();
+  await expect(hall).toContainText('ЗАЛ СЛАВЫ РЕКОРДОВ');
+  await expect(hall.locator('[data-profile-name]').first()).toBeVisible();
+  expect(chunks).toHaveLength(2);
+  await page.locator('.nav-btn').first().click();
+  await tab.click();
+  await expect(hall).toBeVisible();
+  expect(chunks).toHaveLength(2);
+  await page.reload();
+  await expect(hall).toContainText('ЗАЛ СЛАВЫ РЕКОРДОВ');
+});
+
+test('Редактор и его стили загружаются только при одном edit=1', async ({page}) => {
+  const assets = [];
+  page.on('request', r => {
+    const path = new URL(r.url()).pathname;
+    if (path === '/editor.js' || path === '/editor.css') assets.push(path);
+  });
+  for (const suffix of ['', '?edit=0', '?edit=1&edit=1']) {
+    await page.goto('/soccer.html' + suffix);
+    await expect(page.locator('#tableBody tr').first()).toBeVisible();
+    expect(assets).toHaveLength(0);
+  }
+  await page.goto('/soccer.html?edit=1');
+  await expect(page.locator('.nst-edit-bar')).toBeVisible();
+  expect(assets.sort()).toEqual(['/editor.css','/editor.js']);
+});

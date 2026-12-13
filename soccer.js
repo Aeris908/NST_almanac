@@ -178,6 +178,7 @@
       if(tabId==='teams')renderTeamTournaments();
       if(tabId==='special')renderSpecialTournaments();
       if(tabId==='h2h')renderH2H();
+      if(tabId==='clutch')renderClutch();
       if(tabId==='leaderboard')renderTable();
       if(tabId==='players')renderCards();
     }
@@ -2637,28 +2638,37 @@
 
       const container = document.getElementById('tab-clutch');
 
-      if (!container) return;
+      if (!container || container.dataset.ready === 'yes') return;
+      const hall = DATA.hall || DATA;
+      if (hall.lazy_url) {
+        NSTData.ready(hall, container, renderClutch, value =>
+          value.records && typeof value.records === 'object' && !Array.isArray(value.records)
+          && ['medal_leaders', 'clean_sheet_leaders', 'clutch_leaders', 'spec_attacking',
+              'spec_defensive', 'top_scorers_leaders', 'veterans_longevity']
+            .every(key => Array.isArray(value[key]) && value[key].every(row => row && typeof row === 'object')));
+        return;
+      }
 
 
 
-      const medals = DATA.medal_leaders || [];
+      const medals = hall.medal_leaders || [];
 
-      const cleanSheets = DATA.clean_sheet_leaders || [];
+      const cleanSheets = hall.clean_sheet_leaders || [];
 
-      const clutch = DATA.clutch_leaders || [];
+      const clutch = hall.clutch_leaders || [];
 
-      const attacking = DATA.spec_attacking || [];
+      const attacking = hall.spec_attacking || [];
 
-      const defensive = DATA.spec_defensive || [];
+      const defensive = hall.spec_defensive || [];
 
-      const topScorers = DATA.top_scorers_leaders || [];
+      const topScorers = hall.top_scorers_leaders || [];
 
-      const veterans = DATA.veterans_longevity || [];
+      const veterans = hall.veterans_longevity || [];
 
       const goldLeaders = medals.filter(p => p.medals.gold === medals[0]?.medals.gold);
       const scoringLeaders = topScorers.filter(p => p.goals_for === topScorers[0]?.goals_for);
       const playerLinks = rows => rows.map(p => `<strong data-profile-name="${escapeHTML(p.player)}" role="button" tabindex="0" style="cursor:pointer;">${escapeHTML(p.player)}</strong>`).join(', ');
-      const records = DATA.records || {};
+      const records = hall.records || {};
 
 
 
@@ -3072,6 +3082,7 @@
 
       `;
 
+      container.dataset.ready = 'yes';
     }
 
 
@@ -6042,7 +6053,7 @@ function initPortal() {
           ui: {
             hidePlayerModal, openPlayerModal, routeNotice, renderSeasonsBar,
             renderSeasonDetails, renderTeamTournaments, renderSpecialTournaments,
-            renderH2H, renderTable, renderCards, drawBracketConnectors,
+            renderH2H, renderClutch, renderTable, renderCards, drawBracketConnectors,
           },
         });
         soccerRouter.installGlobals();
@@ -6074,7 +6085,6 @@ function initPortal() {
       });
       // Карточки создаёт роутер при открытии вкладки, включая прямую ссылку.
       try { renderSeasonsBar(); } catch(e) { console.error('renderSeasonsBar:', e); }
-      try { renderClutch(); } catch(e) { console.error('renderClutch:', e); }
       if(initialRoute.startsWith("#/"))history.replaceState(null,"",initialRoute);
       try { handleRouting(); } catch(e) { console.error('handleRouting:', e); }
     }

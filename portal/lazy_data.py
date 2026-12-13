@@ -31,6 +31,11 @@ def soccer_summary(payload, directory):
     for key in ("divisions", "clutch_index"):
         result.pop(key, None)
     profiles(result)
+    # Отдельный файл подгружается только при открытии зала славы.
+    leaders = ("medal_leaders", "clean_sheet_leaders", "clutch_leaders", "spec_attacking",
+               "spec_defensive", "top_scorers_leaders", "veterans_longevity", "records")
+    if all(key in result for key in leaders):
+        result["hall"] = {"lazy_url": chunk({key: result.pop(key) for key in leaders}, directory)}
     for player in result.get("profiles", []):
         player.pop("all_quotes", None)
         if player.get("player") and player.get("avatar") == fallback_avatar(player["player"]):

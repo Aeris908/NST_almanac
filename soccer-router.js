@@ -104,7 +104,7 @@
         button.setAttribute('aria-pressed', String(selected));
         // При входе по ссылке прокручиваем только полосу вкладок, не всю страницу.
         const bar = button.parentElement;
-        if (selected && bar && bar.scrollWidth > bar.clientWidth) {
+        if (selected && bar && (tabId !== 'leaderboard' || bar.scrollLeft) && bar.scrollWidth > bar.clientWidth) {
           const tab = button.getBoundingClientRect();
           const bounds = bar.getBoundingClientRect();
           if (tab.left < bounds.left || tab.right > bounds.right) {
@@ -134,6 +134,7 @@
       if (tabId === 'teams') ui.renderTeamTournaments();
       if (tabId === 'special') ui.renderSpecialTournaments();
       if (tabId === 'h2h') ui.renderH2H();
+      if (tabId === 'clutch') ui.renderClutch();
       if (tabId === 'leaderboard') ui.renderTable();
       if (tabId === 'players') ui.renderCards();
     }

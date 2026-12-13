@@ -23,7 +23,7 @@
   <!-- Слой редактора: живёт рядом с витриной и молчит, пока в адресе нет ?edit=1.
        Адрес сервера правки — здесь же; для продакшена его задаёт сборка или обработчик. -->
   <meta name="nst-editor-api" content="@@EDITOR_API@@">
-  <link rel="stylesheet" href="editor.css">
+
 
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="portal-nav.css">
@@ -718,7 +718,20 @@
   <script src="soccer.js"></script>
 
   <!-- Карандаши: без ?edit=1 не рисуют ни кнопки, ни запроса -->
-  <script src="editor.js" defer></script>
+  <script>
+    // Проверка доступа по-прежнему выполняется в редакторе и на сервере.
+    (() => {
+      const flags = new URLSearchParams(location.search).getAll('edit');
+      if (flags.length !== 1 || flags[0] !== '1') return;
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = 'editor.css';
+      document.head.append(style);
+      const script = document.createElement('script');
+      script.src = 'editor.js';
+      document.body.append(script);
+    })();
+  </script>
 
   <!-- Persistent Audio Deck & PJAX Router -->
   <script src="audio/playlist-manifest.js"></script>

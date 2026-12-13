@@ -146,7 +146,7 @@ function fixture(hash = '#/leaderboard', withRouter = true) {
     openPlayerModal(name) { calls.push(['profile', name]); elements.playerModal.classList.add('active'); },
     routeNotice(text) { elements.routeNotice.textContent = text; },
   };
-  for (const name of ['renderTable', 'renderCards', 'renderSeasonsBar', 'renderSeasonDetails',
+  for (const name of ['renderTable', 'renderCards', 'renderClutch', 'renderSeasonsBar', 'renderSeasonDetails',
     'renderTeamTournaments', 'renderSpecialTournaments', 'renderH2H', 'drawBracketConnectors']) {
     ui[name] = (...args) => calls.push([name, ...args]);
   }
