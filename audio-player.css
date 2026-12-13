@@ -252,3 +252,6 @@ body {
 
 #nekketsu-audio-deck[hidden] {display:none}
 body:has(#nekketsu-audio-deck[hidden]) {padding-bottom:0!important}
+
+#deckPlaylistItems button.playlist-item { width:100%; text-align:left; font:inherit; border:0; color:inherit; background:transparent; }
+#deck-playlist-modal button:focus-visible { outline:2px solid #ffcb05; outline-offset:-2px; }

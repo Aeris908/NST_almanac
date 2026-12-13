@@ -754,7 +754,7 @@
         ${topOppHtml ? `
           <div class="block-header">⚔️ Главные соперники игрока (Личные встречи)</div>
           ${statisticsScope('profile_h2h')}
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; margin-bottom: 20px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px; margin-bottom: 20px;">
             ${topOppHtml}
           </div>
         ` : ''}
@@ -801,6 +801,22 @@
       return id;
     }
 
+    let sourceDialog = null, sourceOpener = null;
+    function openSourceDialog(modal) {
+      if (sourceDialog !== modal) sourceOpener = document.activeElement;
+      sourceDialog = modal;
+      modal.style.display = 'flex';
+      modal.querySelector('.modal-close')?.focus();
+    }
+    function closeSourceDialog(modal) {
+      if (!modal) return;
+      modal.style.display = 'none';
+      if (sourceDialog === modal) {
+        sourceDialog = null;
+        if (sourceOpener?.isConnected) sourceOpener.focus();
+        sourceOpener = null;
+      }
+    }
     function openProtocolModalById(id) {
       const p = PROTOCOLS_STORE[id];
       if (!p) return;
@@ -824,13 +840,13 @@
           vk.style.display = 'none';
         }
       }
-      modal.style.display = 'flex';
+      openSourceDialog(modal);
     }
 
     function closeProtocolModal(e) {
       if (e && e.target && e.target !== e.currentTarget && !e.target.classList.contains('modal-close')) return;
       const modal = document.getElementById('protocolModal');
-      if (modal) modal.style.display = 'none';
+      closeSourceDialog(modal);
     }
 
     function openVideoModal(url, title = 'Запись матча') {
@@ -844,8 +860,8 @@
       if (extLink) extLink.href = url;
 
       let embedUrl = url;
-      if (url.includes('youtube.com/watch?v=' || url.includes('youtube.com/watch?'))) {
-        const m = url.match(/v=([a-zA-Z0-9_-]+)/);
+      if (/^https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?/i.test(url)) {
+        const m = url.match(/[?&]v=([a-zA-Z0-9_-]+)/);
         if (m) embedUrl = `https://www.youtube.com/embed/${m[1]}?autoplay=1`;
       } else if (url.includes('youtu.be/')) {
         const m = url.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
@@ -856,15 +872,15 @@
       }
 
       iframe.src = embedUrl;
-      modal.style.display = 'flex';
+      openSourceDialog(modal);
     }
 
     function closeVideoModal(e) {
       if (e && e.target && e.target !== e.currentTarget && !e.target.classList.contains('modal-close')) return;
       const modal = document.getElementById('videoModal');
       const iframe = document.getElementById('videoPlayerIframe');
-      if (iframe) iframe.src = '';
-      if (modal) modal.style.display = 'none';
+      if (iframe) iframe.removeAttribute('src');
+      closeSourceDialog(modal);
     }
 
     function closePlayerModal(event) {
@@ -880,6 +896,20 @@
       if (pair) selectH2HPair(pair.dataset.h2hP1, pair.dataset.h2hP2);
     });
     document.addEventListener('keydown', event => {
+      // Вложенный протокол или видео должен закрываться раньше досье за ним.
+      if (sourceDialog) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (sourceDialog.id === 'videoModal') closeVideoModal(); else closeProtocolModal();
+        } else if (event.key === 'Tab') {
+          const stops = [...sourceDialog.querySelectorAll('button,a[href],iframe')].filter(el=>el.getClientRects().length);
+          const edge = event.shiftKey ? stops[0] : stops[stops.length-1];
+          if (stops.length && (document.activeElement===edge || !sourceDialog.contains(document.activeElement))) {
+            event.preventDefault(); (event.shiftKey ? stops[stops.length-1] : stops[0]).focus();
+          }
+        }
+        return;
+      }
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-profile-name]')) {
         event.preventDefault(); openPlayerModal(event.target.dataset.profileName); return;
       }
@@ -1568,7 +1598,7 @@
 
               </div>
 
-              <table class="special-table">
+              <div class="nst-table-scroll" tabindex="0" role="region" aria-label="Таблица турнира, горизонтальная прокрутка"><table class="special-table">
 
                 <thead>
 
@@ -1650,7 +1680,7 @@
 
                 </tbody>
 
-              </table>
+              </table></div>
 
             </div>
 
@@ -2093,7 +2123,7 @@
 
         const flatListHtml = `
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 12px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 12px;">
 
             ${playoffMatches.map(m => {
 
@@ -2161,7 +2191,7 @@
 
               ${playoffMatches.length > 0 ? `
 
-                <div style="display: flex; gap: 6px;">
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
 
                   <button type="button" class="filter-btn ${playoffViewMode === 'bracket' ? 'active' : ''}" style="padding: 4px 10px; font-size: 12px;" onclick="setPlayoffViewMode('bracket')">
 
@@ -2348,7 +2378,7 @@
 
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px;">
 
                   ${keyEvents.map(evt => `
 
@@ -2380,7 +2410,7 @@
 
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px;">
 
                   ${Object.entries(divSummary).map(([dName, dText]) => `
 
@@ -2414,7 +2444,7 @@
 
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px;">
 
                   ${wallQuotes.map(q => `
 
@@ -2794,7 +2824,7 @@
 
         <h2 style="font-family: var(--font-title); font-size: 18px; color: var(--nes-cyan); margin: 24px 0 14px 0;">⚡ КНИГА ИСТОРИЧЕСКИХ РЕКОРДОВ NST</h2>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 24px;">
 
           ${recordHighlight(records.top_blowouts?.[0], true)}
           ${recordHighlight(records.top_thrillers?.[0])}
@@ -2896,7 +2926,7 @@
 
         <!-- 3. CLEAN SHEETS & CLUTCH KINGS -->
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; margin-bottom: 24px;">
 
           <!-- Clean Sheets Wall -->
 
@@ -2978,7 +3008,7 @@
 
         <h2 style="font-family: var(--font-title); font-size: 18px; color: var(--nes-gold); margin: 24px 0 14px 0;">🌪️ СТИЛИ ИГРЫ: УРАГАННАЯ АТАКА VS «АВТОБУСЫ»</h2>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; margin-bottom: 24px;">
 
           <!-- Attackers -->
 
@@ -3054,7 +3084,7 @@
 
         <h2 style="font-family: var(--font-title); font-size: 18px; color: #fff; margin: 24px 0 14px 0;">⏳ «СТАРАЯ ГВАРДИЯ» NST (ДОЛГОЛЕТИЕ 2015 → 2026)</h2>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; margin-bottom: 24px;">
 
           ${veterans.map(v => {
             const profile = DATA.profiles.find(p => p.player.toLowerCase() === v.player.toLowerCase());
@@ -4243,7 +4273,7 @@
 
                 </div>
 
-                <table class="special-table">
+                <div class="nst-table-scroll" tabindex="0" role="region" aria-label="Таблица турнира, горизонтальная прокрутка"><table class="special-table">
 
                   <thead>
 
@@ -4297,7 +4327,7 @@
 
                   </tbody>
 
-                </table>
+                </table></div>
 
               </div>
 
@@ -4538,7 +4568,7 @@
 
           // Flat list
           const flatListHtml = `
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 12px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 12px;">
               ${playoffMatches.map(m => `
                 <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;">
                   <div style="flex: 1;">
@@ -4560,7 +4590,7 @@
                 <div style="font-family: var(--font-title); font-size: 14px; color: var(--nes-gold);">
                   ⚡ СЕТКА ПЛЕЙ-ОФФ И ИТОГИ 2х2:
                 </div>
-                <div style="display: flex; gap: 6px;">
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                   <button type="button" class="filter-btn ${teamPlayoffViewMode === 'bracket' ? 'active' : ''}" style="padding: 4px 10px; font-size: 12px;" onclick="setTeamPlayoffViewMode('bracket')">
                     ⚡ Турнирная сетка
                   </button>
@@ -4689,7 +4719,7 @@
 
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px;">
 
                   ${keyEvents.map(evt => `
 
@@ -4721,7 +4751,7 @@
 
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px;">
 
                   ${wallQuotes.map(q => `
 
@@ -5269,7 +5299,7 @@
 
         if (t.groups) {
 
-          divHtml = '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px;">';
+          divHtml = '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-bottom: 20px;">';
 
           for (const [gName, rows] of Object.entries(t.groups)) {
 
@@ -5279,7 +5309,7 @@
 
                 <div style="font-family: var(--font-title); font-size: 13px; color: var(--nes-cyan); margin-bottom: 10px;">ГРУППА «${gName.toUpperCase()}»</div>
 
-                <table class="special-table">
+                <div class="nst-table-scroll" tabindex="0" role="region" aria-label="Таблица турнира, горизонтальная прокрутка"><table class="special-table">
 
                   <thead>
 
@@ -5311,7 +5341,7 @@
 
                   </tbody>
 
-                </table>
+                </table></div>
 
               </div>
 
@@ -5329,7 +5359,7 @@
 
               <div style="font-family: var(--font-title); font-size: 14px; color: var(--nes-gold); margin-bottom: 8px;">🏆 ПРЕМЬЕР-ЛИГА КЛУБОВ (ОСНОВНЫЕ СОСТАВЫ ЗВЁЗД)</div>
 
-              <table class="special-table">
+              <div class="nst-table-scroll" tabindex="0" role="region" aria-label="Таблица турнира, горизонтальная прокрутка"><table class="special-table">
 
                 <thead>
 
@@ -5367,7 +5397,7 @@
 
                 </tbody>
 
-              </table>
+              </table></div>
 
             </div>
 
@@ -5375,7 +5405,7 @@
 
               <div style="font-family: var(--font-title); font-size: 14px; color: var(--nes-cyan); margin-bottom: 8px;">🌱 МОЛОДЁЖНАЯ ЛИГА КЛУБОВ (ДУБЛИ И МОЛОДЁЖКА)</div>
 
-              <table class="special-table">
+              <div class="nst-table-scroll" tabindex="0" role="region" aria-label="Таблица турнира, горизонтальная прокрутка"><table class="special-table">
 
                 <thead>
 
@@ -5413,7 +5443,7 @@
 
                 </tbody>
 
-              </table>
+              </table></div>
 
             </div>
 
@@ -5423,7 +5453,7 @@
 
           divHtml = `
 
-            <table class="special-table">
+            <div class="nst-table-scroll" tabindex="0" role="region" aria-label="Таблица турнира, горизонтальная прокрутка"><table class="special-table">
 
               <thead>
 
@@ -5451,7 +5481,7 @@
 
               </tbody>
 
-            </table>
+            </table></div>
 
           `;
 
@@ -5680,7 +5710,7 @@
 
           // Flat list
           const flatListHtml = `
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 12px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 12px;">
               ${playoffMatches.map(m => `
                 <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;">
                   <div style="flex: 1;">
@@ -5703,7 +5733,7 @@
                 <div style="font-family: var(--font-title); font-size: 14px; color: var(--nes-gold);">
                   ⚡ СЕТКА ПЛЕЙ-ОФФ И ИТОГИ КУБКА:
                 </div>
-                <div style="display: flex; gap: 6px;">
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                   <button type="button" class="filter-btn ${specialPlayoffViewMode === 'bracket' ? 'active' : ''}" style="padding: 4px 10px; font-size: 12px;" onclick="setSpecialPlayoffViewMode('bracket')">
                     ⚡ Турнирная сетка
                   </button>
@@ -5821,7 +5851,7 @@
 
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px;">
 
                   ${keyEvents.map(evt => `
 

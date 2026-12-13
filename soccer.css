@@ -948,7 +948,7 @@
 
       display: grid;
 
-      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
 
       gap: 18px;
 
@@ -3543,3 +3543,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 #ratingBox th[aria-sort="ascending"] .rating-sort-button::after { transform:rotate(180deg); }
 
 #ratingBox .rating-sort-note { margin:.6rem; color:#b6c7d9; font-size:.8rem; }
+
+/* Скроллируется только таблица, не вся страница. Таблица доступна стрелками. */
+.nst-table-scroll { max-width:100%; overflow-x:auto; }
+.nst-table-scroll:focus-visible { outline:3px solid var(--nes-cyan); outline-offset:2px; }
+@media (max-width:640px) { .cards-grid > *, .special-card { min-width:0; } }

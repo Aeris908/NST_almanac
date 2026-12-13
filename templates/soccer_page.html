@@ -72,6 +72,7 @@
 
 
   <main class="container" id="mainContent" tabindex="-1">
+    <noscript><p>Для футбольных таблиц и сравнения соперников нужен JavaScript. Без него доступны: <a href="players.html">Досье игроков</a> · <a href="wiki/index.html">Архив вики</a> · <a href="timeline.html">Хронология</a>.</p></noscript>
     <div class="view-tools"><a id="currentViewLink" href="#/leaderboard">Ссылка на раздел</a><button type="button" class="filter-btn" id="copyViewLink">Скопировать ссылку</button></div>
     <details class="stats-explainer"><summary>Как читать статистику и Elo</summary>
       <p>Процент побед — число побед, делённое на число учтённых встреч. Ничьи входят в число встреч. История игрока и рейтинговый пул могут различаться: наличие игры в архиве ещё не означает, что она влияет на Elo.</p>
@@ -537,7 +538,7 @@
 
     <div class="modal-box" onclick="event.stopPropagation()">
 
-      <button class="modal-close" onclick="closePlayerModal()">&times;</button>
+      <button type="button" class="modal-close" aria-label="Закрыть: профиль" onclick="closePlayerModal()">&times;</button>
 
       <div class="modal-header" id="modalHeader"></div>
 
@@ -551,7 +552,7 @@
 
   <!-- Video Player Modal (Кинозал Nekketsu) -->
 
-  <div class="modal-overlay video-modal-overlay" id="videoModal" style="display: none;" onclick="closeVideoModal(event)">
+  <div class="modal-overlay video-modal-overlay" id="videoModal" role="dialog" aria-modal="true" aria-labelledby="videoModalTitle" style="display: none;" onclick="closeVideoModal(event)">
 
     <div class="video-modal-box" onclick="event.stopPropagation()">
 
@@ -573,7 +574,7 @@
 
           </a>
 
-          <button class="modal-close" onclick="closeVideoModal()">&times;</button>
+          <button type="button" class="modal-close" aria-label="Закрыть: видео" onclick="closeVideoModal()">&times;</button>
 
         </div>
 
@@ -581,7 +582,7 @@
 
       <div class="video-player-container">
 
-        <iframe id="videoPlayerIframe" src="" frameborder="0" scrolling="no" style="overflow: hidden; display: block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        <iframe id="videoPlayerIframe" title="Видеозапись матча" frameborder="0" scrolling="no" style="overflow: hidden; display: block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
 
       </div>
 
@@ -593,7 +594,7 @@
 
   <!-- Match Protocol Modal (Отчёт из ВК) -->
 
-  <div class="modal-overlay video-modal-overlay" id="protocolModal" style="display: none;" onclick="closeProtocolModal(event)">
+  <div class="modal-overlay video-modal-overlay" id="protocolModal" role="dialog" aria-modal="true" aria-labelledby="protocolModalTitle" style="display: none;" onclick="closeProtocolModal(event)">
 
     <div class="video-modal-box" onclick="event.stopPropagation()" style="max-width: 620px;">
 
@@ -607,7 +608,7 @@
 
         </div>
 
-        <button class="modal-close" onclick="closeProtocolModal()">&times;</button>
+        <button type="button" class="modal-close" aria-label="Закрыть: протокол" onclick="closeProtocolModal()">&times;</button>
 
       </div>
 

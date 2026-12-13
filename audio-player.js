@@ -277,9 +277,9 @@
 
     deck.innerHTML = `
       <div class="deck-controls-group">
-        <button class="deck-btn" id="deckPrevBtn" title="Предыдущий трек">⏮</button>
-        <button class="deck-btn deck-btn-play" id="deckPlayBtn" title="Воспроизведение / Пауза">▶</button>
-        <button class="deck-btn" id="deckNextBtn" title="Следующий трек">⏭</button>
+        <button class="deck-btn" id="deckPrevBtn" aria-label="Предыдущий трек" title="Предыдущий трек">⏮</button>
+        <button class="deck-btn deck-btn-play" id="deckPlayBtn" aria-label="Воспроизвести" title="Воспроизведение / Пауза">▶</button>
+        <button class="deck-btn" id="deckNextBtn" aria-label="Следующий трек" title="Следующий трек">⏭</button>
         <div class="deck-equalizer" id="deckEq">
           <div class="eq-bar"></div>
           <div class="eq-bar"></div>
@@ -295,14 +295,14 @@
 
       <div class="deck-right-group">
         <span style="font-size: 13px;" class="deck-vol-label">🔈</span>
-        <input type="range" class="deck-vol-slider" id="deckVol" min="0" max="1" step="0.05" value="${audioEl ? audioEl.volume : 0.7}" title="Громкость">
-        <button class="deck-btn" id="deckPlaylistBtn" title="Список треков">📋 ТРЕКИ</button>
+        <input type="range" class="deck-vol-slider" id="deckVol" aria-label="Громкость" min="0" max="1" step="0.05" value="${audioEl ? audioEl.volume : 0.7}" title="Громкость">
+        <button class="deck-btn" id="deckPlaylistBtn" aria-expanded="false" aria-controls="deck-playlist-modal" title="Список треков">📋 ТРЕКИ</button>
       </div>
 
       <div id="deck-playlist-modal">
         <div class="playlist-header">
           <span id="deckPlaylistTitle">🎵 ${discData.name.toUpperCase()}</span>
-          <span style="cursor: pointer;" id="deckClosePlaylist">✖</span>
+          <button type="button" class="deck-btn" id="deckClosePlaylist" aria-label="Закрыть список треков">✖</button>
         </div>
         <div id="deckPlaylistItems"></div>
       </div>
@@ -324,19 +324,27 @@
 
     const plBtn = document.getElementById('deckPlaylistBtn');
     const plModal = document.getElementById('deck-playlist-modal');
+    function closePlaylist(restore = false) {
+      plModal.classList.remove('open'); plBtn.setAttribute('aria-expanded','false');
+      if (restore) plBtn.focus();
+    }
+    plModal.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {event.preventDefault(); event.stopPropagation(); closePlaylist(true);}
+    });
     plBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      plModal.classList.toggle('open');
-      renderPlaylistItems();
+      const open = plModal.classList.toggle('open');
+      plBtn.setAttribute('aria-expanded', String(open));
+      if (open) { renderPlaylistItems(); document.getElementById('deckClosePlaylist').focus(); }
     });
 
     document.getElementById('deckClosePlaylist').addEventListener('click', () => {
-      plModal.classList.remove('open');
+      closePlaylist(true);
     });
 
     document.addEventListener('click', (e) => {
       if (!plModal.contains(e.target) && e.target !== plBtn) {
-        plModal.classList.remove('open');
+        closePlaylist();
       }
     });
 
@@ -345,7 +353,7 @@
     const editorDeck=location.pathname.endsWith('/queue.html')||new URLSearchParams(location.search).get('edit')==='1';
     const collapseKey=editorDeck?'nst_audio_collapsed_editor':'nst_audio_collapsed';
     function applyCollapsed(value, persist = true) {
-      if (value) plModal.classList.remove('open');
+      if (value) closePlaylist();
       deck.classList.toggle('deck-collapsed',value); collapse.textContent=value?'♫':'−';
       collapse.title=value?'Показать аудиоплеер':'Свернуть аудиоплеер'; collapse.setAttribute('aria-label',collapse.title);
       collapse.setAttribute('aria-expanded',String(!value)); if (persist) remember(collapseKey,value?'1':'0');
@@ -367,10 +375,10 @@
     }
 
     list.innerHTML = currentPlaylist.map((t, idx) => `
-      <div class="playlist-item ${idx === currentTrackIdx ? 'active' : ''}" data-idx="${idx}">
+      <button type="button" class="playlist-item ${idx === currentTrackIdx ? 'active' : ''}" data-idx="${idx}" ${t.is_placeholder ? "disabled" : ""}>
         <span>${idx + 1}. ${escapeHTML(t.is_placeholder ? 'Музыка пока недоступна' : t.title)}</span>
         <span style="font-size: 11px; opacity: 0.7;">${idx === currentTrackIdx && isPlaying ? '▶' : ''}</span>
-      </div>
+      </button>
     `).join('');
 
     list.querySelectorAll('.playlist-item').forEach(el => {
@@ -379,6 +387,7 @@
         currentTrackIdx = idx;
         loadTrack(idx, true);
         renderPlaylistItems();
+        list.querySelector(`[data-idx="${idx}"]`)?.focus();
       });
     });
   }
@@ -456,7 +465,7 @@
       if (isPlaying) {
         playBtn.textContent = '⏸';
         playBtn.classList.add('playing');
-        playBtn.title = 'Пауза';
+        playBtn.title = 'Пауза'; playBtn.setAttribute('aria-label',playBtn.title);
         if (eq) eq.classList.add('active');
       } else {
         playBtn.textContent = '▶';
