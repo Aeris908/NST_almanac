@@ -6,6 +6,7 @@ assets — каталог для timeline.css (по умолчанию рядо�
 """
 
 import argparse
+import hashlib
 import os
 import sqlite3
 import stat
@@ -89,7 +90,7 @@ def _time(value):
     return f'<time datetime="{_esc(value)}">{_esc(label)}</time>'
 
 
-def _card(event):
+def _card(event, *, detail_url=None, related=None):
     period = event["date"]
     if period["precision"] == "unknown":
         date_html = "Год неизвестен · месяц и день неизвестны"
@@ -99,15 +100,24 @@ def _card(event):
             date_html += f' — {_time(period["end"])}'
         if period["precision"] in {"year", "year_range"}:
             date_html += " · месяц и день неизвестны"
+    if detail_url is not None:
+        identity = _esc(event["id"])
+        return (f'<li class="timeline-item"><article class="clean-card event-card" id="{identity}" '
+                f'aria-labelledby="{identity}-title"><p class="event-date">{date_html}</p>'
+                f'<h3 id="{identity}-title"><a href="{_esc(detail_url)}#{identity}">{_esc(event["title"])}</a></h3>'
+                f'<p class="event-meta">{TYPE_LABELS[event["type"]]} · {_esc(event["discipline"])}</p>'
+                '</article></li>')
+    if related is None:
+        related = lambda identity: "#" + identity
     coverage = event["coverage"]
     precisions = ", ".join(f"{key}: {value}" for key, value in coverage["precisions"].items()) or "нет строк"
     flags = "".join(f"<li>{_esc(flag)}</li>" for flag in event["flags"])
-    parent = (f'<p><a href="#{_esc(event["parent_id"])}">К записи турнира и ограничениям</a></p>'
+    parent = (f'<p><a href="{_esc(related(event["parent_id"]))}">К записи турнира и ограничениям</a></p>'
               if event["parent_id"] else "")
     observations = ""
     if event["type"] != "archive_records" and event["dated_record_years"]:
         observations = '<p>Календарные отметки строк: ' + ", ".join(
-            f'<a href="#{_esc(event["id"])}-records-{year}">{year}</a>'
+            f'<a href="{_esc(related(event["id"] + "-records-" + str(year)))}">{year}</a>'
             for year in event["dated_record_years"]) + ". Это не сроки турнира.</p>"
     return f'''<li class="timeline-item">
       <article class="clean-card event-card" id="{_esc(event['id'])}" aria-labelledby="{_esc(event['id'])}-title">
@@ -125,8 +135,9 @@ def _card(event):
       </article></li>'''
 
 
-def build_html(dataset, stylesheet="timeline.css"):
+def build_html(dataset, stylesheet="timeline.css", *, details=None):
     """Серверный HTML: всё видно без JS, пользовательские значения экранируются."""
+    details = details or {}
     years, undated = defaultdict(list), []
     for event in dataset["events"]:
         if event["date"]["start"]:
@@ -136,12 +147,13 @@ def build_html(dataset, stylesheet="timeline.css"):
     nav = "".join(f'<a href="#year-{year}">{year}</a>' for year in sorted(years))
     sections = []
     for year, events in sorted(years.items()):
+        title = f'<a href="{_esc(details[year])}">{year}</a>' if year in details else year
         sections.append(f'<section class="year-section" aria-labelledby="year-{year}">'
-                        f'<h2 id="year-{year}">{year}</h2><ol class="timeline-list">'
-                        + "".join(_card(event) for event in events) + "</ol></section>")
+                        f'<h2 id="year-{year}">{title}</h2><ol class="timeline-list">'
+                        + "".join(_card(event, detail_url=details.get(year)) for event in events) + "</ol></section>")
     if not sections:
         sections.append('<p class="empty-state">Подтверждаемых календарных отметок в этой выборке нет.</p>')
-    undated_html = "".join(_card(event) for event in undated)
+    undated_html = "".join(_card(event, detail_url=details.get("undated")) for event in undated)
     if not undated_html:
         undated_html = '<li class="empty-state">Недатированных записей в этой выборке нет.</li>'
     stats = dataset["stats"]
@@ -156,6 +168,30 @@ def build_html(dataset, stylesheet="timeline.css"):
         "REJECTED_LINKS": stats["rejected_links"], "PENDING_IMPORTS": stats["pending_imports"],
         "UNASSIGNED_IMPORTS": stats["unassigned_imports"],
     })
+
+
+def _year_pages(events, index_name, stylesheet):
+    """Отдельные неизменяемые HTML-файлы. Старый фрагмент индекса ведёт к тому же событию."""
+    groups = defaultdict(list)
+    for event in events:
+        groups[(event["date"]["start"] or "")[:4] or "undated"].append(event)
+    pages = {}
+    for year, group in groups.items():
+        ids = {event["id"] for event in group}
+        def related(identity):
+            return ("#" if identity in ids else "../" + index_name + "#") + identity
+        label = "Без подтверждённой датировки" if year == "undated" else year
+        cards = "".join(_card(event, related=related) for event in group)
+        body = (f'<!doctype html><html lang="ru"><head><meta charset="utf-8">'
+                f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+                f'<title>Хронология · {_esc(label)} · NST</title><link rel="stylesheet" href="{_esc(stylesheet)}">'
+                f'</head><body><main class="timeline-wrap"><a href="../{_esc(index_name)}#'
+                f'{"undated" if year == "undated" else "year-" + year}">← Все годы</a><h1>{_esc(label)}</h1>'
+                f'<ol class="timeline-list">{cards}</ol></main></body></html>').encode("utf-8")
+        digest = hashlib.sha256(body).hexdigest()[:20]
+        name = f"timeline-{year}-{digest}.html"
+        pages[year] = (name, body)
+    return pages
 
 
 def _checked_destination(value, *, directory=False):
@@ -235,7 +271,25 @@ def build_page(db_path, output, assets=None):
 
     dataset = build_timeline(db_path)
     stylesheet = quote(os.path.relpath(css_path, output.parent).replace("\\", "/"), safe="/.-")
-    html = build_html(dataset, stylesheet)
+    # Маленькую выборку удобнее читать целиком; для большой отделяем доказательства по годам.
+    detail_root = output.parent / "site-data"
+    pages = {}
+    if len(dataset["events"]) >= 32:
+        detail_css = quote(os.path.relpath(css_path, detail_root).replace(os.sep, "/"), safe="/.-")
+        pages = _year_pages(dataset["events"], quote(output.name, safe=""), detail_css)
+
+    def check_detail(target):
+        _check_targets(target, assets, db_path)
+        if _same_file(output, target):
+            raise ValueError("Индекс и страница года должны иметь разные пути")
+
+    for name, body in pages.values():
+        target = detail_root / name
+        check_detail(target)
+        if target.exists() and target.read_bytes() != body:
+            raise ValueError("Содержимое сохранённой страницы года не соответствует её адресу")
+    html = build_html(dataset, stylesheet, details={year: "site-data/" + name
+                                                     for year, (name, _) in pages.items()})
     css = (ROOT / ASSETS[0]).read_bytes()
     check()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -243,6 +297,13 @@ def build_page(db_path, output, assets=None):
     check()
     if css_path != ROOT / ASSETS[0]:
         _publish_file(css_path, css, check)
+    if pages:
+        detail_root.mkdir(exist_ok=True)
+        for name, body in pages.values():
+            target = detail_root / name
+            check_detail(target)
+            if not target.exists():
+                _publish_file(target, body, lambda: check_detail(target))
     _publish_file(output, html.encode("utf-8"), check)
     return {"output": output, "assets": [css_path], "stats": dataset["stats"]}
 

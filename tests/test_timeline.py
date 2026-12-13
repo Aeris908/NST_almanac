@@ -541,6 +541,31 @@ def test_output_and_assets_contract_is_deterministic_and_leaves_db_unchanged(tim
     assert sorted(item.name for item in output.parent.iterdir()) == ["timeline.html"]
 
 
+def test_large_timeline_keeps_every_old_fragment_and_evidence_without_javascript(timeline_store, tmp_path):
+    path, con = timeline_store
+    for identity in range(1, 34):
+        tournament(con, identity, name=f"Турнир {identity}", year=2019 if identity % 2 else None)
+    con.commit()
+    root = tmp_path / "output"
+    output = root / "timeline.html"
+    build_page(path, output)
+    index = output.read_text(encoding="utf-8")
+    pages = list((root / "site-data").glob("timeline-*.html"))
+    assert len(pages) == 2 and "Запись контейнера:" not in index
+    assert "<script" not in index
+    for identity in range(1, 34):
+        anchor = f"tournament-{identity}"
+        assert index.count(f'id="{anchor}"') == 1
+        detail, = [page for page in pages if f'href="site-data/{page.name}#{anchor}"' in index]
+        full = detail.read_text(encoding="utf-8")
+        assert full.count(f'id="{anchor}"') == 1
+        assert "Запись контейнера:" in full and "<script" not in full
+        assert 'href="../timeline.html#' in full
+    before = {p.name: p.read_bytes() for p in pages}
+    build_page(path, output)
+    assert {p.name: p.read_bytes() for p in (root / "site-data").iterdir()} == before
+
+
 def test_richer_snapshot_rebuild_is_byte_identical_after_copy(timeline_store, tmp_path):
     path, con = timeline_store
     tournament(con, 2, name="Бета", year=2020)

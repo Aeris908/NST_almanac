@@ -70,8 +70,13 @@ test('Хронология: явные даты, неизвестные годы
   await expect(page.locator('#timeline-title')).toHaveText('Хронология архива');
   const first = page.locator('.dated-timeline .event-card').first();
   await expect(first.locator('time').first()).toHaveAttribute('datetime', /^\d{4}(?:-\d{2}-\d{2})?$/);
-  await first.locator('summary').click();
-  await expect(first.locator('details[open]')).toContainText('Запись контейнера:');
+  const id = await first.getAttribute('id');
+  await first.locator('h3 a').click();
+  await expect(page).toHaveURL(new RegExp('/site-data/timeline-[0-9]{4}-[a-f0-9]{20}\\.html#' + id + '$'));
+  const detail = page.locator('#' + id);
+  await detail.locator('summary').click();
+  await expect(detail.locator('details[open]')).toContainText('Запись контейнера:');
+  await page.goBack();
   await page.locator('.year-nav a[href="#undated"]').click();
   await expect(page).toHaveURL(/#undated$/);
   await expect(page.locator('.undated-section .event-card').first()).toContainText('Год неизвестен');
