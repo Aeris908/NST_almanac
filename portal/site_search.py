@@ -15,10 +15,10 @@ from urllib.parse import quote
 from db import store
 from portal.acme_archive import tournament_id
 from portal.player_pages import player_page_href
+from portal.season_links import football_leagues, season_url
 
 KINDS = ("player", "tournament", "article", "quote")
 WIKI_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-SEASON = re.compile(r"Season ([1-9])")
 KIND_LABELS = {
     "league": "Чемпионат", "cup": "Кубок", "minor": "Малый турнир",
     "special": "Спецтурнир", "team": "Командный турнир",
@@ -106,11 +106,10 @@ def _document_url(doc):
     return f"soccer.html#/{doc['kind']}/{quote(public_id, safe='')}?view=about"
 
 
-def _tournament_url(row):
+def _tournament_url(row, league=None):
     if row["discipline"] == "soccer":
-        season = SEASON.fullmatch(row["season"])
-        if season and row["kind"] in {"league", "cup"}:
-            return f"soccer.html#/season/{season[1]}?view=matches"
+        if row["kind"] in {"league", "cup"} and (url := season_url(row["season"], league)):
+            return url
         tab = {"special": "special", "team": "teams"}.get(row["kind"], "seasons")
         return f"soccer.html#/{tab}"
     if row["has_acme"] and row["discipline"] == "basketball":
@@ -121,6 +120,7 @@ def _tournament_url(row):
 
 
 def _tournaments(con):
+    leagues = football_leagues(con)
     docs = {row["id"]: dict(row) for row in con.execute("""
         SELECT id, kind, title, json_extract(payload, '$.id') AS public_id
         FROM tournament_docs ORDER BY id
@@ -147,7 +147,7 @@ def _tournaments(con):
     for row in rows:
         attached = links[row["id"]]
         doc = docs.get(next(iter(attached))) if len(attached) == 1 else None
-        url = _document_url(doc) if doc else _tournament_url(row)
+        url = _document_url(doc) if doc else _tournament_url(row, leagues.get(row["id"]))
         if doc:
             used_docs.add(doc["id"])
         meta = [row["discipline_name"], KIND_LABELS.get(row["kind"], row["kind"]), row["season"]]

@@ -17,6 +17,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
+from portal.season_links import season_url, year_spans
 from portal.templates import group_thousands, reader_nav, render
 from portal.timeline import DEFAULT_DB, build_timeline, safe_source_url
 
@@ -94,6 +95,20 @@ def _time(value):
     return f'<time datetime="{_esc(value)}">{_esc(label)}</time>'
 
 
+def _season_actions(event, nested):
+    """Не выдаём кубковую сетку за регулярную таблицу и не меняем ссылки источника."""
+    league = event.get("football_league")
+    if not league or not season_url(event["season"]):
+        return ""
+    root = "../" if nested else ""
+    knockout = event["kind"] == "cup" or league.casefold() == "плей-офф"
+    targets = [("Матчи", "matches"), ("Сетка", "playoff") if knockout else ("Таблица", "tables")]
+    links = "".join(
+        f'<a href="{root}{_esc(season_url(event["season"], league, view))}" '
+        f'aria-label="{label} · {_esc(event["title"])}">{label}</a>' for label, view in targets)
+    return f'<div class="season-actions">{links}</div>'
+
+
 def _card(event, *, detail_url=None, related=None, permalink=None):
     period = event["date"]
     if period["precision"] == "unknown":
@@ -110,7 +125,7 @@ def _card(event, *, detail_url=None, related=None, permalink=None):
                 f'aria-labelledby="{identity}-title"><p class="event-date">{date_html}</p>'
                 f'<h3 id="{identity}-title"><a href="{_esc(detail_url)}#{identity}">{_esc(event["title"])}</a></h3>'
                 f'<p class="event-meta">{TYPE_LABELS[event["type"]]} · {_esc(event["discipline"])}</p>'
-                '</article></li>')
+                f'{_season_actions(event, False)}</article></li>')
     if related is None:
         related = lambda identity: "#" + identity
     permanent = (f'<p><a rel="bookmark" href="{_esc(permalink)}">Постоянная ссылка на событие</a></p>'
@@ -132,12 +147,14 @@ def _card(event, *, detail_url=None, related=None, permalink=None):
         <p class="event-date">{date_html}</p>
         <h3 id="{_esc(event['id'])}-title">{_esc(event['title'])}</h3>
         <p class="event-season">{_esc(event['discipline'])} · сезон/категория: {_esc(event['season'])}</p>
-        <p>Факт архива: {coverage['rows']} строк матчей; с календарным днём — {coverage['dated_rows']}.
-          Это число строк БД, не число уникальных встреч.</p>
-        <p class="muted">date_precision: {_esc(precisions)}. Строк со связью duplicate_of:
-          {coverage['duplicate_marked_rows']}; эта связь сама по себе их не скрывает.</p>
+        {_season_actions(event, bool(permalink))}
+        <p>Архивных записей о матчах: {coverage['rows']}. С точной датой: {coverage['dated_rows']}.
+          У одной встречи может быть несколько записей.</p>
         {permanent}{observations}{parent}<ul class="uncertainty">{flags}</ul>
-        <details><summary>Источники и происхождение дат</summary>{_evidence(event)}</details>
+        <details><summary>Источники и происхождение дат</summary>
+          <p class="muted">date_precision: {_esc(precisions)}. Строк со связью duplicate_of:
+            {coverage['duplicate_marked_rows']}; эта связь сама по себе их не скрывает.</p>
+          {_evidence(event)}</details>
       </article></li>'''
 
 
@@ -166,6 +183,7 @@ def build_html(dataset, stylesheet="timeline.css", *, details=None, index_name=O
     exclusions = ", ".join(f"{key}: {value}" for key, value in stats["excluded_rows"].items()) or "нет"
     return render("timeline_page.html", {
         "TIMELINE_CANONICAL": _esc(f"{PUBLIC_ORIGIN}/{index_name}"),
+        "TIMELINE_YEARS": year_spans(years) or "нет записей с подтверждённым годом",
         "TIMELINE_CSS": _esc(stylesheet), "YEAR_NAV": nav, "TIMELINE_SECTIONS": "".join(sections),
         "UNDATED_EVENTS": undated_html, "TOURNAMENT_COUNT": group_thousands(stats["tournaments"]),
         "DOCUMENT_COUNT": stats["types"].get("document", 0),

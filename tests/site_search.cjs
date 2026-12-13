@@ -395,3 +395,32 @@ test('Пустая выдача объявляется, а повтор успе
   await view.byId('searchReset').emit('click');
   assert.equal(view.byId('searchEmpty').hidden, true); assert.equal(view.byId('searchError').hidden, true);
 });
+
+test('Номер привязан к слову «сезон» и не находится внутри чужих цифр', () => {
+  const rows = validateIndex(index(
+    item('tournament', 1, 'Season 9 Дворовая лига'),
+    item('tournament', 2, 'Tiny Toon/ACME All-Stars Season 9'),
+    item('tournament', 3, 'Season 19'),
+    item('tournament', 4, 'Season 90'),
+    item('article', 1, 'Регламент NHL 94 13 сезон'),
+    item('article', 2, 'Ronaldinho 98. Турнир по ПК. Сезон 1'),
+    item('article', 3, 'Регламент 9 сезона'),
+    item('player', 1, 'Клуб', { aliases: ['Ёж 19'] })));
+  for (const q of ['Сезон 9', 'SEASON 9', '9-й сезон', '  сЕЗОН   9 ']) {
+    assert.deepEqual(search(rows, q, 'tournament').map(r => r.id), ['tournament:1', 'tournament:2']);
+    assert.deepEqual(search(rows, q, 'article').map(r => r.id), ['article:3']);
+  }
+  assert.deepEqual(search(rows, 'сезон 9 лига').map(r => r.id), ['tournament:1']);
+  assert.deepEqual(search(rows, 'еж 19').map(r => r.id), ['player:1']);
+});
+
+test('URL дивизиона принимает названия из архива, но не чужой адрес и не лишние параметры', () => {
+  const path = 'soccer.html#/season/9?view=matches&league=';
+  for (const value of ['Дворовая лига','Высшая (Единая) лига','Плей-офф','Кубок лиг','Метеоры']) {
+    const link = path + new URLSearchParams({ league: value }).toString().slice(7);
+    assert.equal(safeHref(link), link);
+  }
+  for (const invalid of ['', '+', '++a', '%00', '%26x%3D1', 'a&view=tables', 'a#b', '%FA', '%2F%2Fhost']) {
+    assert.equal(safeHref(path + invalid), null);
+  }
+});

@@ -25,6 +25,7 @@ def test_soccer_router_is_loaded_before_page_and_in_release():
     """Синтетический HTML использует модуль, который попадёт в ASSETS без запуска сборки."""
     page = render("soccer_page.html", {
         "EDITOR_API": ".", "MATCHES": 0, "GOALS": 0, "PLAYERS": 0,
+        "SEASON_YEARS": "Годы не указаны", "DOSSIER_LINKS": "[]",
     }).replace("__DATA_PLACEHOLDER__", json_for_script({"profiles": [], "seasons": []}))
     scripts = Scripts()
     scripts.feed(page)

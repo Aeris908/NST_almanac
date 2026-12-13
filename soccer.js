@@ -700,6 +700,12 @@
             </div>
           </div>
         ` : ''}
+        <div class="profile-scope">
+          <strong>Футбольная история</strong> включает чемпионаты, кубки, спецтурниры и команды.
+          Серия с подтверждённой сводкой даёт один результат. В Elo идут только отобранные игры 1×1 без технических исходов.
+          ${typeof NST_DOSSIERS !== 'undefined' && NST_DOSSIERS.has(p.player)
+            ? `<a href="${escapeHTML(NST_DOSSIERS.get(p.player))}#career-title">Полное досье и источники →</a>` : ''}
+        </div>
         ${statisticsScope('career')}
         ${statisticsScope('goals')}
         ${statisticsScope('rating')}
@@ -1437,7 +1443,7 @@
 
                     <span style="font-size: 12px; color: #94a3b8; font-weight: 700;">Лига:</span>
 
-                    <select class="clean-search" style="padding: 4px 10px; font-size: 12px;" onchange="filterSeasonLeague(this.value)">
+                    <select aria-label="Лига" class="clean-search" style="padding: 4px 10px; font-size: 12px;" onchange="filterSeasonLeague(this.value)">
 
                       <option value="all" ${seasonLeagueFilter === 'all' ? 'selected' : ''}>▶ Все лиги (${matchLeagues.length})</option>
 
@@ -1490,7 +1496,12 @@
         // Exclude Cup / Playoff from regular round-robin standings tables
         const regularLeagues = sortedLeagues.filter(l => !l.toLowerCase().includes('кубок'));
 
-        regularLeagues.forEach(leg => {
+        // По ссылке на конкретный дивизион сразу показываем его таблицу, не меняя расчёт.
+        const selectedTable = regularLeagues.includes(seasonLeagueFilter);
+        if (selectedTable) {
+          tablesHtml += `<div><button type="button" class="filter-btn" onclick="filterSeasonLeague('all')">Все таблицы сезона</button></div>`;
+        }
+        (selectedTable ? [seasonLeagueFilter] : regularLeagues).forEach(leg => {
 
           const legMatches = (s.matches || []).filter(m => (m.league || '').toLowerCase() === leg.toLowerCase());
 
@@ -1599,7 +1610,7 @@
 
                 <div style="font-family: var(--font-title); font-size: 14px; color: #fff;">
 
-                  <span class="league-badge ${badgeClass}" style="margin-right: 8px;">${icon}${leg}</span>
+                  <span class="league-badge ${badgeClass}" style="margin-right: 8px;">${icon}${escapeHTML(leg)}</span>
 
                   (${pStats.length} участников)
 

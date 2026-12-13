@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from db import store
+from portal.season_links import football_leagues
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "nst.db"
 IGNORED_DISCIPLINES = {"dodgeball", "mini_battles"}
@@ -203,8 +204,7 @@ def _record_events(parent, rows, links):
                      "evidence": [_row_evidence(row, links) for row in boundary_rows]},
             "coverage": _coverage(ordered, links), "sources": sources, "links": urls,
             "documents": [], "standings": [], "parent_id": parent["id"],
-            "flags": ["Календарные отметки строк БД, не даты начала или окончания турнира.",
-                      "Точность exact — свойство архивного поля, не независимая проверка исторической даты."],
+            "flags": ["Это даты архивных записей, не даты начала или окончания турнира."],
         })
     return events
 
@@ -212,6 +212,7 @@ def _record_events(parent, rows, links):
 def build_timeline(db_path=DEFAULT_DB):
     """Вернуть детерминированный набор фактов, наблюдений и ограничений одного read-only среза."""
     with open_readonly(db_path) as con:
+        leagues = football_leagues(con)
         tournaments = {row["id"]: dict(row) for row in con.execute(
             "select t.*, d.slug as discipline_slug, d.name as discipline_name "
             "from tournaments t join disciplines d on d.id=t.discipline_id order by t.id")}
@@ -275,6 +276,8 @@ def build_timeline(db_path=DEFAULT_DB):
         used_documents.update(item["id"] for item in docs)
         parent = _event(f"tournament-{tournament_id}", "tournament", tournament, docs, grouped[tournament_id],
                         standing_groups[tournament_id], links, review_counts[tournament_id])
+        if tournament_id in leagues:
+            parent["football_league"] = leagues[tournament_id]
         events.append(parent)
         events.extend(_record_events(parent, grouped[tournament_id], links))
         tournament_count += 1

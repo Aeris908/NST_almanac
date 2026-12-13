@@ -10,7 +10,9 @@ from db.pool import DB_PATH
 from portal import dataset, master_table
 from portal.env_file import secret
 from portal.league_analytics import build as build_analytics
+from portal.player_pages import player_alias_urls
 from portal.player_profiles import build as build_profiles
+from portal.season_links import year_spans
 from portal.statistics_rules import (
     apply_public_statistics,
     attach_database_facts,
@@ -81,6 +83,15 @@ def compose_payload(db_path=DB_PATH):
     return payload
 
 
+def reader_tokens(payload, db_path):
+    """Только оформление и ссылки; не добавляем полей в статистику или расчёт рейтинга."""
+    public = player_alias_urls(db_path)
+    names = (profile["player"] for profile in payload["profiles"])
+    links = [(name, href) for name in names if (href := public.get(name.strip().casefold()))]
+    periods = year_spans(season.get("year") for season in payload["seasons"])
+    return {"SEASON_YEARS": periods or "Годы не указаны", "DOSSIER_LINKS": json_for_script(links)}
+
+
 def main():
     print("Rebuilding Nekketsu Portal with Clean Human-Readable Russian Interface...")
     payload = compose_payload()
@@ -94,7 +105,8 @@ def main():
     save_headline_stats({**payload["headline"], "leaders": leaders})
 
     html = render("soccer_page.html",
-                  {**headline_tokens(payload["headline"]), "EDITOR_API": escape(editor_api(), quote=True)})
+                  {**headline_tokens(payload["headline"]), **reader_tokens(payload, DB_PATH),
+                   "EDITOR_API": escape(editor_api(), quote=True)})
     summary = soccer_summary(payload, OUTPUT_PATH.parent / 'site-data')
     final_html = html.replace(DATA_PLACEHOLDER, json_for_script(summary))
     for attempt in range(5):

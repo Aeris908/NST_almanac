@@ -60,6 +60,10 @@ code { font-family: var(--font-mono); color: #d4e9fb; overflow-wrap: anywhere; }
 .precision { color: var(--nes-gold); }
 .event-date { font: 700 .9rem/1.6 var(--font-mono); color: var(--nes-cyan); margin-top: 1rem; }
 .event-season, .muted, .section-note { color: var(--muted); }
+.season-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.season-actions a { display: inline-flex; align-items: center; min-height: 2.75rem;
+  padding: .3rem .85rem; border: 1px solid #536a86; font-size: .9rem; font-weight: 700; }
+.season-actions a:hover, .season-actions a:focus-visible { border-color: currentColor; }
 .muted { font-size: .85rem; }
 .uncertainty { border-left: 2px solid var(--nes-gold); padding-left: 1.4rem; font-size: .9rem; }
 details { border-top: var(--nes-panel-border); margin-top: 1rem; padding-top: .75rem; }

@@ -3548,3 +3548,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nst-table-scroll { max-width:100%; overflow-x:auto; }
 .nst-table-scroll:focus-visible { outline:3px solid var(--nes-cyan); outline-offset:2px; }
 @media (max-width:640px) { .cards-grid > *, .special-card { min-width:0; } }
+
+/* Что именно сравнивается в футбольной карточке и архивном досье. */
+.profile-scope { font-size: 14px; line-height: 1.55; color: #d3e2f5; }
+.profile-scope a { display: flex; align-items: center; width: fit-content; min-height: 44px;
+  color: var(--nes-cyan); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.profile-scope a:hover, .profile-scope a:focus-visible { color: var(--nes-gold); }

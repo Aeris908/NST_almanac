@@ -54,7 +54,7 @@ def prepare(directory):
 
     store.DB_PATH = db_path
     import build_acme_basketball_page as acme
-    from portal.build_soccer import DATA_PLACEHOLDER, compose_payload
+    from portal.build_soccer import DATA_PLACEHOLDER, compose_payload, reader_tokens
     from portal.lazy_data import soccer_summary
     from portal.site_payload import headline_tokens
     from portal.templates import json_for_script, render
@@ -63,7 +63,7 @@ def prepare(directory):
         payload = compose_payload(db_path)
     summary = soccer_summary(payload, directory / "site-data")
     html = render("soccer_page.html", {
-        **headline_tokens(payload["headline"]), "EDITOR_API": escape(".", quote=True),
+        **headline_tokens(payload["headline"]), **reader_tokens(payload, db_path), "EDITOR_API": escape(".", quote=True),
     }).replace(DATA_PLACEHOLDER, json_for_script(summary))
     (directory / "soccer.html").write_text(html, encoding="utf-8")
 

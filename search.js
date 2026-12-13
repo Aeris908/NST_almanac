@@ -12,8 +12,22 @@
     return String(value || '').normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
   }
 
+  // Парный запрос о сезоне: «9 сезона» и «Season 9» равны, но не «19 сезон» и не «NHL 94».
+  function seasonText(text) {
+    return text.replace(/(?<![\p{L}\d])(?:(?:сезон(?:а|е|у|ом)?|season)\s*(\d+)|(\d+)(?:-й|-го)?\s+(?:сезон(?:а|е|у|ом)?|season))(?![\p{L}\d])/gu,
+      (_, after, before) => 'season:' + (after || before) + ';');
+  }
+
   function safeHref(value) {
     if (typeof value !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(value)) return null;
+    if (value.startsWith('soccer.html#/season/') && value.includes('&league=')) {
+      const match = /^soccer\.html#\/season\/[1-9]\?view=matches&league=([a-zA-Z0-9%+-]{1,480})$/.exec(value);
+      if (!match) return null;
+      try {
+        const name = decodeURIComponent(match[1].replace(/\+/g, ' '));
+        return name === name.trim() && /^[a-zа-яё0-9 ()-]{1,80}$/iu.test(name) ? value : null;
+      } catch (_) { return null; }
+    }
     if (value.startsWith('player/')) {
       const match = /^player\/([A-Za-z0-9_%-]+)\.html$/.exec(value);
       if (!match) return null;
@@ -95,17 +109,23 @@
 
   function search(items, query, kind = 'all') {
     const needle = fold(String(query || '').slice(0, QUERY_LIMIT));
-    const terms = needle.split(' ').filter(Boolean);
+    const normalized = seasonText(needle);
+    const seasonQuery = normalized !== needle;
+    const terms = normalized.split(' ').filter(Boolean);
     function rank(item) {
       if (!needle) return 0;
       if (item._title === needle) return 0;
       if (item._aliases.includes(needle)) return 1;
-      if (item._title.startsWith(needle)) return 2;
+      if (item._title.startsWith(needle) || (seasonQuery && seasonText(item._title).startsWith(normalized))) return 2;
       if (item._aliases.some((alias) => alias.startsWith(needle))) return 3;
       if (item._title.includes(needle)) return 4;
       return 5;
     }
-    const found = items.filter((item) => (kind === 'all' || item.kind === kind) && terms.every((term) => item._search.includes(term)))
+    const found = items.filter((item) => {
+      if (kind !== 'all' && item.kind !== kind) return false;
+      const text = seasonQuery ? seasonText(item._search) : item._search;
+      return terms.every((term) => text.includes(term));
+    })
       .sort((a, b) => rank(a) - rank(b) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) ||
         a.title.localeCompare(b.title, 'ru') || a.id.localeCompare(b.id));
     const pair = (kind === 'all' || kind === 'player') && comparison(items, needle);
