@@ -190,7 +190,8 @@ def test_broken_or_ambiguous_references_fail_instead_of_losing_matches(tmp_path)
 
 
 def test_template_uses_common_loader_and_has_unique_ids():
-    template = (ROOT / "templates/acme_compact.html").read_text(encoding="utf-8")
+    from portal.templates import load_template
+    template = load_template("acme_compact.html")
     assert template.index('src="site-data.js"') < template.index('src="acme-compact.js"')
     assert 'href="search.html"' in template and 'href="timeline.html"' in template
     identifiers = re.findall(r'\bid="([^"]+)"', template)
@@ -294,6 +295,7 @@ def test_main_uses_sibling_site_data_and_preserves_parity_warning(tmp_path, monk
 
     snapshot = canonical_snapshot()
     monkeypatch.setattr(builder, "load_data", lambda _path: snapshot)
+    monkeypatch.setattr(builder, "player_alias_urls", lambda _path: {"a": "player/alpha.html"})
     monkeypatch.setattr(builder, "OUTPUT_PATH", tmp_path / "acme-basketball.html")
     builder.main("только-тестовый-путь")
     output = capsys.readouterr()
@@ -302,6 +304,8 @@ def test_main_uses_sibling_site_data_and_preserves_parity_warning(tmp_path, monk
     summary = embedded_data((tmp_path / "acme-basketball.html").read_text(encoding="utf-8"))
     assert (tmp_path / summary["featured"]["lazy_url"]).is_file()
     assert summary["parity"] == snapshot["parity"]
+    player = next(row for row in summary["archive"]["players"] if row["player"].casefold() == "a")
+    assert player["archive_profile"] == "player/alpha.html"
 
 
 def test_canonical_fixture_round_trip_preserves_all_742_source_keys(tmp_path, source_db):
