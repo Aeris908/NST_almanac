@@ -465,7 +465,7 @@
       if (isPlaying) {
         playBtn.textContent = '⏸';
         playBtn.classList.add('playing');
-        playBtn.title = 'Пауза'; playBtn.setAttribute('aria-label',playBtn.title);
+        playBtn.title = 'Пауза';
         if (eq) eq.classList.add('active');
       } else {
         playBtn.textContent = '▶';
@@ -473,6 +473,7 @@
         playBtn.title = 'Воспроизведение';
         if (eq) eq.classList.remove('active');
       }
+      playBtn.setAttribute('aria-label', playBtn.title);
     }
   }
 
