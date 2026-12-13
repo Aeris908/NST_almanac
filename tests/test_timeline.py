@@ -643,6 +643,20 @@ def test_foreign_year_collision_never_overwrites_or_publishes_partial_update(tim
         build_page(path, out)
     assert year.read_bytes() == b"handmade replacement" and out.read_bytes() == before
 
+    # Даже с сохранённой шапкой генератора ручное исправление нельзя тихо затереть
+    # или принять за устаревший файл и удалить, когда весь год пропадёт.
+    year.unlink()
+    build_page(path, out)
+    edited = year.read_bytes() + b"<!-- local annotation -->"
+    year.write_bytes(edited)
+    with pytest.raises(ValueError, match="не принадлежит"):
+        build_page(path, out)
+    con.execute("update tournaments set year=null where id=1")
+    con.commit()
+    build_page(path, out)
+    assert year.read_bytes() == edited
+
+
 
 @pytest.mark.parametrize("failure", ["second-year", "index", "cleanup"])
 def test_failed_second_generation_restores_entire_prior_public_tree(timeline_store, tmp_path, monkeypatch, failure):

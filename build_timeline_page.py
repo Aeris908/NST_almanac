@@ -178,7 +178,7 @@ def build_html(dataset, stylesheet="timeline.css", *, details=None, index_name=O
 
 
 def _year_prefix(index_name, year):
-    return YEAR_PREFIX + f"owner={index_name.encode().hex()} group={year} -->\n".encode("ascii")
+    return YEAR_PREFIX + f"owner={index_name.encode().hex()} group={year} sha256=".encode("ascii")
 
 
 def _year_pages(events, index_name, stylesheet):
@@ -204,7 +204,8 @@ def _year_pages(events, index_name, stylesheet):
                 f'</head><body><main class="timeline-wrap"><a href="../{_esc(index_name)}#'
                 f'{"undated" if year == "undated" else "year-" + year}">← Все годы</a><h1>{_esc(label)}</h1>'
                 f'<ol class="timeline-list">{cards}</ol></main></body></html>').encode("utf-8")
-        pages[year] = (name, _year_prefix(index_name, year) + body)
+        header = _year_prefix(index_name, year) + hashlib.sha256(body).hexdigest().encode("ascii") + b" -->\n"
+        pages[year] = (name, header + body)
     return pages
 
 
@@ -311,8 +312,11 @@ def build_page(db_path, output, assets=None):
             year, digest = match.groups()
             with target.open("rb") as file:
                 owner_prefix = _year_prefix(index_name, year)
-                prefix = file.read(max(160, len(owner_prefix)))
-                owned = prefix.startswith(owner_prefix) and digest is None
+                prefix = file.read(max(160, len(owner_prefix) + 70))
+                owned = False
+                if digest is None and prefix.startswith(owner_prefix):
+                    signature, _, body = (prefix[len(owner_prefix):] + file.read()).partition(b" -->\n")
+                    owned = signature == hashlib.sha256(body).hexdigest().encode("ascii")
                 if digest and prefix.startswith(b'<!doctype html><html lang="ru"><head><meta charset="utf-8">'):
                     body = prefix + file.read()
                     back = f'<main class="timeline-wrap"><a href="../{_esc(index_name)}#'.encode()
