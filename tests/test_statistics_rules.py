@@ -288,14 +288,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(process.argv[2], 'utf8');
-const elements = { h2hSelectP1: {value:'A'}, h2hSelectP2: {value:'B'}, h2hComparisonResult: {} };
+const elements = { h2hSelectP1: {value:'A'}, h2hSelectP2: {value:'B'}, h2hComparisonResult: {}, currentViewLink: {} };
 const matches = [
   {p1:'A',p2:'B',s1:1,s2:1,outcome:['win','loss'],pk:true},
   {p1:'A',p2:'B',s1:3,s2:0,is_series:true},
   {p1:'A',p2:'B',s1:5,s2:0,is_technical:true,outcome:['win','none']},
   {p1:'A',p2:'B',s1:0,s2:0},
 ];
-const context = { DATA:{profiles:[]}, NSTAvatar:{of:()=> 'favicon.svg'},
+const location = new URL('http://localhost/soccer.html#/h2h');
+const history = {replaceState(_state, _title, url){ location.href = new URL(url, location).href; }};
+const context = { DATA:{profiles:[]}, NSTAvatar:{of:()=> 'favicon.svg'}, location, history, URLSearchParams,
   document:{getElementById:id=>elements[id]}, URL, getAllMatches:()=>matches };
 vm.createContext(context);
 for (const name of ['escapeHTML','formatElo','matchWinnerSide','hasGoalScore','statisticsScope',
@@ -310,6 +312,8 @@ assert.equal(vm.runInContext('hasGoalScore({s1:3,s2:0,is_series:true})',context)
 assert.equal(vm.runInContext('hasGoalScore({s1:5,s2:0,is_technical:true})',context),false);
 assert.equal(vm.runInContext('matchWinnerSide({s1:5,s2:0,is_technical:true})',context),null);
 vm.runInContext('updateH2HComparison()',context);
+assert.equal(location.hash, '#/h2h?p1=A&p2=B');
+assert.equal(elements.currentViewLink.href, location.href);
 const html = elements.h2hComparisonResult.innerHTML;
 assert.match(html,/3 ПОБЕД/);
 assert.match(html,/Мячи: <strong>1 : 1<\/strong>/);
