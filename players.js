@@ -6,6 +6,16 @@
 
   const data = typeof PLAYERS !== 'undefined' ? PLAYERS : { stats: {}, disciplines: [], players: [] };
   const players = data.players || [];
+  const grid = document.getElementById('playersGrid');
+  const more = document.getElementById('morePlayers');
+  const modes = document.querySelectorAll('[data-layout]');
+  const pageSize = 12;
+  let visibleCount = 0;
+  let results = [];
+
+  function avatar(player) {
+    return player.avatar || window.NSTAvatar?.of(player.nick) || 'favicon.svg';
+  }
 
   // Страницы дисциплин, куда ведёт deep-link из досье. Остальные появятся,
   // когда у дисциплины будет своя страница и реальные матчи.
@@ -105,6 +115,7 @@
     wr: (a, b) => b.career.win_rate - a.career.win_rate || b.career.matches - a.career.matches,
     matches: (a, b) => b.career.matches - a.career.matches,
     wins: (a, b) => b.career.wins - a.career.wins,
+    elo: (a, b) => (b.soccer_elo ?? -1) - (a.soccer_elo ?? -1) || a.nick.localeCompare(b.nick, 'ru'),
     name: (a, b) => a.nick.localeCompare(b.nick, 'ru'),
   };
 
@@ -149,13 +160,13 @@
       : `<span class="league">${esc(p.soccer_league || 'без рейтинга')}</span>`;
 
     const vkLine = p.vk_name && p.vk_name !== p.nick ? esc(p.vk_name) : '';
-    const tournaments = (p.tournaments || []).length;
+    const tournaments = p.tournament_count ?? (p.tournaments || []).length;
     const enterClass = animate ? ' enter' : '';
     const delay = animate ? ` style="--edge:${edge};animation-delay:${Math.min(index, 11) * 45}ms"` : ` style="--edge:${edge}"`;
 
     return `<article class="pcard${enterClass}"${delay} data-nick="${esc(p.nick)}" tabindex="0" role="button" aria-label="Досье ${esc(p.nick)}">
       <div class="pc-head">
-        <div class="portrait"><span class="ini">${esc(initials(p.nick))}</span><img src="${esc(p.avatar)}" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="portrait"><span class="ini">${esc(initials(p.nick))}</span><img src="${esc(avatar(p))}" alt="" loading="lazy" onerror="this.style.display='none'"></div>
         <div class="pc-name"><h3>${esc(p.nick)}</h3><div class="vk">${vkLine}</div></div>
         <span class="badge">${esc(p.status_badge)}</span>
       </div>
@@ -171,27 +182,74 @@
     </article>`;
   }
 
-  function renderGrid() {
-    const address=new URL(location.href);for(const [key,value,fallback] of [['q',state.query,''],['disc',state.disc,'all'],['sort',state.sort,'matches']]){if(value===fallback)address.searchParams.delete(key);else address.searchParams.set(key,value);}history.replaceState(null,'',address);
-    try{sessionStorage.setItem('nst-catalog-view',JSON.stringify(state));}catch(_){}
-    const list = visiblePlayers();
-    const animate = firstPaint;
-    firstPaint = false;
-    const grid = document.getElementById('playersGrid');
-    grid.innerHTML = list.length
-      ? list.map((p, i) => cardHTML(p, i, animate)).join('')
-      : '<div class="empty">Игроки не найдены. Проверьте ник или алиас и выбранную дисциплину. <button type="button" id="emptyReset">Сбросить поиск и фильтр</button></div>';
-    document.getElementById('emptyReset')?.addEventListener('click',resetSearch);
-    document.getElementById('catalogCount').innerHTML = `показано <b>${list.length}</b> из ${players.length}`;
-
-    grid.querySelectorAll('.pcard').forEach((el) => {
-      const open = () => openDossier(el.dataset.nick);
-      el.addEventListener('click', open);
-      el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-      });
-    });
+  function listRow(p) {
+    const c = p.career;
+    const elo = p.soccer_elo ? Math.round(p.soccer_elo) + (p.soccer_provisional ? "*" : "") : '—';
+    return `<button class="player-row" type="button" data-nick="${esc(p.nick)}">
+      <span class="row-person"><strong>${esc(p.nick)}</strong><small>${esc(p.vk_name && p.vk_name !== p.nick ? p.vk_name : p.status_badge)}</small></span>
+      <span>${c.matches}</span><span>${Math.round(c.win_rate)}%</span><span>${elo}</span>
+    </button>`;
   }
+
+  function showNext(focus = false) {
+    const listMode = state.layout === 'list';
+    const start = visibleCount;
+    const limit = listMode || !more ? results.length : Math.min(start + pageSize, results.length);
+    const cards = results.slice(start, limit).map((player, index) =>
+      listMode ? listRow(player) : cardHTML(player, index, firstPaint));
+    grid.insertAdjacentHTML('beforeend', cards.join(''));
+    visibleCount = limit;
+    firstPaint = false;
+    if (more) {
+      more.hidden = limit >= results.length;
+      more.textContent = 'Показать ещё ' + Math.min(pageSize, results.length - limit);
+    }
+    const count = document.getElementById('catalogCount');
+    count.textContent = 'Показано ' + limit + ' из ' + results.length;
+    if (focus) grid.children[start]?.focus();
+  }
+
+  function renderGrid() {
+    const address = new URL(location.href);
+    for (const [key, value, fallback] of [['q',state.query,''], ['disc',state.disc,'all'], ['sort',state.sort,'matches']]) {
+      if (value === fallback) address.searchParams.delete(key);
+      else address.searchParams.set(key, value);
+    }
+    history.replaceState(null, '', address);
+    try { sessionStorage.setItem('nst-catalog-view', JSON.stringify(state)); } catch (_) {}
+    results = visiblePlayers();
+    visibleCount = 0;
+    const listMode = state.layout === 'list';
+    modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.layout === state.layout)));
+    grid.classList.toggle('as-list', listMode);
+    grid.innerHTML = listMode && results.length
+      ? '<div class="row-labels"><span>Игрок</span><span>Матчи</span><span>Победы</span><span>Elo</span></div>'
+      : '';
+    if (!results.length) {
+      grid.innerHTML = '<div class="empty">Игроки не найдены. <button type="button" id="emptyReset">Сбросить поиск и фильтр</button></div>';
+      document.getElementById('emptyReset').addEventListener('click', resetSearch);
+    }
+    showNext();
+  }
+
+  if (state.layout !== 'list' || !modes.length) state.layout = 'cards';
+  if (!Object.hasOwn(SORTERS, state.sort)) state.sort = 'matches';
+  modes.forEach(button => button.addEventListener('click', () => {
+    state.layout = button.dataset.layout;
+    renderGrid();
+  }));
+  more?.addEventListener('click', () => showNext(true));
+  grid.addEventListener('click', event => {
+    const card = event.target.closest('[data-nick]');
+    if (card) openDossier(card.dataset.nick);
+  });
+  grid.addEventListener('keydown', event => {
+    const card = event.target.closest('.pcard');
+    if (card && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openDossier(card.dataset.nick);
+    }
+  });
 
   /* ---------- Досье-модалка ---------- */
 
@@ -245,7 +303,7 @@
     modal.innerHTML = `<div class="dossier-in" style="--edge:${edge}">
       <button class="dossier-close" id="dossierClose" aria-label="Закрыть">✕</button>
       <div class="dossier-head">
-        <div class="dossier-portrait"><span class="ini">${esc(initials(p.nick))}</span><img loading="lazy" decoding="async" src="${esc(p.avatar)}" alt="" onerror="this.style.display='none'"></div>
+        <div class="dossier-portrait"><span class="ini">${esc(initials(p.nick))}</span><img loading="lazy" decoding="async" src="${esc(avatar(p))}" alt="" onerror="this.style.display='none'"></div>
         <div><h2 id="dossierTitle">${esc(p.nick)}</h2><div class="vk">${esc(p.vk_name)}${eloLine}</div><span class="badge">${esc(p.status_badge)}</span></div>
       </div>
       <div class="dossier-sec">Карьера · все дисциплины</div>

@@ -9,7 +9,7 @@ BUILD_INPUTS = tuple("""
 acme-basketball.css acme-basketball.js acme-compact.js acme-compact.css templates/acme_compact.html
 templates/acme_editor.html acme-editor.css acme-editor.js archive-shell.css tournament-views.js tournament-views.css
 db/acme_editor.py db/acme_events.py data/acme_basketball_snapshot_aliases.json data/acme_tournament_research.json all_group_topics.json all_vk_seasons_matches.json
-audio-player.css audio-player.js audit_elo.py avatars.js
+portal-nav.css audio-player.css audio-player.js audit_elo.py avatars.js
 build_acme_basketball_page.py build_all.py build_archive_pages.py build_final_analytics.py
 build_landing_page.py build_master_table.py build_nekketsu_portal_v2.py build_player_pages.py
 build_players_page.py build_queue_page.py build_quotes_page.py build_search_page.py

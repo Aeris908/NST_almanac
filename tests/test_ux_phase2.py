@@ -72,3 +72,30 @@ def test_report_parser_requires_unambiguous_names_and_flags_duplicates():
     assert data['games'][1]['sides'] is None
     assert any('дубль' in text for text in data['games'][2]['warnings'])
     assert len(data['unparsed'])==1
+
+def test_comparison_loads_original_matches_without_tables_or_repeated_avatars(tmp_path):
+    """Облегчённая витрина сохраняет протоколы и отдельное фото игрока."""
+    from portal.avatars import fallback_avatar
+
+    payload = {
+        "profiles": [
+            {"player": "Я", "avatar": fallback_avatar("Я"), "all_quotes": ["цитата"]},
+            {"player": "Б", "avatar": "photo.png"},
+        ],
+        "seasons": [{"id": "1", "title": "Сезон", "tables": [1], "matches": [
+            {"p1": "Я", "p2": "Б", "score": "2:2", "outcome": "win", "pk": True},
+        ]}],
+        "special_matches": [{"p1": "Я", "p2": "Б", "status": "technical"}],
+        "divisions": {"players": []},
+        "clutch_index": [],
+    }
+    original = copy.deepcopy(payload)
+    summary = soccer_summary(payload, tmp_path)
+    assert payload == original
+    assert summary["profiles"] == [{"player": "Я"}, {"player": "Б", "avatar": "photo.png"}]
+    assert not {"divisions", "special_matches", "clutch_index"} & summary.keys()
+    comparison = json.loads((tmp_path / Path(summary["comparison"]["lazy_url"]).name).read_bytes())
+    assert comparison["special_matches"] == original["special_matches"]
+    assert comparison["seasons"][0]["matches"] == original["seasons"][0]["matches"]
+    assert comparison["seasons"][0]["title"] == "Сезон"
+    assert "tables" not in comparison["seasons"][0]

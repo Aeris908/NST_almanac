@@ -23,9 +23,16 @@
   <!-- Слой редактора: живёт рядом с витриной и молчит, пока в адресе нет ?edit=1.
        Адрес сервера правки — здесь же; для продакшена его задаёт сборка или обработчик. -->
   <meta name="nst-editor-api" content="@@EDITOR_API@@">
-  <link rel="stylesheet" href="editor.css">
+
 
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="portal-nav.css">
+  <link rel="canonical" href="https://almanac.nekketsu.site/soccer.html">
+  <meta name="description" content="Сезоны Goal 3, рейтинг Elo, командные турниры, личные встречи и протоколы NST.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Футбол Goal 3 · NST">
+  <meta property="og:description" content="Сезоны Goal 3, рейтинг Elo, командные турниры, личные встречи и протоколы NST.">
+  <meta property="og:url" content="https://almanac.nekketsu.site/soccer.html">
 </head>
 
 <body data-discipline="soccer">
@@ -37,61 +44,48 @@
 
   <header>
 
-    <div class="header-inner">
-
-      <a href="#/leaderboard" class="logo-block">
-
-        <div class="logo-badge">GOAL 3</div>
-
-        <div class="logo-text">
-
-          <h1>NEKKETSU SOCCER LEAGUE</h1>
-
-          <p>ОФИЦИАЛЬНЫЙ КИБЕРСПОРТИВНЫЙ ПОРТАЛ СООБЩЕСТВА NST (2015–2026)</p>
-
+    <div class="nst-top">
+      <a class="nst-brand" href="index.html" aria-label="На главную NST"><b>NST</b><h1>Футбол Goal 3</h1></a>
+      <nav class="nst-links" aria-label="Разделы альманаха">
+        <a href="acme-basketball.html">Баскетбол</a>
+        <a href="players.html">Игроки</a>
+        <a href="quotes.html">Цитатник</a>
+        <a href="wiki/index.html">Вики</a>
+        <a href="timeline.html">Хронология</a>
+      </nav>
+      <a class="nst-find" href="search.html" aria-label="Поиск по архиву"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Поиск</span></a>
+      <details class="nst-more">
+        <summary aria-label="Меню альманаха"><span></span></summary>
+        <div>
+          <a href="index.html">Главная</a>
+          <a href="acme-basketball.html">Баскетбол</a>
+        <a href="players.html">Игроки</a>
+        <a href="quotes.html">Цитатник</a>
+        <a href="wiki/index.html">Вики</a>
+        <a href="timeline.html">Хронология</a>
+          <a id="editorEntry" href="soccer.html?edit=1">Редактор матчей</a>
+          <a href="queue.html">Очередь лороведа</a>
+          <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener">Сообщество VK ↗</a>
         </div>
-
-      </a>
-
-      <div class="header-meta-stats">
-
-        <span class="meta-stat-pill">🎮 <strong>@@MATCHES@@</strong> матчей</span>
-
-        <span class="meta-stat-pill">⚽ <strong>@@GOALS@@</strong> гол</span>
-
-        <span class="meta-stat-pill">👥 <strong>@@PLAYERS@@</strong> игрока</span>
-
-        <a href="index.html" class="meta-vk-btn" style="background: rgba(255, 203, 5, 0.15); border-color: var(--nes-gold); color: var(--nes-gold) !important;" title="Вернуться на главную страницу Альманаха Nekketsu">🏛️ В Альманах</a>
-        <a href="quotes.html" class="meta-vk-btn" style="background: rgba(255, 203, 5, 0.08); border-color: rgba(255, 203, 5, 0.4); color: var(--nes-gold) !important;" title="Золотой Цитатник Сообщества NST">💬 Цитатник ↗</a>
-        <a href="wiki/index.html" class="meta-vk-btn" title="Архив статей сообщества">Вики</a>
-        <a href="search.html" class="meta-vk-btn">Поиск по архиву</a>
-        <a href="timeline.html" class="meta-vk-btn">Хронология</a>
-        <a id="editorEntry" href="soccer.html?edit=1" class="meta-vk-btn editor-entry" title="Включить карандаши для редактирования матчей">✎ Редактор</a>
-        <a href="queue.html" class="meta-vk-btn" style="background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.4); color: var(--nes-amber) !important;" title="Кабинет лороведа: проверка спорных матчей">⚖️ Очередь лороведа</a>
-
-        <a href="https://vk.ru/nekketsu" target="_blank" class="meta-vk-btn">VK Сообщество ↗</a>
-
-      </div>
-
+      </details>
     </div>
-
     <div class="nav-bar-container">
 
-      <nav class="nav-bar">
+      <nav class="nav-bar" aria-label="Разделы футбола">
 
-        <button class="nav-btn active" onclick="switchTab('leaderboard')">🏆 Рейтинг</button>
+        <button class="nav-btn active" onclick="switchTab('leaderboard')">Рейтинг</button>
 
-        <button class="nav-btn" onclick="switchTab('players')">👤 Карточки игроков</button>
+        <button class="nav-btn" onclick="switchTab('players')">Игроки</button>
 
-        <button class="nav-btn" onclick="switchTab('seasons')">📅 Сезоны (1–9)</button>
+        <button class="nav-btn" onclick="switchTab('seasons')">Сезоны (1–9)</button>
 
-        <button class="nav-btn" onclick="switchTab('teams')">⚡ Клубные 2х2</button>
+        <button class="nav-btn" onclick="switchTab('teams')">Клубные 2х2</button>
 
-        <button class="nav-btn" onclick="switchTab('special')">🎯 Спецтурниры</button>
+        <button class="nav-btn" onclick="switchTab('special')">Спецтурниры</button>
 
-        <button class="nav-btn" onclick="switchTab('h2h')">⚔️ Личные встречи</button>
+        <button class="nav-btn" onclick="switchTab('h2h')">Личные встречи</button>
 
-        <button class="nav-btn" onclick="switchTab('clutch')">🏛️ Зал славы</button>
+        <button class="nav-btn" onclick="switchTab('clutch')">Зал славы</button>
 
       </nav>
 
@@ -102,7 +96,7 @@
 
 
   <main class="container" id="mainContent" tabindex="-1">
-    <div class="view-tools"><a id="currentViewLink" href="#/leaderboard">Ссылка на текущий раздел и фильтры</a><button type="button" class="filter-btn" id="copyViewLink">Скопировать ссылку</button></div>
+    <div class="view-tools"><a id="currentViewLink" href="#/leaderboard">Ссылка на раздел</a><button type="button" class="filter-btn" id="copyViewLink">Скопировать ссылку</button></div>
     <details class="stats-explainer"><summary>Как читать статистику и Elo</summary>
       <p>Процент побед — число побед, делённое на число учтённых встреч. Ничьи входят в число встреч. История игрока и рейтинговый пул могут различаться: наличие игры в архиве ещё не означает, что она влияет на Elo.</p>
       <p>Division Elo v2 использует исходные уровни: Высшая — 1800, Средняя — 1400, Дворовая — 1000. Это модель разрыва дивизионов. Учитывается дивизион на момент выступления, а переход в более высокую лигу сам по себе не добавляет очков. Победа повышает рейтинг, поражение снижает; буллиты и овертайм уменьшают вес изменения. Простой очки силы не отнимает.</p>
@@ -113,20 +107,23 @@
     <!-- TAB 1: LEADERBOARD -->
     <section id="tab-leaderboard" class="view-content active">
       <!-- HUD Metrics inside Leaderboard tab -->
-      <div class="hud-metrics" id="hudStrip"></div>
+      <details class="season-summary">
+        <summary>Статистика сезонов</summary>
+        <div class="hud-metrics" id="hudStrip"></div>
+      </details>
       <div class="controls-row">
         <div class="filter-tabs">
-          <button class="filter-btn active" id="btnActiveFilter" onclick="filterDivision('active', this)">▶ Все активные (22)</button>
-          <button class="filter-btn" onclick="filterDivision('Высшая', this)">⚡ Высшая лига (9)</button>
-          <button class="filter-btn" onclick="filterDivision('Средняя', this)">🔰 Средняя лига (8)</button>
-          <button class="filter-btn" onclick="filterDivision('Дворовая', this)">⚽ Дворовая лига (5)</button>
-          <button class="filter-btn inactive-tab" id="btnInactiveFilter" onclick="filterDivision('inactive', this)">🏛️ Зал славы (11)</button>
-          <button class="filter-btn inactive-tab" onclick="filterDivision('all_inactive', this)">📦 Все неактивные (78)</button>
-          <button class="filter-btn" onclick="filterDivision('all', this)">Все игроки</button>
-          <button class="filter-btn" onclick="filterDivision('calibration', this)">Калибровка</button>
+          <button data-group="active" data-label="Активные" class="filter-btn active" id="btnActiveFilter" onclick="filterDivision('active', this)">Активные</button>
+          <button data-group="Высшая" data-label="Высшая лига" class="filter-btn" onclick="filterDivision('Высшая', this)">Высшая лига</button>
+          <button data-group="Средняя" data-label="Средняя лига" class="filter-btn" onclick="filterDivision('Средняя', this)">Средняя лига</button>
+          <button data-group="Дворовая" data-label="Дворовая лига" class="filter-btn" onclick="filterDivision('Дворовая', this)">Дворовая лига</button>
+          <button data-group="inactive" data-label="Зал славы" class="filter-btn inactive-tab" id="btnInactiveFilter" onclick="filterDivision('inactive', this)">Зал славы</button>
+          <button data-group="all_inactive" data-label="Неактивные" class="filter-btn inactive-tab" onclick="filterDivision('all_inactive', this)">Неактивные</button>
+          <button data-group="all" data-label="Все игроки" class="filter-btn" onclick="filterDivision('all', this)">Все игроки</button>
+          <button data-group="calibration" data-label="Калибровка" class="filter-btn" onclick="filterDivision('calibration', this)">Калибровка</button>
         </div>
         <input type="search" class="clean-search" id="tableSearch" placeholder="Ник, алиас или имя VK…" aria-label="Поиск в рейтинге" aria-keyshortcuts="/" title="Нажмите /, чтобы перейти к поиску" oninput="renderTable()">
-        <button type="button" class="filter-btn" onclick="resetPlayerSearch('table')">Сбросить поиск и фильтр</button>
+        <button type="button" class="filter-btn" onclick="resetPlayerSearch('table')">Сбросить</button>
       </div>
 
       <div id="hofCriteriaBanner" style="display: none; background: rgba(255, 183, 3, 0.08); border: 2px solid var(--nes-gold); padding: 14px 18px; margin-bottom: 16px; box-shadow: 3px 3px 0 #000;">
@@ -148,7 +145,10 @@
         </div>
       </div>
 
-      <div class="table-box">
+      <div class="rating-options">
+        <label><input id="fullRating" type="checkbox"> Все столбцы</label>
+      </div>
+      <div class="table-box" id="ratingBox">
 
         <table>
 
@@ -156,13 +156,13 @@
 
             <tr>
 
-              <th onclick="sortTable('rank')">Место</th>
+              <th aria-label="Место" onclick="sortTable('rank')">№</th>
 
               <th onclick="sortTable('player')">Игрок</th>
 
               <th onclick="sortTable('league')">Лига и статус</th>
 
-              <th onclick="sortTable('active_elo')">Elo силы v2 ▾</th>
+              <th onclick="sortTable('active_elo')">Elo ▾</th>
 
               <th onclick="sortTable('peak_elo')">Рекорд рейтинга</th>
 
@@ -206,24 +206,24 @@
 
         <div class="filter-tabs">
 
-          <button class="filter-btn active" onclick="filterPlayerCards('active', this)">🟢 Все активные (22)</button>
+          <button data-group="active" data-label="Активные" class="filter-btn active" onclick="filterPlayerCards('active', this)">Активные</button>
 
-          <button class="filter-btn" onclick="filterPlayerCards('Высшая', this)">🏆 Высшая лига (9)</button>
+          <button data-group="Высшая" data-label="Высшая лига" class="filter-btn" onclick="filterPlayerCards('Высшая', this)">Высшая лига</button>
 
-          <button class="filter-btn" onclick="filterPlayerCards('Средняя', this)">⚡ Средняя лига (8)</button>
+          <button data-group="Средняя" data-label="Средняя лига" class="filter-btn" onclick="filterPlayerCards('Средняя', this)">Средняя лига</button>
 
-          <button class="filter-btn" onclick="filterPlayerCards('Дворовая', this)">🍺 Дворовая лига (5)</button>
+          <button data-group="Дворовая" data-label="Дворовая лига" class="filter-btn" onclick="filterPlayerCards('Дворовая', this)">Дворовая лига</button>
 
-          <button class="filter-btn inactive-tab" onclick="filterPlayerCards('hof', this)">⭐ Зал славы (11)</button>
+          <button data-group="hof" data-label="Зал славы" class="filter-btn inactive-tab" onclick="filterPlayerCards('hof', this)">Зал славы</button>
 
-          <button class="filter-btn inactive-tab" onclick="filterPlayerCards('all_inactive', this)">📦 Все неактивные (78)</button>
+          <button data-group="all_inactive" data-label="Неактивные" class="filter-btn inactive-tab" onclick="filterPlayerCards('all_inactive', this)">Неактивные</button>
 
-          <button class="filter-btn" onclick="filterPlayerCards('all', this)">🌐 Полная база (100)</button>
+          <button data-group="all" data-label="Все игроки" class="filter-btn" onclick="filterPlayerCards('all', this)">Все игроки</button>
 
         </div>
 
         <input type="search" class="clean-search" id="cardsSearch" placeholder="Ник, алиас или имя VK…" aria-label="Поиск в карточках игроков" aria-keyshortcuts="/" title="Нажмите /, чтобы перейти к поиску" oninput="renderCards()">
-        <button type="button" class="filter-btn" onclick="resetPlayerSearch('cards')">Сбросить поиск и фильтр</button>
+        <button type="button" class="filter-btn" onclick="resetPlayerSearch('cards')">Сбросить</button>
 
       </div>
 
@@ -355,37 +355,16 @@
 
       <div class="season-card-box">
 
-        <h2 style="font-family: var(--font-title); font-size: 22px; color: #ffffff; margin-bottom: 8px;">⚔️ Личные встречи и история противостояний</h2>
-
-        <div style="font-size: 13px; color: #cbd5e1; margin-bottom: 20px;">Интерактивный калькулятор очных дуэлей 1 на 1 и статистика главных дерби лиги NST за все 9 сезонов и спецтурниры</div>
-
-
-
-        <!-- Interactive 1x1 Comparator -->
-
+        <h2 class="comparison-title">Личные встречи</h2>
+        <p class="comparison-caption">Матчи 1 на 1 за 9 сезонов и спецтурниры. Выберите двух игроков или готовую пару.</p>
         <div class="duel-arena-card">
-
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
-
-            <div style="font-family: var(--font-body); font-size: 15px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 8px;">
-
-              <span>🥊 АРЕНА ЛИЧНЫХ ВСТРЕЧ &bull; ДУЭЛЬ 1 НА 1</span>
-
-            </div>
-
-            <div style="font-size: 12px; color: #cbd5e1; font-weight: 600;">База включает @@MATCHES@@ матча лиги, кубков и спецтурниров</div>
-
-          </div>
-
-
-
           <div class="duel-select-group">
 
             <div class="duel-fighter-col">
 
               <div class="duel-corner-label duel-corner-p1">
 
-                <span>🔴 ИГРОК 1 (КРАСНЫЙ УГОЛ)</span>
+                <label for="h2hSelectP1">Игрок 1</label>
 
               </div>
 
@@ -407,7 +386,7 @@
 
               <div class="duel-corner-label duel-corner-p2">
 
-                <span>🟣 ИГРОК 2 (ПУРПУРНЫЙ УГОЛ)</span>
+                <label for="h2hSelectP2">Игрок 2</label>
 
               </div>
 
@@ -421,9 +400,9 @@
 
           <!-- Quick presets -->
 
-          <div class="h2h-presets-bar">
+          <details class="h2h-presets-bar">
 
-            <div class="h2h-presets-label">⚡ БЫСТРЫЙ ВЫБОР КУЛЬТОВЫХ ДЕРБИ СООБЩЕСТВА:</div>
+            <summary class="h2h-presets-label">Популярные пары</summary>
 
             <div class="h2h-presets-list" id="h2hPresets">
 
@@ -445,9 +424,7 @@
 
             </div>
 
-          </div>
-
-
+          </details>
 
           <!-- Battle Result Container -->
 
@@ -461,7 +438,7 @@
 
         <h3 style="font-family: var(--font-title); font-size: 18px; color: #ffffff; margin: 28px 0 14px 0;">🔥 Легендарные противостояния и криптониты лиги</h3>
 
-        <div id="h2hList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;"></div>
+        <div id="h2hList"></div>
 
       </div>
 
@@ -741,7 +718,20 @@
   <script src="soccer.js"></script>
 
   <!-- Карандаши: без ?edit=1 не рисуют ни кнопки, ни запроса -->
-  <script src="editor.js" defer></script>
+  <script>
+    // Проверка доступа по-прежнему выполняется в редакторе и на сервере.
+    (() => {
+      const flags = new URLSearchParams(location.search).getAll('edit');
+      if (flags.length !== 1 || flags[0] !== '1') return;
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = 'editor.css';
+      document.head.append(style);
+      const script = document.createElement('script');
+      script.src = 'editor.js';
+      document.body.append(script);
+    })();
+  </script>
 
   <!-- Persistent Audio Deck & PJAX Router -->
   <script src="audio/playlist-manifest.js"></script>

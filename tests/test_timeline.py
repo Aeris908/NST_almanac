@@ -509,7 +509,9 @@ def test_static_navigation_has_unique_targets_and_accessible_structure(timeline_
     assert set(parsed.anchors + parsed.labels) <= set(parsed.ids)
     assert parsed.tags.count("h1") == 1
     assert "main" in parsed.tags
-    assert parsed.tags.count("details") == parsed.tags.count("summary") == 3
+    # Три события и отдельная раскрываемая справка к ленте.
+    assert '<summary id="archive-key-title">Как читать эту ленту</summary>' in html
+    assert parsed.tags.count("details") == parsed.tags.count("summary") == 4
     assert '<html lang="ru">' in html
     assert 'class="skip-link" href="#main"' in html
     assert 'tabindex="-1"' in html

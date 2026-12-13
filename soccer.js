@@ -1,6 +1,13 @@
 
     
 
+    // Восстанавливаем только стандартные аватары. Фотографии остаются в данных.
+    if (typeof DATA !== 'undefined' && typeof NSTAvatar !== 'undefined') {
+      for (const profile of DATA.profiles || []) {
+        if (!profile.avatar) profile.avatar = NSTAvatar.of(profile.player);
+      }
+    }
+
     function cleanQuoteLine(str) {
 
       if (!str) return '';
@@ -39,7 +46,14 @@
 
     function statisticsScope(key) {
       const text = DATA.statistics_policy?.scopes?.[key] || 'Правила охвата не загружены: нужна сборка актуального payload.';
-      return `<details class="statistics-scope" style="font-size:12px;color:#cbd5e1;margin:10px 0;line-height:1.5;"><summary>Какие матчи учитываются?</summary><p>${escapeHTML(text)}</p></details>`;
+      const labels = {
+        showcase: 'Что входит в сезонные результаты?', headline: 'Как считаем весь архив?',
+        career: 'Матчи за карьеру', goals: 'Как считаем голы?', rating: 'Какие встречи влияют на Elo?',
+        profile_h2h: 'Соперники в профиле', medals: 'Как определены призёры?',
+        season: 'Какие встречи входят в сезон?', master: 'Общая таблица сезона',
+        h2h: 'Какие личные встречи учтены?'
+      };
+      return `<details class="statistics-scope" style="font-size:12px;color:#cbd5e1;margin:10px 0;line-height:1.5;"><summary>${labels[key] || 'Какие матчи учитываются?'}</summary><p>${escapeHTML(text)}</p></details>`;
     }
 
     function statisticsURL(value) {
@@ -164,6 +178,7 @@
       if(tabId==='teams')renderTeamTournaments();
       if(tabId==='special')renderSpecialTournaments();
       if(tabId==='h2h')renderH2H();
+      if(tabId==='clutch')renderClutch();
       if(tabId==='leaderboard')renderTable();
       if(tabId==='players')renderCards();
     }
@@ -204,7 +219,7 @@
         ? (100 * m.total_ot_pk_matches / m.total_matches_analyzed).toFixed(1) : '0';
       strip.innerHTML = `
         <div class="hud-card">
-          <div class="hud-label">Результатов в сезонной витрине</div>
+          <div class="hud-label">Результаты сезонов</div>
           <div class="hud-val" style="color: var(--nes-gold);">${m.total_matches_analyzed}</div>
           <div class="hud-sub">Все ${DATA.seasons.length} сезонов (${yearSpan} гг.)${statisticsScope('showcase')}${statisticsScope('headline')}</div>
         </div>
@@ -214,22 +229,27 @@
           <div class="hud-sub">В среднем ${m.avg_goals_per_match} гола · ${m.scored_matches ?? '—'} матчей со счётом голов</div>
         </div>
         <div class="hud-card">
-          <div class="hud-label">Овертаймы и пенальти</div>
+          <div class="hud-label">ОТ и пенальти</div>
           <div class="hud-val" style="color: var(--nes-cyan);">${m.total_ot_pk_matches}</div>
           <div class="hud-sub">${clutchShare}% сезонных строк с отметкой ОТ/ПЕН</div>
         </div>
         <div class="hud-card">
-          <div class="hud-label">Активных / Всего игроков</div>
+          <div class="hud-label">Активные игроки</div>
           <div class="hud-val" style="color: var(--nes-green);">${m.active_players_count} из ${m.total_players_tracked}</div>
           <div class="hud-sub">${DATA.profiles.filter(p => p.is_hall_of_fame).length} легенд в Зале славы</div>
         </div>
       `;
 
-      const hofCount = DATA.profiles.filter(p => p.is_hall_of_fame).length;
-      const btnAct = document.getElementById('btnActiveFilter');
-      const btnInact = document.getElementById('btnInactiveFilter');
-      if (btnAct) btnAct.innerText = `▶ Все активные игроки (${m.active_players_count})`;
-      if (btnInact) btnInact.innerText = `⭐ Зал славы (${hofCount})`;
+      const groups = {
+        active: p => p.is_active, all_inactive: p => !p.is_active,
+        inactive: p => p.is_hall_of_fame, hof: p => p.is_hall_of_fame,
+        calibration: p => p.rated && p.provisional, all: () => true
+      };
+      for (const button of document.querySelectorAll('#tab-leaderboard [data-group], #tab-players [data-group]')) {
+        const group = button.dataset.group;
+        const matches = groups[group] || (p => p.is_active && p.league === group);
+        button.textContent = button.dataset.label + ' (' + DATA.profiles.filter(matches).length + ')';
+      }
     }
 
     // Leaderboard
@@ -288,6 +308,10 @@
       });
 
       const tbody = document.getElementById('tableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="11" role="status">Никого не нашли. Измените запрос или сбросьте фильтр.</td></tr>';
+        return;
+      }
       tbody.innerHTML = list.map((p, idx) => {
         const gdStr = p.goal_diff > 0 ? `+${p.goal_diff}` : `${p.goal_diff}`;
         const gdColor = p.goal_diff > 0 ? 'var(--nes-green)' : (p.goal_diff < 0 ? 'var(--nes-red)' : '#fff');
@@ -2614,28 +2638,37 @@
 
       const container = document.getElementById('tab-clutch');
 
-      if (!container) return;
+      if (!container || container.dataset.ready === 'yes') return;
+      const hall = DATA.hall || DATA;
+      if (hall.lazy_url) {
+        NSTData.ready(hall, container, renderClutch, value =>
+          value.records && typeof value.records === 'object' && !Array.isArray(value.records)
+          && ['medal_leaders', 'clean_sheet_leaders', 'clutch_leaders', 'spec_attacking',
+              'spec_defensive', 'top_scorers_leaders', 'veterans_longevity']
+            .every(key => Array.isArray(value[key]) && value[key].every(row => row && typeof row === 'object')));
+        return;
+      }
 
 
 
-      const medals = DATA.medal_leaders || [];
+      const medals = hall.medal_leaders || [];
 
-      const cleanSheets = DATA.clean_sheet_leaders || [];
+      const cleanSheets = hall.clean_sheet_leaders || [];
 
-      const clutch = DATA.clutch_leaders || [];
+      const clutch = hall.clutch_leaders || [];
 
-      const attacking = DATA.spec_attacking || [];
+      const attacking = hall.spec_attacking || [];
 
-      const defensive = DATA.spec_defensive || [];
+      const defensive = hall.spec_defensive || [];
 
-      const topScorers = DATA.top_scorers_leaders || [];
+      const topScorers = hall.top_scorers_leaders || [];
 
-      const veterans = DATA.veterans_longevity || [];
+      const veterans = hall.veterans_longevity || [];
 
       const goldLeaders = medals.filter(p => p.medals.gold === medals[0]?.medals.gold);
       const scoringLeaders = topScorers.filter(p => p.goals_for === topScorers[0]?.goals_for);
       const playerLinks = rows => rows.map(p => `<strong data-profile-name="${escapeHTML(p.player)}" role="button" tabindex="0" style="cursor:pointer;">${escapeHTML(p.player)}</strong>`).join(', ');
-      const records = DATA.records || {};
+      const records = hall.records || {};
 
 
 
@@ -3049,6 +3082,7 @@
 
       `;
 
+      container.dataset.ready = 'yes';
     }
 
 
@@ -3059,7 +3093,7 @@
 
       const all = [];
 
-      (DATA.seasons || []).forEach(s => {
+      ((DATA.comparison || DATA).seasons || []).forEach(s => {
 
         const sTitle = s.title || `Сезон ${s.id}`;
 
@@ -3079,7 +3113,7 @@
 
       });
 
-      (DATA.special_matches || []).forEach(m => {
+      ((DATA.comparison || DATA).special_matches || []).forEach(m => {
 
         const mc = Object.assign({}, m);
 
@@ -3106,7 +3140,7 @@
 
 
 
-      // First add Master Profiles (38)
+      // Сначала профили, затем участники без профиля.
 
       (DATA.profiles || []).forEach(p => {
 
@@ -3118,7 +3152,7 @@
 
       // Then add season participants, normalizing
 
-      (DATA.seasons || []).forEach(s => {
+      ((DATA.comparison || DATA).seasons || []).forEach(s => {
 
         (s.matches || []).forEach(m => {
 
@@ -3209,7 +3243,7 @@
 
 
 
-      updateH2HComparison();
+
 
     }
 
@@ -3261,9 +3295,12 @@
 
       const p1HTML = escapeHTML(p1), p2HTML = escapeHTML(p2);
 
-
-
       if (!p1 || !p2 || p1 === p2) {
+        if (location.hash.startsWith('#/h2h?')) {
+          history.replaceState(null, '', '#/h2h');
+          const link = document.getElementById('currentViewLink');
+          if (link) link.href = location.href;
+        }
 
         container.innerHTML = `
 
@@ -3282,6 +3319,13 @@
       }
 
 
+
+      if (location.hash.split('?')[0] === '#/h2h') {
+        const query = new URLSearchParams({p1, p2});
+        history.replaceState(null, '', '#/h2h?' + query);
+        const link = document.getElementById('currentViewLink');
+        if (link) link.href = location.href;
+      }
 
       const p1Low = p1.toLowerCase();
 
@@ -3642,7 +3686,7 @@
 
             <div class="fighter-card p2-side" data-profile-name="${p2HTML}" role="button" tabindex="0" title="Кликните, чтобы открыть профиль ${p2HTML}">
 
-              <div class="fighter-info" style="text-align: right;">
+              <div class="fighter-info">
 
                 <div class="fighter-name">${p2HTML}</div>
 
@@ -3701,29 +3745,36 @@
 
 
     function renderH2H() {
-      const pending=(DATA.seasons||[]).filter(s=>s.lazy_url);
-      if(pending.length){
-        const host=document.getElementById('h2hList');host.textContent='Загружаем протоколы для сравнения…';
-        Promise.all(pending.map(s=>NSTData.load(s))).then(renderH2H).catch(error=>{host.textContent=error.message;const button=document.createElement('button');button.textContent='Повторить загрузку';button.className='filter-btn';button.onclick=renderH2H;host.append(button);});return;
+      const host = document.getElementById('h2hComparisonResult');
+      const controls = document.querySelectorAll('#tab-h2h select, #h2hPresets button');
+      for (const control of controls) control.disabled = Boolean(DATA.comparison?.lazy_url);
+      if (DATA.comparison?.lazy_url) {
+        NSTData.ready(DATA.comparison, host, renderH2H, value =>
+          Array.isArray(value.seasons) && Array.isArray(value.special_matches)
+          && value.seasons.length === DATA.seasons.length
+          && value.seasons.every((season, i) => season?.id === DATA.seasons[i].id
+            && Array.isArray(season.matches) && season.matches.every(game => game && typeof game === 'object'))
+          && value.special_matches.every(game => game && typeof game === 'object'));
+        return;
       }
 
       initH2HControls();
 
 
 
-      // Default pair selection
-
       const sel1 = document.getElementById('h2hSelectP1');
-
       const sel2 = document.getElementById('h2hSelectP2');
-
-      if (sel1 && sel2) {
-
-        if (!sel1.value) sel1.value = 'ectoPower';
-
-        if (!sel2.value) sel2.value = 'Rock';
-
+      if (!sel1 || !sel2) return;
+      const params = new URLSearchParams(location.hash.split('?')[1] || '');
+      const p1 = params.get('p1');
+      const p2 = params.get('p2');
+      if (p1 && p2 && p1 !== p2 && [...sel1.options].some(o => o.value === p1)
+          && [...sel2.options].some(o => o.value === p2)) {
+        sel1.value = p1;
+        sel2.value = p2;
       }
+      if (!sel1.value) sel1.selectedIndex = 0;
+      if (!sel2.value) sel2.selectedIndex = 1;
 
       updateH2HComparison();
 
@@ -6002,7 +6053,7 @@ function initPortal() {
           ui: {
             hidePlayerModal, openPlayerModal, routeNotice, renderSeasonsBar,
             renderSeasonDetails, renderTeamTournaments, renderSpecialTournaments,
-            renderH2H, renderTable, renderCards, drawBracketConnectors,
+            renderH2H, renderClutch, renderTable, renderCards, drawBracketConnectors,
           },
         });
         soccerRouter.installGlobals();
@@ -6025,10 +6076,15 @@ function initPortal() {
         for(const [id,filter] of [['tab-leaderboard',currentDivisionFilter],['tab-players',playerCardFilter]])document.querySelectorAll('#'+id+' .filter-tabs .filter-btn').forEach(el=>el.classList.toggle('active',!!el.getAttribute('onclick')?.includes("('"+filter+"',")));
       }catch(_){}
       try { renderHud(); } catch(e) { console.error('renderHud:', e); }
-      try { renderTable(); } catch(e) { console.error('renderTable:', e); }
-      try { renderCards(); } catch(e) { console.error('renderCards:', e); }
+      // При прямом адресе досье за ним должна оставаться таблица.
+      if (initialRoute.startsWith('#/player/')) renderTable();
+      const summary = document.querySelector('.season-summary');
+      if (summary) summary.open = window.matchMedia?.('(min-width: 1000px)').matches ?? false;
+      document.getElementById('fullRating')?.addEventListener('change', event => {
+        document.getElementById('ratingBox').classList.toggle('expanded', event.target.checked);
+      });
+      // Карточки создаёт роутер при открытии вкладки, включая прямую ссылку.
       try { renderSeasonsBar(); } catch(e) { console.error('renderSeasonsBar:', e); }
-      try { renderClutch(); } catch(e) { console.error('renderClutch:', e); }
       if(initialRoute.startsWith("#/"))history.replaceState(null,"",initialRoute);
       try { handleRouting(); } catch(e) { console.error('handleRouting:', e); }
     }

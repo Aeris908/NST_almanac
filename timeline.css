@@ -91,3 +91,21 @@ footer { padding: 1.5rem 0 2.5rem; border-top: var(--nes-panel-border); color: v
   a, .event-date, .year-section > h2, .timeline-stats dd, .event-type, .precision, .muted, .section-note, .event-season { color: #222; }
   .event-card { break-inside: avoid; }
 }
+
+.timeline-hero {padding-block:20px}
+.archive-key {margin:12px 0; padding:8px 14px}
+.archive-key summary {min-height:36px}
+@media (max-width:680px) {
+  .site-header {gap:8px; padding:12px 0}
+  .timeline-hero {padding:10px 0}
+  .timeline-hero .eyebrow {display:none}
+  .timeline-hero h1 {font-size:25px; margin:4px 0}
+  .timeline-hero p {font-size:14px; margin:5px 0}
+  .timeline-stats {grid-template-columns:repeat(2,minmax(0,1fr)); margin:12px 0 0; gap:6px}
+  .timeline-stats > div {padding:9px}
+  .timeline-stats dd {font-size:20px}
+  .year-nav {flex-wrap:nowrap; overflow-x:auto; margin:12px 0; padding-bottom:6px}
+  .year-nav a {flex:none; white-space:nowrap; overflow-wrap:normal}
+  .year-section {margin-block:14px}
+  .year-section>h2 {margin:10px 0}
+}

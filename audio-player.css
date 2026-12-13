@@ -233,3 +233,22 @@ body {
 
 #nekketsu-audio-deck.deck-collapsed { width: 52px; left: auto; right: 0; }
 #nekketsu-audio-deck.deck-collapsed > :not(#deckCollapse) { display: none; }
+
+#nekketsu-audio-deck.deck-collapsed {
+  padding:0; justify-content:center; width:44px; height:44px;
+  border:1px solid #405677; border-radius:9px; right:10px; bottom:10px;
+}
+#nekketsu-audio-deck.deck-collapsed #deckCollapse {
+  width:100%; height:100%; font-size:19px; color:var(--audio-border);
+}
+@media (max-width:680px) {
+  #nekketsu-audio-deck {padding:0 6px; gap:5px}
+  .deck-controls-group {gap:3px}
+  .deck-equalizer,.deck-track-badge {display:none}
+  .deck-track-info {min-width:0; margin:0; padding:4px; flex:1}
+  .deck-btn {padding:6px; min-height:36px}
+  #deck-playlist-modal {width:min(340px, calc(100vw - 20px));right:10px;max-height:60vh}
+}
+
+#nekketsu-audio-deck[hidden] {display:none}
+body:has(#nekketsu-audio-deck[hidden]) {padding-bottom:0!important}

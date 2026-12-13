@@ -135,3 +135,53 @@ body {
 .stats-explainer {margin:16px 0;padding:12px 16px;background:var(--panel,#0d1e32);border:1px solid #234568;color:#cbd5e1;font-size:14px;line-height:1.6;}
 .stats-explainer summary {cursor:pointer;color:var(--cyan,#38bdf8);}
 .stats-explainer p {margin-top:12px;max-width:78ch;}
+
+.catalog-head {padding-top:18px}
+.statline {margin:12px 0}
+.catalog-head .stats-explainer {background:none; border:none; margin:10px 0; padding:0}
+.disc-filters {padding:12px 0}
+.toolbar {margin:12px auto 16px; padding:12px}
+.pcard {content-visibility:auto; contain-intrinsic-size:auto 410px}
+@media(max-width:760px) {
+  .catalog-head {padding-top:8px}
+  .catalog-head .section-intro h2 {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden}
+  .section-intro .lede {margin:0; font-size:13px}
+  .statline {gap:5px; margin:8px 0}
+  .statline .stat {padding:4px 7px; font-size:12px}
+  .toolbar {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:8px; margin:8px auto 12px}
+  .toolbar .search {min-width:0; flex:1 1 50%}
+  .search input {min-width:0; font-size:16px}
+  .toolbar .sortbox {width:auto; flex:1; min-width:0}
+  .sortbox label {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .sortbox select {max-width:100%; min-width:0; padding:8px; font-size:13px}
+  .disc-filters {flex-wrap:nowrap; overflow-x:auto; padding:8px 0}
+  .disc-filters button {flex:none}
+  .disc-filters .soon {display:none}
+  .count {font-size:12px}
+}
+
+/* Список позволяет сравнивать игроков без раскрытия карточек. */
+.catalog-mode {display:flex; align-items:center; justify-content:space-between; margin:0 0 12px}
+.catalog-mode h2 {margin:0; font:20px var(--font-display)}
+.catalog-mode [role=group] {display:flex; padding:3px; border:1px solid var(--line); background:var(--bg); border-radius:8px}
+.catalog-mode button,#morePlayers {cursor:pointer; color:var(--muted); font:600 14px var(--font-body); background:none; border:0; padding:10px 14px; border-radius:5px}
+.catalog-mode button[aria-pressed=true] {background:#214264; color:white}
+#morePlayers:not([hidden]) {display:block; margin:20px auto; border:1px solid var(--cyan); color:var(--cyan); padding:14px 36px}
+.catalog-grid.as-list {display:block; border:1px solid var(--line); border-radius:8px; background:var(--surface)}
+.row-labels,.player-row {display:grid; grid-template-columns:minmax(0,1fr) repeat(3,minmax(65px,15%)); align-items:center; text-align:right; width:100%; padding:11px 22px; gap:12px}
+.row-labels {position:sticky; top:0; z-index:2; background:#142943; color:var(--muted); font-size:13px; border-radius:8px 8px 0 0}
+.row-labels span:first-child,.row-person {text-align:left}
+.player-row {border:0; background:none; border-top:1px solid var(--line); color:white; font:600 15px var(--font-mono); cursor:pointer}
+.player-row:hover,.player-row:focus-visible,#morePlayers:hover {background:#163450}
+.player-row:focus-visible {outline:2px solid var(--cyan); outline-offset:-2px}
+.player-row span:last-child {color:var(--gold)}
+.player-row span:nth-child(3) {color:var(--cyan)}
+.row-person {font:15px var(--font-body); overflow-wrap:anywhere; min-width:0}
+.row-person small {color:var(--muted); display:block; font-size:12px; margin-top:3px}
+@media (max-width:600px) {
+  .row-labels,.player-row {grid-template-columns:minmax(0,1fr) 44px 54px 40px; gap:5px; padding:10px 8px; font-size:12px}
+  .row-person {font-size:14px}
+  .catalog-mode h2 {font-size:17px}
+  .catalog-mode button {font-size:13px; padding:10px 12px}
+  .dossier-disc .st {display:none}
+}

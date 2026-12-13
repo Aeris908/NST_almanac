@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from db import store
+from portal.acme_archive import tournament_id
 
 KINDS = ("player", "tournament", "article", "quote")
 WIKI_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -88,8 +89,9 @@ def _tournament_url(row):
             return f"soccer.html#/season/{season[1]}?view=matches"
         tab = {"special": "special", "team": "teams"}.get(row["kind"], "seasons")
         return f"soccer.html#/{tab}"
-    if row["has_acme"]:
-        return "acme-basketball.html"
+    if row["has_acme"] and row["discipline"] == "basketball":
+        key = tournament_id({"tournament": row["name"], "season": row["season"], "kind": row["kind"]})
+        return "acme-basketball.html#/tournament/" + quote(key, safe="")
     # Отсутствие публичной страницы не маскируется выдуманным маршрутом.
     return ""
 
@@ -109,7 +111,8 @@ def _tournaments(con):
         SELECT t.id, t.name, t.season, t.kind, t.year, d.slug AS discipline,
                d.name AS discipline_name,
                EXISTS (SELECT 1 FROM matches m WHERE m.tournament_id = t.id
-                       AND m.source LIKE 'acme!_%' ESCAPE '!') AS has_acme
+                       AND m.source IN ('acme_basketball', 'acme_pixel_fighters_xlsx')
+                       AND m.hidden_by IS NULL AND m.status IN ('played', 'technical')) AS has_acme
         FROM tournaments t JOIN disciplines d ON d.id = t.discipline_id
         WHERE NOT EXISTS (SELECT 1 FROM matches m WHERE m.tournament_id = t.id)
            OR EXISTS (SELECT 1 FROM matches m WHERE m.tournament_id = t.id AND m.source <> 'demo')

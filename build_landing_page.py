@@ -1,5 +1,8 @@
 """Build the landing hub page (index.html) with the headline numbers from the soccer build."""
 
+from html import escape
+from urllib.parse import quote
+
 import json
 import sys
 from pathlib import Path
@@ -18,11 +21,26 @@ ACME_REPORT_PATH = Path("data/acme_basketball_report.json")
 OUTPUT_PATH = Path("index.html")
 
 
+def leaderboard(rows):
+    """Пять мест из общего рейтинга с прямой ссылкой на профиль."""
+    links = []
+    for row in rows[:5]:
+        nick = row["player"]
+        score = f'{row["active_elo"]:.1f}'.replace(".", ",")
+        links.append(
+            f'<li><a href="soccer.html#/player/{quote(nick, safe="")}">'
+            f'<b>{int(row["rating_rank"]):02}</b><span>{escape(nick)}</span>'
+            f'<strong>{score}</strong></a></li>'
+        )
+    return "".join(links) or "<li>Рейтинг пока не опубликован</li>"
+
+
 def build_html(headline, acme_stats=None):
     stats = acme_stats or build_statistics({})
     summary = stats["summary"]
     values = headline_tokens(headline)
     values.update({
+        "LEADERS": leaderboard(headline.get("leaders", [])),
         "ACME_MATCHES": group_thousands(summary["matches"]),
         "ACME_TOURNAMENTS": str(summary["tournaments"]),
         "ACME_SEASONS": str(summary["seasons"]),

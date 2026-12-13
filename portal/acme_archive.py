@@ -141,7 +141,7 @@ def _build_series(games):
             winner = {"side": 0 if wins[0] > wins[1] else 1,
                       "names": sides[0 if wins[0] > wins[1] else 1]}
         result.append({
-            "ref": ref, "tournament_id": _tournament_id(legs[0]),
+            "ref": ref, "tournament_id": tournament_id(legs[0]),
             "stage": legs[0].get("stage"), "round": _round(legs[0].get("stage"))[1],
             "round_order": _round(legs[0].get("stage"))[0], "league": legs[0].get("league"),
             "sides": sides, "match_refs": [row["ref"] for row in legs],
@@ -157,7 +157,8 @@ def _tournament_key(game):
     return (game.get("tournament") or "", game.get("season") or "", game.get("kind") or "")
 
 
-def _tournament_id(game):
+def tournament_id(game):
+    """Общий адрес турнира для каталога ACME и указателя всего архива."""
     return _stable_id("t", "\x1f".join(_tournament_key(game)))
 
 
@@ -166,7 +167,7 @@ def _singleton_series(game):
     aggregate = _recorded_aggregate([game], singleton=True)
     winner = None if wins[0] == wins[1] else {"side": 0 if wins[0] else 1, "names": game["sides"][0 if wins[0] else 1]}
     return {
-        "ref": f"match-{game['ref']}", "tournament_id": _tournament_id(game),
+        "ref": f"match-{game['ref']}", "tournament_id": tournament_id(game),
         "stage": game.get("stage"), "round": _round(game.get("stage"))[1],
         "round_order": _round(game.get("stage"))[0], "league": game.get("league"),
         "sides": game["sides"], "match_refs": [game["ref"]],
@@ -230,7 +231,7 @@ def _build_tournaments(matches, standings):
         standing_map.setdefault((row.get("tournament"), row.get("season"), row.get("kind")), []).append(row)
     tournaments = []
     for key, games in grouped.items():
-        tournament_id = _tournament_id(games[0])
+        public_id = tournament_id(games[0])
         name, season, kind = key
         series_rows = _build_series(games)
         all_series = list(series_rows)
@@ -255,7 +256,7 @@ def _build_tournaments(matches, standings):
             bracket_groups.setdefault(row.get("league") or "Общая сетка", []).append(row)
         brackets = [{"name": league, **_bracket(rows, matches_by_ref)} for league, rows in bracket_groups.items()]
         tournaments.append({
-            "id": tournament_id, "name": name, "season": season, "kind": kind,
+            "id": public_id, "name": name, "season": season, "kind": kind,
             "kind_label": kind_label, "formats": formats, "format_label": format_label,
             "description": description,
             "facts": [{"label": "Матчей", "value": len(games)},
@@ -331,7 +332,7 @@ def build_archive(carrier):
     tournaments = _build_tournaments(matches, carrier.get("standings", []))
     series = []
     for tournament in tournaments:
-        tournament_matches = [game for game in matches if _tournament_id(game) == tournament["id"]]
+        tournament_matches = [game for game in matches if tournament_id(game) == tournament["id"]]
         tournament_series = _build_series(tournament_matches)
         series.extend(tournament_series)
         series_match_refs = {ref for row in tournament_series for ref in row["match_refs"]}

@@ -93,3 +93,19 @@ footer { padding-block: 1rem 2rem; border-top: var(--nes-panel-border); color: v
   .search-intro { padding-top: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+@media(max-width:680px) {
+  .site-header {padding-block:12px;gap:12px}
+  .site-header nav {gap:4px 14px}
+  .search-intro {padding:14px 0}
+  .search-intro h1 {font-size:24px; margin:0 0 6px}
+  .search-intro .eyebrow {display:none}
+  .search-intro .lede {font-size:14px}
+  .index-counts {margin:12px 0 0; gap:10px}
+  .index-counts > div {padding-left:6px}
+  .index-counts dd {font-size:18px}
+  .search-help {font-size:12px}
+  #searchForm {gap:8px}
+  #searchForm label {font-size:14px; margin-bottom:2px}
+  .results-section {margin-top:16px}
+}

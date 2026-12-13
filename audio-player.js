@@ -344,13 +344,16 @@
     collapse.className='deck-btn'; collapse.id='deckCollapse';
     const editorDeck=location.pathname.endsWith('/queue.html')||new URLSearchParams(location.search).get('edit')==='1';
     const collapseKey=editorDeck?'nst_audio_collapsed_editor':'nst_audio_collapsed';
-    function applyCollapsed(value) {
+    function applyCollapsed(value, persist = true) {
+      if (value) plModal.classList.remove('open');
       deck.classList.toggle('deck-collapsed',value); collapse.textContent=value?'♫':'−';
       collapse.title=value?'Показать аудиоплеер':'Свернуть аудиоплеер'; collapse.setAttribute('aria-label',collapse.title);
-      collapse.setAttribute('aria-expanded',String(!value)); remember(collapseKey,value?'1':'0');
+      collapse.setAttribute('aria-expanded',String(!value)); if (persist) remember(collapseKey,value?'1':'0');
     }
     collapse.addEventListener('click',()=>applyCollapsed(!deck.classList.contains('deck-collapsed')));
-    deck.appendChild(collapse); applyCollapsed(stored(collapseKey,editorDeck?'1':'0')==='1');
+    deck.appendChild(collapse);
+    const compact = editorDeck || window.matchMedia?.('(max-width: 760px)').matches;
+    applyCollapsed(stored(collapseKey, compact ? '1' : '0') === '1', false);
     updateUI();
   }
 
@@ -437,6 +440,8 @@
   }
 
   function updateUI() {
+    const deck = document.getElementById('nekketsu-audio-deck');
+    if (deck) deck.hidden = !currentPlaylist.some(track => track.file && !track.is_placeholder);
     const track = currentPlaylist[currentTrackIdx] || { title: "Трек" };
     const titleEl = document.getElementById('deckTrackTitle');
     if (titleEl) titleEl.textContent = track.is_placeholder ? 'Музыка пока недоступна' : track.title;
@@ -463,7 +468,7 @@
   }
 
   function syncDisciplinePlaylist(newDiscipline, forcePlay = null) {
-    if (newDiscipline === currentDiscipline && currentPlaylist && currentPlaylist.length > 0) {
+    if (newDiscipline === currentDiscipline && currentPlaylist === DISCIPLINE_PLAYLISTS[newDiscipline]?.tracks && currentPlaylist.length > 0) {
       return; // Same discipline - do not interrupt currently playing music!
     }
 
@@ -532,3 +537,17 @@
     buildDeckUI();
   }
 })();
+
+// Закрываем раскрытое меню при переходе к содержимому или нажатии Escape.
+document.addEventListener('click', event => {
+  const menu = document.querySelector('.nst-more[open]');
+  if (menu && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const menu = document.querySelector('.nst-more[open]');
+  if (menu) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});

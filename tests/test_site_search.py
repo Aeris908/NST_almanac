@@ -153,7 +153,8 @@ def test_catalog_keeps_no_games_and_document_only_records_without_guessing(searc
     assert tournaments["tournament:2"]["aliases"] == ["Старое название"]
     assert tournaments["tournament:3"]["url"] == "soccer.html#/team/team_1?view=about"
     assert "2020" in tournaments["tournament:3"]["meta"]
-    assert tournaments["tournament:4"]["url"] == "acme-basketball.html"
+    assert tournaments["tournament:4"]["url"].startswith(
+        "acme-basketball.html#/tournament/t-acme-season-10-season-10-league-")
     assert tournaments["tournament:6"]["url"] == tournaments["tournament:8"]["url"] == ""
     assert "Отдельной страницы пока нет" in tournaments["tournament:6"]["meta"]
     assert tournaments["tournament:7"]["url"] == "soccer.html#/special"

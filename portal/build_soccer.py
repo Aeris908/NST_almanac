@@ -84,7 +84,14 @@ def compose_payload(db_path=DB_PATH):
 def main():
     print("Rebuilding Nekketsu Portal with Clean Human-Readable Russian Interface...")
     payload = compose_payload()
-    save_headline_stats(payload["headline"])
+    # Готовые места и Elo берём из единой модели, не пересчитывая на главной.
+    ranked = sorted(
+        (p for p in payload["profiles"] if p.get("rating_rank") and p.get("active_elo") is not None),
+        key=lambda p: p["rating_rank"],
+    )
+    leaders = [{key: p[key] for key in ("player", "rating_rank", "active_elo")}
+               for p in ranked[:5]]
+    save_headline_stats({**payload["headline"], "leaders": leaders})
 
     html = render("soccer_page.html",
                   {**headline_tokens(payload["headline"]), "EDITOR_API": escape(editor_api(), quote=True)})

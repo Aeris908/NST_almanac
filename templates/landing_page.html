@@ -8,639 +8,195 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=JetBrains+Mono:wght@600;700;800&family=Russo+One&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="audio-player.css">
-  <style>
-    :root {
-      --nes-bg: #091728;
-      --nes-bg-dark: #050d18;
-      --nes-card-bg: #0d1e32;
-      --nes-panel-border: 1px solid #234568;
-      --nes-gold: #ffcb05;
-      --nes-cyan: #38bdf8;
-      --nes-green: #22c55e;
-      --nes-red: #f43f5e;
-      --nes-purple: #c084fc;
-      --nes-orange: #f97316;
-      --font-title: 'Russo One', sans-serif;
-      --font-body: 'Rubik', sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      text-shadow: none !important;
-    }
-
-    html, body {
-      min-height: 100vh;
-      overflow-x: hidden;
-      overflow-y: auto;
-    }
-
-    body {
-      background-color: var(--nes-bg);
-      color: #f8fafc;
-      font-family: var(--font-body);
-      font-size: 14px;
-      line-height: 1.45;
-      background-image: 
-        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.12) 0%, transparent 60%),
-        linear-gradient(rgba(0,0,0,0.15) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0,0,0,0.15) 1px, transparent 1px);
-      background-size: 100% 100%, 36px 36px, 36px 36px;
-      display: flex;
-      flex-direction: column;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      padding-bottom: 70px;
-    }
-
-    /* Header */
-    header {
-      background: #06111e;
-      border-bottom: 2px solid #1e3a58;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
-      flex-shrink: 0;
-    }
-    .header-inner {
-      max-width: 1820px;
-      margin: 0 auto;
-      padding: 10px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .logo-block {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-    }
-    .logo-badge {
-      background: var(--nes-gold);
-      color: #000000;
-      font-family: var(--font-title);
-      font-size: 17px;
-      padding: 5px 12px;
-      border-radius: 6px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      font-weight: 900;
-    }
-    .logo-text h1 {
-      font-family: var(--font-title);
-      font-size: 17px;
-      color: #ffffff;
-      letter-spacing: 0.5px;
-    }
-    .logo-text p {
-      font-size: 11px;
-      color: var(--nes-gold);
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .nav-btn-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #ffffff;
-      font-family: var(--font-body);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 14px;
-      border-radius: 4px;
-      text-decoration: none;
-      transition: all 0.15s ease;
-    }
-    .nav-btn-link:hover {
-      background: rgba(255, 203, 5, 0.15);
-      border-color: var(--nes-gold);
-      color: var(--nes-gold);
-    }
-    .nav-btn-link.primary {
-      background: #2787f5;
-      border-color: #2787f5;
-      color: #ffffff;
-    }
-    .nav-btn-link.primary:hover {
-      background: #1971d2;
-    }
-
-    /* Main Container (100% viewport fit) */
-    .viewport-container {
-      max-width: 1720px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 18px 24px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    /* Hero Bar */
-    .hero-strip {
-      background: #0d1e32;
-      border: 1px solid #1a334e;
-      border-radius: 8px;
-      padding: 14px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-      flex-shrink: 0;
-    }
-    .hero-info h2 {
-      font-family: var(--font-title);
-      font-size: 20px;
-      color: #ffffff;
-      letter-spacing: 0.5px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .hero-info p {
-      font-size: 13px;
-      color: #94a3b8;
-      margin-top: 2px;
-    }
-    .hero-metrics {
-      display: flex;
-      gap: 12px;
-    }
-    .metric-pill {
-      background: #081729;
-      border: 1px solid #1e3a58;
-      padding: 6px 14px;
-      border-radius: 6px;
-      font-size: 12px;
-      color: #cbd5e1;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .metric-pill strong {
-      font-family: var(--font-mono);
-      color: var(--nes-gold);
-      font-size: 14px;
-    }
-
-    /* Top Row: Active Flagship Cards */
-    .active-disciplines-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      flex: 1;
-      min-height: 0;
-    }
-
-    .flagship-card {
-      background: #0d1e32;
-      border: 2px solid #1e3a58;
-      border-radius: 8px;
-      padding: 20px 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
-      transition: all 0.15s ease;
-      position: relative;
-    }
-    .flagship-card:hover {
-      border-color: var(--nes-gold);
-      transform: translateY(-2px);
-    }
-    .flagship-card.soccer-theme {
-      border-top: 4px solid var(--nes-green);
-    }
-    .flagship-card.quotes-theme {
-      border-top: 4px solid var(--nes-gold);
-    }
-    .flagship-card.basketball-theme {
-      border-top: 4px solid var(--nes-orange);
-      background: linear-gradient(145deg, #0d1e32, #132338);
-    }
-    .flagship-card.basketball-theme:hover {
-      border-color: var(--nes-orange);
-    }
-
-    .flagship-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .flagship-badge {
-      font-family: var(--font-body);
-      font-size: 11px;
-      font-weight: 800;
-      padding: 3px 10px;
-      border-radius: 4px;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
-    .badge-live-green {
-      background: rgba(34, 197, 94, 0.15);
-      border: 1px solid var(--nes-green);
-      color: var(--nes-green);
-    }
-    .badge-live-gold {
-      background: rgba(255, 203, 5, 0.15);
-      border: 1px solid var(--nes-gold);
-      color: var(--nes-gold);
-    }
-    .badge-live-orange {
-      background: rgba(249, 115, 22, 0.15);
-      border: 1px solid var(--nes-orange);
-      color: #fb923c;
-    }
-
-    .flagship-jap {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--nes-cyan);
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
-    .flagship-title {
-      font-family: var(--font-title);
-      font-size: 22px;
-      color: #ffffff;
-      margin-bottom: 8px;
-      letter-spacing: 0.5px;
-    }
-    .flagship-desc {
-      font-size: 13.5px;
-      color: #cbd5e1;
-      line-height: 1.5;
-      margin-bottom: 14px;
-    }
-    .flagship-pills {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: #081729;
-      border: 1px solid #142a42;
-      border-radius: 6px;
-      padding: 8px 14px;
-      margin-bottom: 16px;
-      font-size: 12px;
-      color: #94a3b8;
-    }
-    .flagship-pills span strong {
-      color: #fff;
-    }
-
-    .flagship-btn {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      padding: 12px 18px;
-      border-radius: 6px;
-      font-family: var(--font-body);
-      font-size: 14px;
-      font-weight: 800;
-      text-decoration: none;
-      transition: all 0.15s ease;
-      cursor: pointer;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .flagship-btn.green {
-      background: var(--nes-green);
-      color: #000;
-    }
-    .flagship-btn.green:hover {
-      background: #16a34a;
-      color: #fff;
-      box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
-    }
-    .flagship-btn.gold {
-      background: var(--nes-gold);
-      color: #000;
-    }
-    .flagship-btn.gold:hover {
-      background: #f59e0b;
-      color: #000;
-      box-shadow: 0 0 15px rgba(255, 203, 5, 0.4);
-    }
-    .flagship-btn.orange {
-      background: var(--nes-orange);
-      color: #000;
-    }
-    .flagship-btn.orange:hover {
-      background: #fb923c;
-      color: #000;
-      box-shadow: 0 0 15px rgba(249, 115, 22, 0.4);
-    }
-
-    /* Bottom Row: Upcoming Disciplines (Compact & Neat) */
-    .upcoming-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      flex-shrink: 0;
-    }
-    .upcoming-card {
-      background: #0c1e32;
-      border: 1px dashed #234568;
-      border-radius: 8px;
-      padding: 12px 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      opacity: 0.75;
-      transition: opacity 0.15s ease;
-    }
-    .upcoming-card:hover {
-      opacity: 0.95;
-      border-color: #3b82f6;
-    }
-    .up-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 4px;
-    }
-    .up-title {
-      font-family: var(--font-title);
-      font-size: 14px;
-      color: #ffffff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .up-badge {
-      font-size: 10px;
-      font-weight: 700;
-      color: #94a3b8;
-      background: #081729;
-      border: 1px solid #1a334e;
-      padding: 2px 6px;
-      border-radius: 4px;
-      white-space: nowrap;
-    }
-    .up-desc {
-      font-size: 11px;
-      color: #94a3b8;
-      line-height: 1.4;
-      margin: 4px 0 8px 0;
-    }
-    .up-status {
-      font-size: 11px;
-      color: #64748b;
-      font-family: var(--font-mono);
-      font-weight: 600;
-    }
-
-    /* Footer */
-    footer {
-      background: #050d18;
-      border-top: 1px solid #1a334e;
-      padding: 10px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: #64748b;
-      flex-shrink: 0;
-      margin-top: auto;
-    }
-    footer a {
-      color: var(--nes-gold);
-      text-decoration: none;
-      font-weight: 600;
-    }
-    footer a:hover {
-      text-decoration: underline;
-    }
-    :where(a, button, input, select):focus-visible {
-      outline: 3px solid var(--nes-cyan);
-      outline-offset: 3px;
-    }
-    @media (max-width: 1180px) {
-      .header-inner { align-items: flex-start; flex-direction: column; }
-      .header-actions { width: 100%; overflow-x: auto; padding-bottom: 3px; }
-      .active-disciplines-row { grid-template-columns: 1fr; }
-      .viewport-container { justify-content: flex-start; }
-    }
-    @media (max-width: 700px) {
-      .header-inner, .viewport-container { padding-left: 14px; padding-right: 14px; }
-      .logo-text h1 { font-size: 14px; }
-      .hero-info h2 { font-size: 17px; }
-      .hero-metrics { flex-wrap: wrap; }
-      .flagship-card { padding: 18px; }
-      .upcoming-row { grid-template-columns: 1fr; }
-      footer { align-items: flex-start; flex-direction: column; gap: 8px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition: none !important; animation: none !important; }
-    }
-  </style>
+  <link rel="stylesheet" href="portal-nav.css">
+  <link rel="canonical" href="https://almanac.nekketsu.site/">
+  <meta name="description" content="Результаты Goal 3 и ACME Basketball, рейтинг Elo, профили игроков, история и цитаты сообщества Nekketsu Sports Tournaments.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Альманах Nekketsu Sports Tournaments · NST">
+  <meta property="og:description" content="Результаты Goal 3 и ACME Basketball, рейтинг Elo, профили игроков, история и цитаты сообщества Nekketsu Sports Tournaments.">
+  <meta property="og:url" content="https://almanac.nekketsu.site/">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0; background:#080f1c; color:#f4f8ff; font:16px/1.5 Rubik,Arial,sans-serif}
+    header {background:#0b1525; border-bottom:1px solid #253953}
+    .nst-top,main,footer {max-width:1280px; margin:auto}
+    main,footer {padding:0 24px}
+    a {color:inherit; text-decoration:none}
+    a:hover {color:#ffda4c}
+    :focus-visible {outline:3px solid #69dcff; outline-offset:3px}
+    h1,h2,h3,p {margin:0}
+    h1,h2,h3 {font-family:"Russo One","Arial Black",Arial,sans-serif; font-weight:normal; line-height:1.13}
+    .hero {isolation:isolate; overflow:hidden; position:relative; margin:24px 0;
+      background:#102340; border:1px solid #294469; border-radius:12px; padding:36px 40px}
+    .scene {position:absolute; z-index:-2; right:0; bottom:0; height:100%; width:64%}
+    .hero:before {content:"";position:absolute;z-index:-1;inset:0;
+      background:linear-gradient(90deg,#0d203c 36%,rgba(13,32,60,.94) 42%,transparent 73%)}
+    .label {font:700 12px/1.4 "JetBrains Mono",monospace; text-transform:uppercase; letter-spacing:.12em; color:#7fcbff}
+    .hero .label {color:#ffda4c}
+    h1 {font-size:clamp(34px,4vw,55px); margin:12px 0; letter-spacing:-.025em}
+    .hero p {color:#ccdaee; max-width:485px}
+    .hero form {margin-top:24px; display:flex; background:#071426; border:1px solid #4d698c; padding:5px;
+      border-radius:8px; max-width:535px; box-shadow:0 5px 16px #04112855}
+    .hero form:focus-within {border-color:#6ecbff}
+    .hero input {min-width:0; flex:1; background:none; color:white; padding:10px 12px; border:0; font:inherit}
+    .hero input::placeholder {color:#a6bad2}
+    .hero button {font:bold 15px Rubik,Arial,sans-serif; color:#071321; background:#ffcb05; padding:12px 22px;
+      border:none; border-radius:5px; cursor:pointer}
+    .hero button:hover {background:#ffdf57}
+    .shelf {display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px}
+    .panel {--tone:#65caff; background:#101e31; border:1px solid #253954; border-radius:10px; padding:24px;
+      display:flex; flex-direction:column; min-width:0}
+    .panel .label,.panel svg,.panel .jump {color:var(--tone)}
+    .sport {border-top:3px solid var(--tone); position:relative}
+    .sport svg {width:52px; height:52px; position:absolute; top:19px; right:22px}
+    .basket {--tone:#ff9944}
+    .sport h2 {font-size:clamp(21px,2.05vw,28px); margin:29px 0 12px}
+    .numbers {display:flex; gap:24px; flex-wrap:wrap; margin:4px 0 21px}
+    .numbers span {display:grid; font-size:13px; color:#b6c8dd}
+    .numbers strong {font:bold 21px/1.5 "JetBrains Mono",monospace; color:white}
+    .shortcuts {display:flex; flex-wrap:wrap; gap:8px; margin-bottom:22px}
+    .shortcuts a {padding:7px 10px; background:#172e47; border-radius:5px; font-size:14px}
+    .jump {padding-top:14px; margin-top:auto; border-top:1px solid #2a405a; display:flex; justify-content:space-between; font-weight:600}
+    .jump:hover {text-decoration:underline}
+    .ranking {--tone:#ffda4c; padding:21px 24px}
+    .ranking h2 {font-size:21px}
+    .ranking ol {list-style:none; padding:0; margin:12px 0 14px}
+    .ranking li a {display:grid; align-items:center; grid-template-columns:32px 1fr auto; gap:6px; padding:7px 0; font-size:15px}
+    .ranking b,.ranking strong {font:600 14px "JetBrains Mono",monospace; font-variant-numeric:tabular-nums}
+    .ranking b {color:#92acc7}
+    .ranking li:first-child b {color:#ffda4c}
+    .ranking span {overflow-wrap:anywhere}
+    .more {font-size:23px;margin:29px 0 15px}
+    .library {display:grid; grid-template-columns:repeat(4,1fr); gap:14px}
+    .library a {background:#101d2f;border:1px solid #273851; border-radius:8px; padding:17px 18px}
+    .library a:hover {border-color:#71caff}
+    .library h3 {font-size:18px; margin-bottom:7px}
+    .library h3:after {content:"↗"; float:right; color:#86a8ca}
+    .library p,footer {color:#a9bdd3; font-size:14px}
+    footer {margin:24px auto; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+    @media(max-width:980px) {
+      .shelf,.library {grid-template-columns:repeat(2,minmax(0,1fr))}
+      .ranking {grid-column:1/-1}
+      .hero p {max-width:60%}
+      .hero {padding:28px}
+    }
+    @media(max-width:700px) {
+      main,footer {padding:0 12px}
+      .hero {padding:18px; margin:14px 0}
+      .hero .label {font-size:10px}
+      .hero p {display:none}
+      .hero h1 {font-size:clamp(24px,6.6vw,36px); max-width:61%; margin:8px 0}
+      .hero form {margin-top:18px}
+      .hero input {padding:6px; font-size:16px}
+      .hero button {padding:10px 13px}
+      .scene {width:68%}
+      .hero:before {background:linear-gradient(90deg,#0d203c 33%,#0d203ccf 52%,transparent 99%)}
+      .shelf {grid-template-columns:1fr; gap:12px}
+      .panel {padding:17px}
+      .sport h2 {font-size:21px; margin:12px 0; max-width:calc(100% - 35px)}
+      .sport svg {width:34px; height:34px; top:14px; right:14px}
+      .shortcuts,.numbers {margin-bottom:13px; gap:7px 12px}
+      .numbers {gap:20px}
+      .numbers strong {font-size:19px}
+      .library {gap:9px}
+      .library a {padding:12px}
+      .library h3 {font-size:16px}
+      .library p {font-size:13px}
+    }
+    @media(max-width:360px) {.library {grid-template-columns:1fr} .numbers {gap:12px}}
+  </style>
 </head>
 <body data-discipline="hub">
-
-  <!-- Header -->
-  <header>
-    <div class="header-inner">
-      <a href="index.html" class="logo-block">
-        <div class="logo-badge">ALMANAC</div>
-        <div class="logo-text">
-          <h1>NEKKETSU SPORTS TOURNAMENTS</h1>
-          <p>Официальный Киберспортивный Альманах (2015–2026)</p>
+  <header><div class="nst-top">
+      <a class="nst-brand" href="index.html" aria-label="На главную NST"><b>NST</b><span>Альманах</span></a>
+      <nav class="nst-links" aria-label="Разделы альманаха">
+        <a href="soccer.html">Футбол</a>
+        <a href="acme-basketball.html">Баскетбол</a>
+        <a href="players.html">Игроки</a>
+        <a href="quotes.html">Цитатник</a>
+        <a href="wiki/index.html">Вики</a>
+        <a href="timeline.html">Хронология</a>
+      </nav>
+      <a class="nst-find" href="search.html" aria-label="Поиск по архиву"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Поиск</span></a>
+      <details class="nst-more">
+        <summary aria-label="Меню альманаха"><span></span></summary>
+        <div>
+          <a href="index.html">Главная</a>
+          <a href="soccer.html">Футбол</a>
+        <a href="acme-basketball.html">Баскетбол</a>
+        <a href="players.html">Игроки</a>
+        <a href="quotes.html">Цитатник</a>
+        <a href="wiki/index.html">Вики</a>
+        <a href="timeline.html">Хронология</a>
+          <a href="queue.html">Очередь лороведа</a>
+          <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener">Сообщество VK ↗</a>
         </div>
-      </a>
-      <div class="header-actions">
-        <a href="soccer.html" class="nav-btn-link">⚽ Чемпионат Goal 3</a>
-        <a href="quotes.html" class="nav-btn-link">💬 Золотой Цитатник</a>
-        <a href="players.html" class="nav-btn-link">👤 Каталог игроков</a>
-        <a href="acme-basketball.html" class="nav-btn-link">🏀 ACME Basketball</a>
-        <a href="wiki/index.html" class="nav-btn-link">Вики</a>
-        <a href="search.html" class="nav-btn-link">Поиск по архиву</a>
-        <a href="timeline.html" class="nav-btn-link">Хронология</a>
-        <a href="queue.html" class="nav-btn-link" style="color:var(--nes-gold);border-color:rgba(255,203,5,0.4)">⚖️ Очередь лороведа</a>
-        <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener" class="nav-btn-link primary">VK Сообщество ↗</a>
-      </div>
+      </details>
+    </div></header>
+  <main>
+    <section class="hero">
+      <svg class="scene" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice" shape-rendering="crispEdges" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122252"/><stop offset=".48" stop-color="#6c509b"/><stop offset=".75" stop-color="#fc885e"/></linearGradient>
+          <pattern id="crowd" width="17" height="7" patternUnits="userSpaceOnUse"><rect width="17" height="7" fill="#132c54"/><path fill="#336498" d="M1 3h4v2H1zM9 0h3v2H9z"/><path fill="#fcbd70" d="M12 5h2v1h-2zM5 0h1v1H5z"/><path fill="#64c8dc" d="M8 4h1v1H8z"/></pattern>
+          <pattern id="windows" width="6" height="5" patternUnits="userSpaceOnUse"><rect width="6" height="5" fill="#29386c"/><path fill="#aa6e91" d="M1 1h2v1H1z"/></pattern>
+          <g id="light"><path stroke="#102346" stroke-width="2" d="M0 0v48M5 0v48M0 4l5 8-5 8 5 8-5 8 5 8"/><rect x="-9" y="-8" width="23" height="11" fill="#14274b"/><path stroke="#fff9cf" stroke-width="3" stroke-dasharray="3 1" d="M-7-5h19M-7-1h19"/></g>
+        </defs>
+        <rect width="300" height="120" fill="url(#sky)"/>
+        <path fill="#ffdb78" d="M211 30h14v2h5v3h3v4h3v6h2v12h-2v6h-3v4h-30v-4h-3v-6h-2V45h2v-6h3v-4h3v-3h5z"/>
+        <path fill="#f69782" d="M136 42h21v-3h13v-3h12v4h8v3h21v2h-75zM225 48h27v-3h15v-3h15v4h12v3h-69zM175 54h48v2h-48z"/>
+        <path fill="#bcdaff" d="M180 11h1v1h-1zM247 14h1v1h-1zM160 24h1v1h-1zM201 20h1v1h-1zM225 7h1v1h-1zM284 9h1v1h-1z"/>
+        <path fill="url(#windows)" d="M0 53h122V34h10v22h9v-9h16v16h8v-8h8v8h10V50h6v-8h2v8h5v15h9v-7h4v9h17v-6h8v-6h11v9h7V51h10v-9h7v15h14V38h10v20h7v23H0z"/>
+        <use href="#light" x="142" y="24"/><use href="#light" x="269" y="26"/>
+        <path fill="#a2d8ff" opacity=".14" d="M135 26h19l44 61H97zM262 28h19l19 55h-86z"/>
+        <path fill="#0b1834" d="M0 53h134v7h20v6h20v4h75v-4h22v-6h16v-8h13v47H0z"/>
+        <path fill="url(#crowd)" d="M0 58h134v7h20v5h20v4h75v-4h22v-5h16v-8h13v36H0z"/>
+        <path fill="#508bd2" d="M0 86h300v3H0z"/><path fill="#117b77" d="M0 91h300v29H0z"/>
+        <path fill="#0b626c" d="M0 94h300v4H0zM0 104h300v8H0z"/>
+        <g fill="none" stroke="#92dfc6" stroke-width="1"><path d="M85 120l43-26h145l27 21M203 94v26M113 103h32l8-6h-31M278 103h-20l-7-6h25"/><ellipse cx="203" cy="104" rx="23" ry="6"/></g>
+      </svg>
+      <div class="label">Nekketsu Sports Tournaments</div>
+      <h1>Архив турниров NST</h1>
+      <p>Результаты, рейтинги и история сообщества с 2015 года.</p>
+      <form method="get" action="search.html" role="search">
+        <input type="search" name="q" maxlength="200" placeholder="Игрок, турнир, статья…" aria-label="Поиск по архиву" required>
+        <button type="submit">Найти</button>
+      </form>
+    </section>
+    <div class="shelf">
+      <section class="panel sport">
+        <span class="label">Футбол · Goal 3</span>
+        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M20 12l8 6-3 9H15l-3-9z" fill="currentColor"/><path d="M20 12V6l-7-3m7 3 7-3M12 18l-7-2-2 7m2-7 3-9M28 18l7-2 2 7m-2-7-3-9M15 27l-5 6 10 5 10-5-5-6"/></svg>
+        <h2>Nekketsu Soccer League</h2>
+        <div class="numbers"><span><strong>@@SEASONS@@</strong>сезонов</span><span><strong>@@MATCHES@@</strong>записей</span><span><strong>@@VIDEOS@@</strong>видео</span></div>
+        <div class="shortcuts"><a href="soccer.html#/seasons">Сезоны</a><a href="soccer.html#/h2h">Личные встречи</a><a href="soccer.html#/teams">2×2</a></div>
+        <a class="jump" href="soccer.html">Открыть футбол <span>→</span></a>
+      </section>
+      <section class="panel sport basket">
+        <span class="label">Баскетбол · ACME</span>
+        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><g transform="rotate(-25 20 20)"><circle cx="20" cy="20" r="18"/><path d="M2 20h36M20 2v36M8 7q16 13 0 26M32 7q-16 13 0 26"/></g></svg>
+        <h2>ACME Basketball</h2>
+        <div class="numbers"><span><strong>@@ACME_TOURNAMENTS@@</strong>турниров</span><span><strong>@@ACME_MATCHES@@</strong>матчей</span><span><strong>@@ACME_PLAYERS@@</strong>ников</span></div>
+        <div class="shortcuts"><a href="acme-basketball.html#/tournaments">Турниры</a><a href="acme-basketball.html#players">Игроки</a><a href="acme-full.html">Сетки</a></div>
+        <a class="jump" href="acme-basketball.html">Открыть баскетбол <span>→</span></a>
+      </section>
+      <section class="panel ranking">
+        <h2>Топ-5 по Elo · Goal 3</h2>
+        <ol>@@LEADERS@@</ol>
+        <a class="jump" href="soccer.html#/leaderboard?filter=all">Весь рейтинг <span>→</span></a>
+      </section>
     </div>
-  </header>
-
-  <!-- Viewport Container (Fits exactly on Full HD screen without scrolling) -->
-  <main class="viewport-container">
-
-    <!-- Hero Strip -->
-    <div class="hero-strip">
-      <div class="hero-info">
-        <h2>熱血 • ЕДИНАЯ ЭНЦИКЛОПЕДИЯ ВСЕХ ДИСЦИПЛИН И ТУРНИРОВ NEKKETSU</h2>
-        <p>11 лет соревновательной истории сообщества NST: протоколы, сетки чемпионатов, видеоархив и золотой фольклор</p>
-      </div>
-      <div class="hero-metrics">
-        <div class="metric-pill">
-          <span>Матчей:</span>
-          <strong>@@MATCHES@@+</strong>
-        </div>
-        <div class="metric-pill">
-          <span>Сезонов NSL:</span>
-          <strong>@@SEASONS@@</strong>
-        </div>
-        <div class="metric-pill">
-          <span>Игроков:</span>
-          <strong>@@PLAYERS@@</strong>
-        </div>
-        <div class="metric-pill">
-          <span>Цитат:</span>
-          <strong>@@QUOTES@@</strong>
-        </div>
-      </div>
+    <h2 class="more">Жизнь сообщества</h2>
+    <div class="library">
+      <a href="players.html"><h3>Игроки</h3><p>Досье, форма и соперники</p></a>
+      <a href="wiki/index.html"><h3>Вики</h3><p>Правила, статьи и гайды</p></a>
+      <a href="timeline.html"><h3>Хронология</h3><p>Турниры по годам</p></a>
+      <a href="quotes.html"><h3>Цитатник</h3><p>Цитат — @@QUOTES@@ · Авторов — @@QUOTE_AUTHORS@@</p></a>
     </div>
-
-    <!-- Active Flagship Disciplines -->
-    <div class="active-disciplines-row">
-
-      <!-- Soccer Card -->
-      <div class="flagship-card soccer-theme">
-        <div>
-          <div class="flagship-top">
-            <span class="flagship-badge badge-live-green">● ПОЛНЫЙ АРХИВ (АКТИВНО)</span>
-            <span style="font-size: 26px;">⚽</span>
-          </div>
-          <div class="flagship-jap">Kunio-kun no Nekketsu Soccer League (Goal 3 / 熱血サッカー)</div>
-          <h3 class="flagship-title">Nekketsu Soccer League</h3>
-          <p class="flagship-desc">
-            Главная соревновательная дисциплина сообщества. Все @@SEASONS@@ номерных чемпионатов (Высшая, Средняя и Дворовая лиги), парные командные турниры 2х2, молодежные кубки, калькулятор очных встреч H2H, личные дела @@PLAYERS@@ игроков и встроенный кинозал с повторами матчей.
-          </p>
-        </div>
-        <div>
-          <div class="flagship-pills">
-            <span>🏆 <strong>@@SEASONS@@</strong> сезонов</span>
-            <span>🎮 <strong>@@MATCHES@@</strong> матча</span>
-            <span>⚽ <strong>@@GOALS@@</strong> гол</span>
-            <span>👤 <strong>@@PLAYERS@@</strong> игрока</span>
-            <span>🎬 <strong>@@VIDEOS@@</strong> видео</span>
-          </div>
-          <a href="soccer.html" class="flagship-btn green">
-            Войти в зал славы футбола ➔
-          </a>
-        </div>
-      </div>
-
-      <!-- Quotes Card -->
-      <div class="flagship-card quotes-theme">
-        <div>
-          <div class="flagship-top">
-            <span class="flagship-badge badge-live-gold">● ЦИТАТНИК (АКТИВНО)</span>
-            <span style="font-size: 26px;">💬</span>
-          </div>
-          <div class="flagship-jap">NST Community Folklore & Legendary Quotes</div>
-          <h3 class="flagship-title">Золотой Цитатник NST</h3>
-          <p class="flagship-desc">
-            Культурное наследие и живой фольклор сообщества. @@QUOTES@@ крылатых высказываний, эпичных споров, локальных мемов и исторических перлов игроков с 2015 года. Мгновенный поиск по цитатам, быстрые фильтры по авторам и генератор случайных фраз.
-          </p>
-        </div>
-        <div>
-          <div class="flagship-pills">
-            <span>📜 <strong>@@QUOTES@@</strong> цитат</span>
-            <span>👥 <strong>@@QUOTE_AUTHORS@@</strong> авторов</span>
-            <span>🔍 Умный поиск</span>
-            <span>🎲 Рандомайзер</span>
-            <span>📋 Копирование</span>
-          </div>
-          <a href="quotes.html" class="flagship-btn gold">
-            Открыть цитатник комьюнити ➔
-          </a>
-        </div>
-      </div>
-
-      <!-- ACME Basketball Card -->
-      <div class="flagship-card basketball-theme">
-        <div>
-          <div class="flagship-top">
-            <span class="flagship-badge badge-live-orange">● ПОЛНЫЙ АРХИВ (АКТИВНО)</span>
-            <span style="font-size: 26px;">🏀</span>
-          </div>
-          <div class="flagship-jap">Tiny Toon / ACME All-Stars · Basketball</div>
-          <h3 class="flagship-title">ACME Basketball</h3>
-          <p class="flagship-desc">
-            Протоколы личных и командных турниров 1×1 и 2×2. Поиск по игрокам и сезонам, реальные счета, отдельные турнирные таблицы и ссылки на каждый источник.
-          </p>
-        </div>
-        <div>
-          <div class="flagship-pills">
-            <span>🏀 <strong>@@ACME_MATCHES@@</strong> матчей</span>
-            <span>🏆 <strong>@@ACME_TOURNAMENTS@@</strong> турниров</span>
-            <span>📅 <strong>@@ACME_SEASONS@@</strong> сезонов</span>
-            <span>👤 <strong>@@ACME_PLAYERS@@</strong> ников</span>
-          </div>
-          <a href="acme-basketball.html" class="flagship-btn orange">
-            Открыть архив ACME ➔
-          </a>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Bottom Row: Upcoming Disciplines -->
-    <div class="upcoming-row">
-
-      <div class="upcoming-card">
-        <div class="up-top">
-          <span class="up-title">🏒 Хоккей (Ike Ike!)</span>
-          <span class="up-badge">СКОРО</span>
-        </div>
-        <p class="up-desc">Ледовые баталии школы Неккетсу. Скоростные суперброски и силовые приёмы на коньках.</p>
-        <span class="up-status">⏳ Оцифровка архивов</span>
-      </div>
-
-      <div class="upcoming-card">
-        <div class="up-top">
-          <span class="up-title">🥊 Бои 2x2 (Kakutou)</span>
-          <span class="up-badge">СКОРО</span>
-        </div>
-        <p class="up-desc">Командный файтинг на опасных аренах с шипами, наэлектризованными канатами и льдом.</p>
-        <span class="up-status">⏳ Сбор сеток</span>
-      </div>
-
-      <div class="upcoming-card">
-        <div class="up-top">
-          <span class="up-title">🏅 Олимпиада</span>
-          <span class="up-badge">СКОРО</span>
-        </div>
-        <p class="up-desc">Городской кросс по крышам, заплывы с препятствиями и королевская битва на ринге.</p>
-        <span class="up-status">⏳ Подготовка раздела</span>
-      </div>
-
-    </div>
-
   </main>
-
-  <!-- Footer -->
-  <footer>
-    <div>Официальный альманах киберспортивного сообщества <strong>NEKKETSU SPORTS TOURNAMENTS</strong> &bull; 2015–2026</div>
-    <div>
-      <a href="soccer.html">Футбольная лига (Goal 3)</a> &bull; 
-      <a href="quotes.html">Золотой цитатник</a> &bull;
-      <a href="acme-basketball.html">ACME Basketball</a> &bull;
-      <a href="https://vk.ru/nekketsu" target="_blank" rel="noopener">VK Группа</a>
-    </div>
-  </footer>
-
-  <!-- Persistent Audio Deck & PJAX Router -->
+  <footer><span>NST · 2015–2026</span><a href="https://vk.ru/nekketsu" target="_blank" rel="noopener">Сообщество VK ↗</a></footer>
   <script src="audio/playlist-manifest.js"></script>
-<script src="audio-player.js"></script>
+  <script src="audio-player.js"></script>
 </body>
 </html>

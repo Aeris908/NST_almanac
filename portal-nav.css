@@ -1,0 +1,42 @@
+/* Единая шапка публичных страниц. Без JavaScript разделы доступны через details. */
+.nst-top {
+  position:relative; margin:auto; max-width:1820px; display:flex; align-items:center;
+  gap:20px; padding:10px 24px; font:500 14px/1.35 Rubik,Arial,sans-serif;
+  color:#e4ecfa; text-align:left; box-sizing:border-box;
+}
+.nst-top a {text-decoration:none; color:inherit}
+.nst-brand {display:flex; align-items:center; gap:12px; margin-right:auto}
+.nst-brand b {font:900 19px/1 "Russo One",Arial,sans-serif; background:#ffcb05; color:#081322;
+  padding:9px 10px 7px; box-shadow:3px 3px #ae7900; letter-spacing:.03em}
+.nst-brand :is(h1,span) {font:normal 19px/1.1 "Russo One",Arial,sans-serif; margin:0; color:white}
+.nst-links {display:flex; align-items:center; gap:clamp(15px,2vw,34px)}
+.nst-links a,.nst-more a {color:#b9c9de; padding:10px 0}
+.nst-top .nst-find,.nst-more summary {
+  display:flex; gap:8px; align-items:center; justify-content:center;
+  min-height:40px; min-width:40px; cursor:pointer; padding:0 12px; box-sizing:border-box;
+  background:#12253c; border:1px solid #2b4664; border-radius:6px; color:#f2f7ff;
+}
+.nst-more summary {list-style:none;padding:0}
+.nst-more summary::-webkit-details-marker {display:none}
+.nst-more summary span {width:17px; height:2px; background:currentColor; box-shadow:0 6px,0 -6px}
+.nst-more[open] summary {color:#ffcb05; border-color:#ffcb05}
+.nst-more>div {
+  position:absolute; z-index:220; top:calc(100% - 1px); right:14px; padding:9px;
+  max-height:calc(100dvh - 130px); overflow:auto; width:min(268px,90vw); background:#0d1e32;
+  box-shadow:0 18px 50px #0009; border:1px solid #304a69; border-radius:8px;
+}
+.nst-more a {display:block; padding:12px; border-radius:4px}
+.nst-more a:hover {background:#162e49}
+.nst-top a:hover {color:#ffda4c}
+.nst-top :is(a,summary):focus-visible {outline:3px solid #58ccff; outline-offset:2px}
+@media(max-width:1050px) {
+  .nst-top {padding:9px 14px; gap:8px}
+  .nst-links,.nst-find span {display:none}
+  .nst-top .nst-find {padding:0}
+  .nst-brand :is(h1,span) {font-size:16px}
+}
+@media(max-width:400px) {
+  .nst-brand :is(h1,span) {font-size:14px}
+  .nst-brand {gap:9px}
+  .nst-brand b {font-size:16px}
+}

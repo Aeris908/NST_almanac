@@ -30,7 +30,9 @@ def test_soccer_router_is_loaded_before_page_and_in_release():
     scripts.feed(page)
     names = [script["src"] for script in scripts.sources]
     assert names.count("soccer-router.js") == 1
-    assert names.index("soccer-router.js") < names.index("soccer.js") < names.index("editor.js")
+    assert names.index("soccer-router.js") < names.index("soccer.js")
+    assert "editor.js" not in names
+    assert page.index('src="soccer.js"') < page.index("script.src = 'editor.js'")
     for script in scripts.sources:
         if script["src"] in {"soccer-router.js", "soccer.js"}:
             assert "async" not in script and "defer" not in script

@@ -337,3 +337,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   .wiki-article-body { color: #000; font-size: 12pt; }
   .wiki-article-body a { color: #000; }
 }
+
+/* Не разрешаем длинному адресу статьи растягивать колонку поиска. */
+.wiki-catalog, .wiki-results, .wiki-result-card, .wiki-search-controls > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wiki-search-controls input, .wiki-search-controls select { min-width: 0; max-width: 100%; }
