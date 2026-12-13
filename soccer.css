@@ -3529,3 +3529,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   #tab-h2h .h2h-match-meta {width:100%; min-width:0; max-width:100%}
   #tab-h2h .h2h-match-sub {flex-wrap:wrap}
 }
+
+/* Keep table semantics: one keyboard control per sortable column; only the active one gets an arrow. */
+#ratingBox .rating-sort-button {
+  appearance:none; border:0; background:none; padding:2px; margin:0;
+  color:inherit; font:inherit; text-align:inherit; cursor:pointer; letter-spacing:inherit;
+}
+#ratingBox .rating-sort-button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+#ratingBox th[aria-sort] .rating-sort-button::after {
+  content:""; display:inline-block; margin-inline-start:.35em; vertical-align:middle;
+  border:.3em solid transparent; border-block-end:0; border-block-start-color:currentColor;
+}
+#ratingBox th[aria-sort="ascending"] .rating-sort-button::after { transform:rotate(180deg); }

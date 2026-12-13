@@ -262,7 +262,11 @@
 
     function sortTable(col) {
       if (currentSortColumn === col) sortAsc = !sortAsc;
-      else { currentSortColumn = col; sortAsc = false; }
+      else { currentSortColumn = col; sortAsc = ['rating_rank', 'player', 'league'].includes(col); }
+      document.querySelectorAll('#ratingBox th[data-sort-column]').forEach(header => {
+        if (header.dataset.sortColumn === col) header.setAttribute('aria-sort', sortAsc ? 'ascending' : 'descending');
+        else header.removeAttribute('aria-sort');
+      });
       renderTable();
     }
 

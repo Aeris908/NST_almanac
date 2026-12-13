@@ -156,23 +156,23 @@
 
             <tr>
 
-              <th aria-label="Место" onclick="sortTable('rank')">№</th>
+              <th scope="col" data-sort-column="rating_rank"><button type="button" class="rating-sort-button" aria-label="Место" onclick="sortTable('rating_rank')">№</button></th>
 
-              <th onclick="sortTable('player')">Игрок</th>
+              <th scope="col" data-sort-column="player"><button type="button" class="rating-sort-button" onclick="sortTable('player')">Игрок</button></th>
 
-              <th onclick="sortTable('league')">Лига и статус</th>
+              <th scope="col" data-sort-column="league"><button type="button" class="rating-sort-button" onclick="sortTable('league')">Лига и статус</button></th>
 
-              <th onclick="sortTable('active_elo')">Elo ▾</th>
+              <th scope="col" data-sort-column="active_elo" aria-sort="descending"><button type="button" class="rating-sort-button" onclick="sortTable('active_elo')">Elo</button></th>
 
-              <th onclick="sortTable('peak_elo')">Рекорд рейтинга</th>
+              <th scope="col" data-sort-column="peak_elo"><button type="button" class="rating-sort-button" onclick="sortTable('peak_elo')">Рекорд рейтинга</button></th>
 
-              <th onclick="sortTable('rated_games')">В Elo / карьера</th>
+              <th scope="col" data-sort-column="rated_games"><button type="button" class="rating-sort-button" onclick="sortTable('rated_games')">В Elo / карьера</button></th>
 
-              <th onclick="sortTable('wins')">Победы / Поражения</th>
+              <th scope="col" data-sort-column="wins"><button type="button" class="rating-sort-button" onclick="sortTable('wins')">Победы / Поражения</button></th>
 
-              <th onclick="sortTable('win_rate')">% побед</th>
+              <th scope="col" data-sort-column="win_rate"><button type="button" class="rating-sort-button" onclick="sortTable('win_rate')">% побед</button></th>
 
-              <th onclick="sortTable('goals_for')">Мячи (Разница)</th>
+              <th scope="col" data-sort-column="goals_for"><button type="button" class="rating-sort-button" onclick="sortTable('goals_for')">Мячи (Разница)</button></th>
 
               <th title="Победы в основное время / в овертайме / по пенальти">Осн / ОТ / Пен</th>
 
