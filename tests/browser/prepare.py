@@ -88,6 +88,10 @@ def prepare(directory):
 
     with patch.object(catalog, "OUTPUT_PATH", directory / "players.html"), close_connections():
         catalog.main(db_path)
+    # Очередь строится из того же изолированного carrier-снимка, без настоящего API.
+    import build_queue_page as queue
+    with patch.object(queue, "OUTPUT_PATH", directory / "queue.html"), close_connections():
+        queue.main(db_path)
     (directory / "browser-fixture.json").write_text(json.dumps({
         "player_pages": players["page_urls"], "search_counts": search["counts"],
         "timeline_stats": timeline["stats"], "profile_score_cases": profile_score_cases(payload, summary),

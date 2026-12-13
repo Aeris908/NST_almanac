@@ -8,6 +8,7 @@
     token: sessionStorage.getItem("nstEditorToken") || localStorage.getItem("nstEditorToken") || "",
     tasks: Array.isArray(window.__INITIAL_QUEUE__) ? window.__INITIAL_QUEUE__ : [],
     filter: "all",
+    page: 0,
     search: "",
     tournament:new URLSearchParams(location.search).get('tournament')||'',
     workFilter:'all',
@@ -68,7 +69,7 @@
     form.querySelectorAll('.video-url').forEach((el,i)=>el.value=draft.videoUrls?.[i]||'');
     form.dataset.dirty='1';return true;
   }
-  function attachDraft(form) {
+  function attachDraft(form, fullTask) {
     form.dataset.sourceRef=state.tasks.find(task=>String(task.id)===String(draftId(form)))?.source_ref||'';
     form.dataset.editVersion=state.tasks.find(task=>String(task.id)===String(draftId(form)))?.edit_version||'';
     const status=document.createElement('p');status.className='draft-status';status.setAttribute('role','status');
@@ -78,7 +79,7 @@
     status.after(discard);
     discard.onclick=()=>{
       if(!confirm('Сбросить введённые правки этой задачи и загрузить данные заново?'))return;
-      clearDraft(form);const task=state.tasks.find(t=>String(t.id)===String(draftId(form)));
+      clearDraft(form);const task=fullTask || state.tasks.find(t=>String(t.id)===String(draftId(form)));
       if(form.matches('.archive-review-form')&&task){const host=form.parentElement;host.replaceChildren();openReviewEditor(task,host);}else renderList();
     };
     form.addEventListener('input',()=>writeDraft(form));form.addEventListener('change',()=>writeDraft(form));
@@ -263,8 +264,12 @@
       const answer = await apiCall("/api/queue");
       if (Array.isArray(answer.tasks)) {
         state.tasks = answer.tasks;
+        updateTournamentOptions();
         renderTabs();
-        if (!document.querySelector(".archive-review-form")) renderList();
+        if (!document.querySelector('.archive-review-form, .decision-form')) {
+          const open = Number(document.querySelector('[data-task-open][aria-expanded=true]')?.dataset.taskOpen);
+          if (!open || !jumpTask(open, {focus:false})) renderList();
+        }
         showNotice(`Очередь успешно обновлена с сервера (всего ${state.tasks.length} задач)`, "success");
       }
     } catch (err) {
@@ -398,9 +403,21 @@
       btn.onclick = () => {
         state.filter = btn.dataset.cat;
         renderTabs();
-        renderList();
+        renderList(true);
+        document.querySelector('.tab-btn.active')?.focus();
       };
     });
+  }
+
+  function updateTournamentOptions() {
+    const tournament=document.getElementById('queueTournament');
+    if(!tournament)return;
+    const docs=new Map();state.tasks.forEach(task=>{
+      const key=taskTournament(task);if(!key)return;
+      docs.set(key,task._title || task.review_documents?.find(d=>d.doc_key===key)?.title||task.row?.tournament||key);
+    });
+    tournament.innerHTML='<option value="">Все турниры</option>'+[...docs].map(([key,title])=>`<option value="${escapeHTML(key)}">${escapeHTML(title)}</option>`).join('');
+    tournament.value=state.tournament||'';
   }
 
   function getFilteredTasks() {
@@ -408,7 +425,7 @@
       if(state.resolvedIds.has(task.id))return false;
       if(state.tournament && taskTournament(task)!==state.tournament)return false;
       if(state.workFilter==='draft' && (!drafts[task.id]||drafts[task.id].sourceRef!==(task.source_ref||'')))return false;
-      if(state.workFilter==='no-games' && (task.review_matches?.length || task.match_id))return false;
+      if(state.workFilter==='no-games' && (task._has_games ?? (task.review_matches?.length || task.match_id)))return false;
       if(state.workFilter==='uncertain' && !task.algorithm_doubt)return false;
       // Категория
       if (state.filter !== "all" && getBatchCategory(task.batch) !== state.filter) {
@@ -417,12 +434,14 @@
       // Поиск
       if (state.search) {
         const q = state.search.toLowerCase();
+        if (/^#\d+$/.test(q)) return String(task.id) === q.slice(1);
         const sides = (task.sides || []).join(" ").toLowerCase();
         const taskText = (task.task || "").toLowerCase();
         const doubt = (task.algorithm_doubt || "").toLowerCase();
         const tour = (task.tour || "").toLowerCase();
         const matchId = String(task.match_id || "");
-        return sides.includes(q) || taskText.includes(q) || doubt.includes(q) || tour.includes(q) || matchId.includes(q);
+        return [sides, taskText, doubt, tour, matchId, String(task.id), '#' + task.id,
+          task.shown, task.source_ref, task._title || task.row?.tournament, taskTournament(task)].some(value => String(value || '').toLowerCase().includes(q));
       }
       return true;
     });
@@ -430,38 +449,151 @@
 
   // ── Рендер карточек задач ─────────────────────────────────────────────
 
-  function renderList() {
-    const list = document.getElementById("queueList");
-    const countEl = document.getElementById("queueCount");
-    if (!list) return;
+  const PAGE_SIZE = 25;
+  const details = new WeakMap();
 
-    const filtered = getFilteredTasks();
-    if (countEl) {
-      countEl.textContent = `Показано: ${filtered.length} из ${state.tasks.length}`;
-    }
-
-    if (!filtered.length) {
-      list.innerHTML = `
-        <div class="task-card" style="text-align:center;padding:40px 20px;">
-          <h3 style="font-family:var(--font-title);color:#94a3b8;margin-bottom:8px;">Задачи не найдены</h3>
-          <p style="color:#64748b;">В выбранной категории нет задач или строка поиска отфильтровала все записи.</p>
-        </div>
-      `;
-      return;
-    }
-
-    list.innerHTML = filtered.map(task => renderTaskCard(task)).join("");
-    list.querySelectorAll('.decision-form').forEach(attachDraft);
-    attachCardListeners(list);
+  function taskTournament(task) {
+    return task._tournament ?? (task.review_doc_key || task.row?.doc_key || task.row?.tournament || '');
   }
 
-  function taskTournament(task) {return task.review_doc_key || task.row?.doc_key || task.row?.tournament || '';}
+  function detailFor(task) {
+    if (!task._detail) return Promise.resolve(task); // Ответ живого API уже полный.
+    if (!details.has(task)) {
+      const url = task._detail;
+      if (!/^site-data\/[0-9a-f]{20}\.json$/.test(url)) return Promise.reject(Error('Некорректный адрес протокола'));
+      const pending = fetch(url).then(async response => {
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        const info = await response.json();
+        if (info.id !== task.id || info.edit_version !== task.edit_version) throw Error('Версия протокола не совпадает');
+        return {...task, ...info};
+      }).catch(error => { details.delete(task); throw error; });
+      details.set(task, pending);
+    }
+    return details.get(task);
+  }
+
+  function briefCard(task) {
+    const id = Number(task.id);
+    const title = task.task || (task.sides || []).join(' — ') || 'Проверить запись';
+    const meta = [task._title || task.row?.tournament, task.tour, (task.sides || []).join(' — ')].filter(Boolean).join(' · ');
+    return `<article class="task-card queue-brief" id="task-${id}" data-task-id="${id}">
+      <h2>№${id} · ${escapeHTML(title)}</h2>
+      ${meta ? '<p class="queue-brief-meta">' + escapeHTML(meta) + '</p>' : ''}
+      <div class="queue-brief-actions"><button type="button" class="btn-preview" data-task-open="${id}" aria-expanded="false" aria-controls="queue-detail-${id}">Открыть задачу</button>
+      <a href="#task-${id}" aria-label="Прямая ссылка на задачу №${id}">Ссылка</a></div>
+      <div class="queue-detail" id="queue-detail-${id}" hidden></div></article>`;
+  }
+
+  async function toggleDetails(button, task, forceOpen=false) {
+    const host = document.getElementById(button.getAttribute('aria-controls'));
+    if (!host) return;
+    if (button.getAttribute('aria-expanded') === 'true') {
+      if (forceOpen) return;
+      button.setAttribute('aria-expanded', 'false');
+      button.textContent = 'Открыть задачу';
+      host.hidden = true;
+      host.replaceChildren();
+      return;
+    }
+    button.setAttribute('aria-expanded', 'true');
+    button.textContent = 'Свернуть задачу';
+    host.hidden = false;
+    const pending = document.createElement('p');
+    pending.setAttribute('role','status');
+    pending.textContent = 'Загрузка протокола…';
+    host.replaceChildren(pending);
+    try {
+      const full = await detailFor(task);
+      if (!pending.isConnected) return; // Перелистали, закрыли или повторно открыли.
+      const tpl = document.createElement('template');
+      tpl.innerHTML = renderTaskCard(full);
+      const fullCard = tpl.content.firstElementChild;
+      host.replaceChildren(...fullCard.childNodes);
+      host.querySelectorAll('.decision-form').forEach(form => attachDraft(form, full));
+      attachCardListeners(host, full);
+    } catch (error) {
+      if (!pending.isConnected) return;
+      pending.textContent = 'Не удалось загрузить протокол. ';
+      const retry = document.createElement('button');
+      retry.type='button'; retry.className='btn-preview'; retry.textContent='Повторить';
+      retry.onclick=()=>{ button.setAttribute('aria-expanded','false'); button.focus(); toggleDetails(button,task); };
+      pending.append(retry);
+    }
+  }
+
+  function renderList(resetPage=false) {
+    const list = document.getElementById('queueList');
+    if (!list) return;
+    const filtered = getFilteredTasks();
+    const pages = Math.ceil(filtered.length / PAGE_SIZE);
+    state.page = resetPage ? 0 : Math.max(0, Math.min(state.page, pages - 1));
+    const start = PAGE_SIZE * state.page;
+    const visible = filtered.slice(start, start + PAGE_SIZE);
+    const count = document.getElementById('queueCount');
+    if (count) count.textContent = (visible.length ? (start + 1) + '–' + (start + visible.length) : '0') +
+      ' из ' + filtered.length + ' по фильтрам · всего ' + state.tasks.length;
+    const pager = document.getElementById('queuePages');
+    if (pager) {
+      pager.hidden = pages < 2;
+      document.getElementById('queuePageNumber').textContent = 'Страница ' + (pages ? state.page + 1 : 0) + ' из ' + pages;
+      document.getElementById('queuePrev').disabled = state.page === 0;
+      document.getElementById('queueNext').disabled = state.page + 1 >= pages;
+    }
+    if (!visible.length) {
+      list.innerHTML = '<p class="task-card" role="status">Задачи не найдены. Проверьте поисковый запрос и фильтры.</p>';
+      return;
+    }
+    list.innerHTML = visible.map(briefCard).join('');
+    for (const [i, button] of [...list.querySelectorAll('[data-task-open]')].entries()) {
+      button.onclick = () => toggleDetails(button, visible[i]);
+    }
+  }
+
+  function changePage(delta) {
+    state.page += delta;
+    renderList();
+    const button = document.querySelector('#queueList [data-task-open]');
+    button?.focus();
+  }
+
+  function jumpTask(id, {resetFilters=false, editor=false, focus=true}={}) {
+    let filtered = getFilteredTasks();
+    let index = filtered.findIndex(t=>t.id===id);
+    if (index < 0 && resetFilters && state.tasks.some(t=>t.id===id && !state.resolvedIds.has(id))) {
+      state.filter='all'; state.search=''; state.tournament=''; state.workFilter='all';
+      document.getElementById('queueTournament').value = '';
+      document.getElementById('queueWorkFilter').value = 'all';
+      document.getElementById('queueSearch').value = '';
+      renderTabs();
+      filtered = getFilteredTasks();
+      index = filtered.findIndex(t=>t.id===id);
+    }
+    if (index < 0) return false;
+    state.page = Math.floor(index / PAGE_SIZE);
+    renderList();
+    const target = document.querySelector('#task-' + id + ' [data-task-open]');
+    if (focus) { target.focus(); target.scrollIntoView({block:'start'}); }
+    toggleDetails(target, filtered[index], true).then(() => {
+      if (editor && target.isConnected) document.querySelector('#task-' + id + ' [data-review-open]')?.click();
+    });
+    return true;
+  }
+
+  function openLinkedTask() {
+    const hash = /^#task-(\d+)$/.exec(location.hash);
+    const id = hash ? hash[1] : new URLSearchParams(location.search).get('task_id');
+    if (id && /^\d+$/.test(id) && !jumpTask(Number(id), {resetFilters:true})) {
+      showNotice('Этой задачи нет в открытой очереди.', 'info');
+    }
+  }
+
   function nextTask(id) {
-    const all=getFilteredTasks(), task=all.find(t=>t.id>id)||all[0];
-    renderTabs();renderList();
-    if(!task){showNotice('Все задачи по выбранным фильтрам решены.','success');return;}
-    const card=document.getElementById('task-'+task.id);
-    card?.querySelector('[data-review-open]')?.click();card?.scrollIntoView({block:'start'});
+    const filtered = new Set(getFilteredTasks().map(t=>t.id));
+    const offset = state.tasks.findIndex(t=>t.id===id) + 1;
+    const next = [...state.tasks.slice(offset), ...state.tasks.slice(0, offset)].find(t=>filtered.has(t.id));
+    renderTabs();
+    if (next) jumpTask(next.id, {editor:true});
+    else { renderList(); showNotice('Все задачи по выбранным фильтрам решены.', 'success'); }
   }
 
   function videoField(inputClass,row={}) {
@@ -724,7 +856,7 @@
       <p>Запись в базу и публикация сайта — разные этапы. После сохранения игры ждут следующей публикации.</p>
     </form>`;
     const form = host.querySelector('form');
-    attachDraft(form);
+    attachDraft(form, task);
     attachNickSuggestions(form);
     const commonNames=()=>['a1','a2','b1','b2'].map(k=>form.querySelector('.review-common-'+k).value.trim());
     const rowNames=row=>{
@@ -836,19 +968,19 @@
         output.textContent='Сохранено в базе. Задача закрыта. Публикация: ожидает обновления сайта.';
         form.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=true);
         const next=document.createElement('button');next.type='button';next.className='btn-save';next.textContent='Следующая задача';next.onclick=()=>nextTask(task.id);form.append(next);
-        document.getElementById('task-'+task.id).classList.add('resolved');
+        document.getElementById('task-'+task.id)?.classList.add('resolved');
         showNotice('Вердикт сохранён; публикация сайта обновит витрину.','success');loadJournal();
       } catch(error){previewed=null;decisionAction(save);output.textContent='Решение не сохранено: '+error.message+' Повторите предпросмотр.';if(/измени|CONFLICT/.test(error.message))await resolveConflict(form,rowNames);}
     };
   }
 
-  function attachCardListeners(root) {
+  function attachCardListeners(root, fullTask) {
     root.querySelectorAll('.workspace-tabs button').forEach(button=>button.onclick=()=>{
       const workspace=button.closest('.review-workspace');workspace.dataset.pane=button.dataset.pane;
       workspace.querySelectorAll('.workspace-tabs button').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
     });
     root.querySelectorAll('[data-review-open]').forEach(button=>button.onclick=()=>{
-      const task=state.tasks.find(t=>t.id===Number(button.dataset.reviewOpen));
+      const task=fullTask || state.tasks.find(t=>t.id===Number(button.dataset.reviewOpen));
       if(task) openReviewEditor(task,root.querySelector('[data-review-editor="'+task.id+'"]'));
     });
     root.querySelectorAll(".decision-form").forEach(form => {
@@ -977,22 +1109,13 @@
     const undoBtn = document.getElementById("undoLastBtn");
 
     const tournament=document.getElementById('queueTournament');
-    function updateTournamentOptions() {
-      if(!tournament)return;
-      const docs=new Map();state.tasks.forEach(task=>{
-        const key=taskTournament(task);if(!key)return;
-        docs.set(key,task.review_documents?.find(d=>d.doc_key===key)?.title||task.row?.tournament||key);
-      });
-      tournament.innerHTML='<option value="">Все турниры</option>'+[...docs].map(([key,title])=>`<option value="${escapeHTML(key)}">${escapeHTML(title)}</option>`).join('');
-      tournament.value=state.tournament||'';
-    }
     updateTournamentOptions();
-    if(tournament)tournament.onchange=()=>{state.tournament=tournament.value;renderList();};
+    if(tournament)tournament.onchange=()=>{state.tournament=tournament.value;renderList(true);};
     const work=document.getElementById('queueWorkFilter');
-    if(work)work.onchange=()=>{state.workFilter=work.value;renderList();};
+    if(work)work.onchange=()=>{state.workFilter=work.value;renderList(true);};
     document.getElementById('queueReset')?.addEventListener('click',()=>{
       state.filter='all';state.search='';state.tournament='';state.workFilter='all';
-      searchInput.value='';if(work)work.value='all';updateTournamentOptions();renderTabs();renderList();
+      searchInput.value='';if(work)work.value='all';updateTournamentOptions();renderTabs();renderList(true);
     });
 
     if (tokenInput) {
@@ -1015,7 +1138,7 @@
     if (searchInput) {
       searchInput.oninput = (e) => {
         state.search = e.target.value.trim();
-        renderList();
+        renderList(true);
       };
     }
 
@@ -1051,6 +1174,10 @@
 
     renderTabs();
     renderList();
+    document.getElementById('queuePrev')?.addEventListener('click',()=>changePage(-1));
+    document.getElementById('queueNext')?.addEventListener('click',()=>changePage(1));
+    window.addEventListener('hashchange', openLinkedTask);
+    openLinkedTask();
     checkAuth().then(ok=>{if(ok) fetchLiveQueue();});
   }
 

@@ -56,7 +56,7 @@
       <div class="actions">
         <button type="button" class="btn-refresh" id="refreshBtn" title="Обновить с сервера">🔄 Обновить очередь</button>
       </div>
-      <div class="count" id="queueCount"></div>
+      <div class="count" id="queueCount" role="status" aria-live="polite"></div>
     </div>
 
     <!-- Область уведомлений и предпросмотра дельты -->
@@ -70,6 +70,11 @@
 
     <main id="mainContent" tabindex="-1">
       <div class="queue-list" id="queueList"></div>
+      <nav class="queue-pages" id="queuePages" aria-label="Страницы очереди" hidden>
+        <button type="button" class="btn-preview" id="queuePrev" aria-controls="queueList">← Назад</button>
+        <span id="queuePageNumber"></span>
+        <button type="button" class="btn-preview" id="queueNext" aria-controls="queueList">Дальше →</button>
+      </nav>
     </main>
 
     <!-- Секция недавних правок журнала с кнопкой отката -->
