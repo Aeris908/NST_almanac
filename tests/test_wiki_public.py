@@ -780,3 +780,11 @@ def test_every_portal_template_links_to_the_public_wiki():
 def test_editor_cannot_reserve_the_public_index_slug(db_path):
     with pytest.raises(edit.EditError, match="index"):
         wiki.create({"slug": "index", "title": "Индекс"}, "tester", db_path=db_path)
+
+
+def test_catalog_canonical_matches_its_sitemap_origin():
+    from build_wiki import SITE_URL, _index_page
+    index = _index_page([])
+    url = f"{SITE_URL}/wiki/index.html"
+    assert f'<link rel="canonical" href="{url}">' in index
+    assert f'<meta property="og:url" content="{url}">' in index

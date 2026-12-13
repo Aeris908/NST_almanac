@@ -171,6 +171,7 @@ def _initial_catalog(articles):
 
 def _index_page(articles):
     return render("wiki_index.html", {
+        "CATALOG_CANONICAL": f"{SITE_URL}/wiki/index.html",
         "ARTICLE_COUNT": len(articles),
         "EMPTY_COUNT": sum(not article["text"] for article in articles),
         "LATEST_DATE": max(articles, key=lambda item: item["published_at"])["display_date"]
