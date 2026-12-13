@@ -88,7 +88,7 @@ def reader_tokens(payload, db_path):
     public = player_alias_urls(db_path)
     names = (profile["player"] for profile in payload["profiles"])
     links = [(name, href) for name in names if (href := public.get(name.strip().casefold()))]
-    periods = year_spans(season.get("year") for season in payload["seasons"])
+    periods = year_spans(season.get("year") for season in payload.get("seasons", ()))
     return {"SEASON_YEARS": periods or "Годы не указаны", "DOSSIER_LINKS": json_for_script(links)}
 
 

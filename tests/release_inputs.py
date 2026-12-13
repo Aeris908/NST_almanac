@@ -42,7 +42,7 @@ portal/file_publish.py portal/lazy_data.py portal/league_analytics.py portal/liv
 portal/master_table.py portal/master_tables.py portal/match_catalog.py portal/name_tables.py
 portal/names.py portal/penalty_sources.py portal/player_pages.py portal/player_profiles.py
 portal/player_records.py portal/players_dataset.py portal/quote_tables.py portal/quotes.py
-portal/release.py portal/roster_tables.py portal/season_pages.py portal/site_payload.py
+portal/release.py portal/roster_tables.py portal/season_links.py portal/season_pages.py portal/site_payload.py
 portal/site_search.py portal/statistics_rules.py portal/templates.py portal/timeline.py
 portal/ux_data.py portal/vk_sources.py portal/youth_sources.py
 prepare_site_data.py queue.css queue.js report-helper.js scan_audio.py search.css search.js

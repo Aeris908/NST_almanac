@@ -25,6 +25,7 @@ def test_soccer_json_cannot_close_script(tmp_path, monkeypatch):
     assert "<" not in encoded
     summary = json.loads(encoded)
     assert summary["quote"] == HOSTILE
+    assert "Годы не указаны" in html
     profile = summary["profiles"][0]
     assert "match_history" not in profile
     assert json.loads((tmp_path / profile["lazy_url"]).read_text(encoding="utf-8")) == {"match_history": history}
