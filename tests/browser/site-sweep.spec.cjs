@@ -50,3 +50,15 @@ test.describe('Доступные без JavaScript разделы',()=>{
     await nav.getByRole('link',{name:'Поиск',exact:true}).click();await expect(page).toHaveURL(/\/search\.html$/);
   });
 });
+
+test('Аудиоплейлист с локальными тестовыми треками открывается и закрывается клавиатурой',async({page})=>{
+  // Фикстура заменяет только манифест тестовой страницы; внешнего аудиосервиса нет.
+  const tracks=[{title:'Демо A',file:'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA='},
+    {title:'Демо Б',file:'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA='}];
+  await page.route(/\/audio\/playlist-manifest\.js$/,r=>r.fulfill({contentType:'application/javascript',body:'window.NEKKETSU_AUDIO_MANIFEST='+JSON.stringify({quotes:{tracks}})}));
+  await page.goto('/quotes.html');const toggle=page.locator('#deckPlaylistBtn');
+  await expect(toggle).toBeVisible();await toggle.press('Enter');await expect(toggle).toHaveAttribute('aria-expanded','true');
+  const close=page.getByRole('button',{name:'Закрыть список треков'});await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');await expect(page.locator('#deckPlaylistItems button').first()).toBeFocused();
+  await page.keyboard.press('Escape');await expect(toggle).toBeFocused();await expect(toggle).toHaveAttribute('aria-expanded','false');
+});
