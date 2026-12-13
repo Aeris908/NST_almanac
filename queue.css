@@ -892,3 +892,13 @@ html, body {
 .video-help ol {padding-left:24px;}
 .optional-field {font-size:14px;font-weight:400;color:#cbd5e1;}
 .nst-video-help a,.video-help a {color:#38bdf8;overflow-wrap:anywhere;}
+
+/* Список только из видимых задач; полная карточка появляется по запросу. */
+.queue-pages:not([hidden]), .queue-brief-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.queue-pages:not([hidden]) { justify-content: center; margin: 1.25rem 0; }
+.queue-brief { padding: .8rem 1rem; overflow-wrap: anywhere; min-width: 0; }
+.queue-brief h2 { font-size: 1rem; line-height: 1.4; margin: 0 0 .45rem; }
+.queue-brief-meta { margin: 0 0 .5rem; color: var(--nes-muted, #b8c5d6); font-size: .86rem; }
+.queue-brief-actions a { color: #a7d8ff; }
+.queue-detail:not(:empty) { margin-top: .8rem; }
+.queue-pages button:disabled { opacity: .5; }
