@@ -71,6 +71,10 @@ def prepare(directory):
     with patch.object(acme, "OUTPUT_PATH", directory / "acme-basketball.html"), close_connections():
         acme.main(db_path)
 
+    import build_quotes_page as quotes
+    with patch.object(quotes, "OUTPUT_PATH", directory / "quotes.html"):
+        quotes.main()
+
     # Аддитивные страницы строятся готовыми генераторами из того же fixture.
     from build_player_pages import build_pages
     from build_search_page import build_page as build_search

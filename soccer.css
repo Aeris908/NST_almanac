@@ -3541,3 +3541,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border:.3em solid transparent; border-block-end:0; border-block-start-color:currentColor;
 }
 #ratingBox th[aria-sort="ascending"] .rating-sort-button::after { transform:rotate(180deg); }
+
+#ratingBox .rating-sort-note { margin:.6rem; color:#b6c7d9; font-size:.8rem; }
