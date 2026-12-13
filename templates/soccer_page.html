@@ -355,37 +355,16 @@
 
       <div class="season-card-box">
 
-        <h2 style="font-family: var(--font-title); font-size: 22px; color: #ffffff; margin-bottom: 8px;">⚔️ Личные встречи и история противостояний</h2>
-
-        <div style="font-size: 13px; color: #cbd5e1; margin-bottom: 20px;">Интерактивный калькулятор очных дуэлей 1 на 1 и статистика главных дерби лиги NST за все 9 сезонов и спецтурниры</div>
-
-
-
-        <!-- Interactive 1x1 Comparator -->
-
+        <h2 class="comparison-title">Личные встречи</h2>
+        <p class="comparison-caption">Матчи 1 на 1 за 9 сезонов и спецтурниры. Выберите двух игроков или готовую пару.</p>
         <div class="duel-arena-card">
-
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
-
-            <div style="font-family: var(--font-body); font-size: 15px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 8px;">
-
-              <span>🥊 АРЕНА ЛИЧНЫХ ВСТРЕЧ &bull; ДУЭЛЬ 1 НА 1</span>
-
-            </div>
-
-            <div style="font-size: 12px; color: #cbd5e1; font-weight: 600;">Записей в архиве футбола (включая команды и спецтурниры) — @@MATCHES@@</div>
-
-          </div>
-
-
-
           <div class="duel-select-group">
 
             <div class="duel-fighter-col">
 
               <div class="duel-corner-label duel-corner-p1">
 
-                <span>🔴 ИГРОК 1 (КРАСНЫЙ УГОЛ)</span>
+                <label for="h2hSelectP1">Игрок 1</label>
 
               </div>
 
@@ -407,7 +386,7 @@
 
               <div class="duel-corner-label duel-corner-p2">
 
-                <span>🟣 ИГРОК 2 (ПУРПУРНЫЙ УГОЛ)</span>
+                <label for="h2hSelectP2">Игрок 2</label>
 
               </div>
 
@@ -421,9 +400,9 @@
 
           <!-- Quick presets -->
 
-          <div class="h2h-presets-bar">
+          <details class="h2h-presets-bar">
 
-            <div class="h2h-presets-label">⚡ БЫСТРЫЙ ВЫБОР КУЛЬТОВЫХ ДЕРБИ СООБЩЕСТВА:</div>
+            <summary class="h2h-presets-label">Популярные пары</summary>
 
             <div class="h2h-presets-list" id="h2hPresets">
 
@@ -445,9 +424,7 @@
 
             </div>
 
-          </div>
-
-
+          </details>
 
           <!-- Battle Result Container -->
 
@@ -461,7 +438,7 @@
 
         <h3 style="font-family: var(--font-title); font-size: 18px; color: #ffffff; margin: 28px 0 14px 0;">🔥 Легендарные противостояния и криптониты лиги</h3>
 
-        <div id="h2hList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;"></div>
+        <div id="h2hList"></div>
 
       </div>
 

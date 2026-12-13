@@ -1,10 +1,10 @@
 """Статические части данных с адресами по содержимому; расчёты API остаются полными."""
-from portal.avatars import fallback_avatar
-
 import copy
 import hashlib
 import json
 from pathlib import Path
+
+from portal.avatars import fallback_avatar
 
 
 def chunk(value, directory):
@@ -27,7 +27,25 @@ def soccer_summary(payload, directory):
         elif isinstance(value, list):
             for child in value:
                 profiles(child)
+    # Эти срезы нужны аналитике при сборке, но не используются витриной.
+    for key in ("divisions", "clutch_index"):
+        result.pop(key, None)
     profiles(result)
+    for player in result.get("profiles", []):
+        player.pop("all_quotes", None)
+        if player.get("player") and player.get("avatar") == fallback_avatar(player["player"]):
+            player.pop("avatar")
+    # Сравнение не требует таблиц, плей-офф и прочих деталей девяти сезонов.
+    # Храним исходные матчи без новой фильтрации, чтобы не менять правила подсчёта.
+    if "special_matches" in result or result.get("seasons"):
+        comparison = {
+            "seasons": [
+                {k: season[k] for k in ("id", "title", "league", "matches") if k in season}
+                for season in result.get("seasons", [])
+            ],
+            "special_matches": result.pop("special_matches", []),
+        }
+        result["comparison"] = {"lazy_url": chunk(comparison, directory)}
     for key in ('seasons','team_tournaments','special_tournaments'):
         for item in result.get(key, []):
             for field in ('matches','playoff_matches'):

@@ -1,6 +1,13 @@
 
     
 
+    // Восстанавливаем только стандартные аватары. Фотографии остаются в данных.
+    if (typeof DATA !== 'undefined' && typeof NSTAvatar !== 'undefined') {
+      for (const profile of DATA.profiles || []) {
+        if (!profile.avatar) profile.avatar = NSTAvatar.of(profile.player);
+      }
+    }
+
     function cleanQuoteLine(str) {
 
       if (!str) return '';
@@ -3075,7 +3082,7 @@
 
       const all = [];
 
-      (DATA.seasons || []).forEach(s => {
+      ((DATA.comparison || DATA).seasons || []).forEach(s => {
 
         const sTitle = s.title || `Сезон ${s.id}`;
 
@@ -3095,7 +3102,7 @@
 
       });
 
-      (DATA.special_matches || []).forEach(m => {
+      ((DATA.comparison || DATA).special_matches || []).forEach(m => {
 
         const mc = Object.assign({}, m);
 
@@ -3122,7 +3129,7 @@
 
 
 
-      // First add Master Profiles (38)
+      // Сначала профили, затем участники без профиля.
 
       (DATA.profiles || []).forEach(p => {
 
@@ -3134,7 +3141,7 @@
 
       // Then add season participants, normalizing
 
-      (DATA.seasons || []).forEach(s => {
+      ((DATA.comparison || DATA).seasons || []).forEach(s => {
 
         (s.matches || []).forEach(m => {
 
@@ -3225,7 +3232,7 @@
 
 
 
-      updateH2HComparison();
+
 
     }
 
@@ -3277,9 +3284,12 @@
 
       const p1HTML = escapeHTML(p1), p2HTML = escapeHTML(p2);
 
-
-
       if (!p1 || !p2 || p1 === p2) {
+        if (location.hash.startsWith('#/h2h?')) {
+          history.replaceState(null, '', '#/h2h');
+          const link = document.getElementById('currentViewLink');
+          if (link) link.href = location.href;
+        }
 
         container.innerHTML = `
 
@@ -3298,6 +3308,13 @@
       }
 
 
+
+      if (location.hash.split('?')[0] === '#/h2h') {
+        const query = new URLSearchParams({p1, p2});
+        history.replaceState(null, '', '#/h2h?' + query);
+        const link = document.getElementById('currentViewLink');
+        if (link) link.href = location.href;
+      }
 
       const p1Low = p1.toLowerCase();
 
@@ -3658,7 +3675,7 @@
 
             <div class="fighter-card p2-side" data-profile-name="${p2HTML}" role="button" tabindex="0" title="Кликните, чтобы открыть профиль ${p2HTML}">
 
-              <div class="fighter-info" style="text-align: right;">
+              <div class="fighter-info">
 
                 <div class="fighter-name">${p2HTML}</div>
 
@@ -3717,29 +3734,36 @@
 
 
     function renderH2H() {
-      const pending=(DATA.seasons||[]).filter(s=>s.lazy_url);
-      if(pending.length){
-        const host=document.getElementById('h2hList');host.textContent='Загружаем протоколы для сравнения…';
-        Promise.all(pending.map(s=>NSTData.load(s))).then(renderH2H).catch(error=>{host.textContent=error.message;const button=document.createElement('button');button.textContent='Повторить загрузку';button.className='filter-btn';button.onclick=renderH2H;host.append(button);});return;
+      const host = document.getElementById('h2hComparisonResult');
+      const controls = document.querySelectorAll('#tab-h2h select, #h2hPresets button');
+      for (const control of controls) control.disabled = Boolean(DATA.comparison?.lazy_url);
+      if (DATA.comparison?.lazy_url) {
+        NSTData.ready(DATA.comparison, host, renderH2H, value =>
+          Array.isArray(value.seasons) && Array.isArray(value.special_matches)
+          && value.seasons.length === DATA.seasons.length
+          && value.seasons.every((season, i) => season?.id === DATA.seasons[i].id
+            && Array.isArray(season.matches) && season.matches.every(game => game && typeof game === 'object'))
+          && value.special_matches.every(game => game && typeof game === 'object'));
+        return;
       }
 
       initH2HControls();
 
 
 
-      // Default pair selection
-
       const sel1 = document.getElementById('h2hSelectP1');
-
       const sel2 = document.getElementById('h2hSelectP2');
-
-      if (sel1 && sel2) {
-
-        if (!sel1.value) sel1.value = 'ectoPower';
-
-        if (!sel2.value) sel2.value = 'Rock';
-
+      if (!sel1 || !sel2) return;
+      const params = new URLSearchParams(location.hash.split('?')[1] || '');
+      const p1 = params.get('p1');
+      const p2 = params.get('p2');
+      if (p1 && p2 && p1 !== p2 && [...sel1.options].some(o => o.value === p1)
+          && [...sel2.options].some(o => o.value === p2)) {
+        sel1.value = p1;
+        sel2.value = p2;
       }
+      if (!sel1.value) sel1.selectedIndex = 0;
+      if (!sel2.value) sel2.selectedIndex = 1;
 
       updateH2HComparison();
 

@@ -102,6 +102,15 @@
         const selected = (button.getAttribute('onclick') || '').includes("'" + tabId + "'");
         button.classList.toggle('active', selected);
         button.setAttribute('aria-pressed', String(selected));
+        // При входе по ссылке прокручиваем только полосу вкладок, не всю страницу.
+        const bar = button.parentElement;
+        if (selected && bar && bar.scrollWidth > bar.clientWidth) {
+          const tab = button.getBoundingClientRect();
+          const bounds = bar.getBoundingClientRect();
+          if (tab.left < bounds.left || tab.right > bounds.right) {
+            bar.scrollLeft += tab.left - bounds.left - (bar.clientWidth - tab.width) / 2;
+          }
+        }
       });
       if (updateRoute) {
         const notice = doc.getElementById('routeNotice');

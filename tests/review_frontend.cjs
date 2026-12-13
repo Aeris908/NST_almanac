@@ -47,6 +47,7 @@ async function probe(name, action) {
 function soccer(options = {}) {
   const data = structuredClone(payload);
   if (options.hydrate) {
+    if (data.comparison?.lazy_url) data.comparison = chunk(data.comparison.lazy_url);
     for (const key of ['seasons', 'team_tournaments', 'special_tournaments', 'profiles']) {
       for (const item of data[key] || []) {
         if (!item.lazy_url) continue;

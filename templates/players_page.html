@@ -70,6 +70,7 @@
           <option value="wr">по проценту побед</option>
           <option value="matches" selected>по матчам</option>
           <option value="wins">по победам</option>
+          <option value="elo">по Elo в футболе</option>
           <option value="name">по имени</option>
         </select>
       </div>
@@ -77,12 +78,21 @@
     </div>
 
     <main>
+      <div class="catalog-mode">
+        <h2>Игроки</h2>
+        <div role="group" aria-label="Вид каталога">
+          <button type="button" data-layout="cards" aria-pressed="true" aria-controls="playersGrid">Карточки</button>
+          <button type="button" data-layout="list" aria-pressed="false" aria-controls="playersGrid">Список</button>
+        </div>
+      </div>
       <div class="catalog-grid" id="playersGrid"></div>
+      <button type="button" id="morePlayers" aria-controls="playersGrid" hidden>Показать ещё</button>
       <div class="legend">
         <span class="li"><span class="sw win"></span> победа</span>
         <span class="li"><span class="sw draw"></span> ничья</span>
         <span class="li"><span class="sw loss"></span> поражение</span>
-        <span class="li">рекорд В-Н-П пропорционально</span>
+        <span class="li">В–Н–П — победы, ничьи и поражения</span>
+        <span class="li">Elo — рейтинг в футболе, * — калибровка</span>
         <span class="li">форма — последние 5 матчей, свежий справа</span>
       </div>
     </main>
