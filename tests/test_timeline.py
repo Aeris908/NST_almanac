@@ -538,7 +538,7 @@ def test_output_and_assets_contract_is_deterministic_and_leaves_db_unchanged(tim
     assert "../%D0%BE%D0%B1%D1%89%D0%B8%D0%B5%20" in first.decode("utf-8")
     assert str(path) not in first.decode("utf-8")
     assert hashlib.sha256(path.read_bytes()).hexdigest() == before
-    assert sorted(item.name for item in output.parent.iterdir()) == ["timeline.html"]
+    assert sorted(item.name for item in output.parent.iterdir()) == ["site-data", "timeline.html"]
 
 
 def test_large_timeline_keeps_every_old_fragment_and_evidence_without_javascript(timeline_store, tmp_path):
@@ -564,6 +564,117 @@ def test_large_timeline_keeps_every_old_fragment_and_evidence_without_javascript
     before = {p.name: p.read_bytes() for p in pages}
     build_page(path, output)
     assert {p.name: p.read_bytes() for p in (root / "site-data").iterdir()} == before
+
+
+def test_year_links_canonical_fragments_and_cleanup_survive_data_changes(timeline_store, tmp_path):
+    path, con = timeline_store
+    tournament(con, year=2019)
+    tournament(con, 2, name="Второй турнир", year=2017)
+    tournament(con, 3, name="Третий турнир")
+    match(con, day="2016-01-03", precision="exact")
+    con.commit()
+    out = tmp_path / "web" / "timeline.html"
+    build_page(path, out)
+    data = out.parent / "site-data"
+    last_year = data / "timeline-2017.html"
+    assert last_year.exists()
+    foreign = data / "timeline-1900.html"
+    foreign.write_bytes(b"local, not generated")
+    marker = data / "other.json"
+    marker.write_bytes(b"other publisher")
+    # Реальный формат первого (непубличного) прототипа: только проверяемое
+    # содержимое своего генератора можно счесть старым файлом, даже при совпадении имени.
+    old = ('<!doctype html><html lang="ru"><head><meta charset="utf-8"></head>'
+           '<body><main class="timeline-wrap"><a href="../timeline.html#year-2018">← Все годы</a>'
+           '</main></body></html>').encode()
+    legacy = data / f"timeline-2018-{hashlib.sha256(old).hexdigest()[:20]}.html"
+    legacy.write_bytes(old)
+    unrelated = data / f"timeline-2023-{hashlib.sha256(b'notes').hexdigest()[:20]}.html"
+    unrelated.write_bytes(b"notes")
+
+    # Событие меняет год, другое переходит из единственного старого года в undated.
+    con.execute("update tournaments set name='Исправленное имя' where id=1")
+    con.execute("update tournaments set year=null where id=2")
+    con.commit()
+    before = path.read_bytes()
+    build_page(path, out)
+    assert path.read_bytes() == before
+    assert not last_year.exists() and not legacy.exists()
+    assert foreign.read_bytes() == b"local, not generated"
+    assert marker.read_bytes() == b"other publisher" and unrelated.read_bytes() == b"notes"
+    for page in [out, *(data / f"timeline-{year}.html" for year in ("2016", "2019", "undated"))]:
+        html = page.read_text(encoding="utf-8")
+        canonical = builder.PUBLIC_ORIGIN + "/" + page.relative_to(out.parent).as_posix()
+        assert f'<link rel="canonical" href="{canonical}">' in html
+        assert f'<meta property="og:url" content="{canonical}">' in html
+        assert "<script" not in html
+        if os.name == "posix":
+            assert stat.S_IMODE(page.stat().st_mode) == 0o644
+    index = out.read_text(encoding="utf-8")
+    dated = (data / "timeline-2019.html").read_text(encoding="utf-8")
+    assert "Исправленное имя" in dated and "Исправленное имя" in index
+    archived = (data / "timeline-2016.html").read_text(encoding="utf-8")
+    assert 'href="../timeline.html#tournament-1">К записи турнира' in archived
+    assert 'href="../timeline.html#tournament-1-records-2016">2016' in dated
+    for identity, slug in [("tournament-1", "2019"), ("tournament-2", "undated"),
+                            ("tournament-3", "undated"), ("tournament-1-records-2016", "2016")]:
+        assert f'id="{identity}"' in index
+        name = f"timeline-{slug}.html"
+        assert f'href="site-data/{name}#{identity}"' in index
+        detail = (data / name).read_text(encoding="utf-8")
+        assert f'id="{identity}"' in detail
+        assert f'rel="bookmark" href="../timeline.html#{identity}">Постоянная ссылка' in detail
+
+
+def test_foreign_year_collision_never_overwrites_or_publishes_partial_update(timeline_store, tmp_path):
+    path, con = timeline_store
+    tournament(con, year=2015)
+    con.commit()
+    out = tmp_path / "web" / "timeline.html"
+    build_page(path, out)
+    year = out.parent / "site-data/timeline-2015.html"
+    before = out.read_bytes()
+    year.write_bytes(b"handmade replacement")
+    with pytest.raises(ValueError, match="не принадлежит"):
+        build_page(path, out)
+    assert year.read_bytes() == b"handmade replacement" and out.read_bytes() == before
+
+
+@pytest.mark.parametrize("failure", ["second-year", "index", "cleanup"])
+def test_failed_second_generation_restores_entire_prior_public_tree(timeline_store, tmp_path, monkeypatch, failure):
+    path, con = timeline_store
+    tournament(con, year=2015)
+    tournament(con, 2, name="Второй турнир", year=2016)
+    tournament(con, 3, name="Третий турнир", year=2017)
+    tournament(con, 4, name="Четвёртый турнир")
+    con.commit()
+    out = tmp_path / "web" / "timeline.html"
+    build_page(path, out)
+    def snapshot():
+        return {p.relative_to(out.parent): (p.read_bytes(), stat.S_IMODE(p.stat().st_mode))
+                for p in out.parent.rglob("*") if p.is_file()}
+    before = snapshot()
+    con.execute("update tournaments set name='Изменённый' where id=1")
+    con.execute("update tournaments set year=2019 where id in (2,3)")
+    con.commit()
+    original_replace, original_unlink = os.replace, Path.unlink
+
+    def replace(src, dest):
+        if (failure == "index" and dest == out or
+                failure == "second-year" and Path(dest).name == "timeline-2019.html"):
+            raise OSError("test I/O")
+        original_replace(src, dest)
+
+    def unlink(self, *args, **kwargs):
+        if failure == "cleanup" and self.name == "timeline-2017.html":
+            raise OSError("test I/O")
+        return original_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with pytest.raises(OSError, match="test I/O"):
+        build_page(path, out)
+    assert snapshot() == before
 
 
 def test_richer_snapshot_rebuild_is_byte_identical_after_copy(timeline_store, tmp_path):

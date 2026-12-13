@@ -8,6 +8,7 @@ assets — каталог для timeline.css (по умолчанию рядо�
 import argparse
 import hashlib
 import os
+import re
 import sqlite3
 import stat
 import tempfile
@@ -22,6 +23,9 @@ from portal.timeline import DEFAULT_DB, build_timeline, safe_source_url
 ROOT = Path(__file__).resolve().parent
 ASSETS = ("timeline.css",)
 OUTPUT_NAME = "timeline.html"
+PUBLIC_ORIGIN = "https://almanac.nekketsu.site"
+YEAR_FILE = re.compile(r"timeline-([0-9]{4}|undated)(?:-([0-9a-f]{20}))?\.html")
+YEAR_PREFIX = b"<!doctype html>\n<!-- nst-timeline-year:v1 "
 TYPE_LABELS = {"tournament": "Турнир в БД", "document": "Документ без матчей",
                "archive_records": "Календарные отметки архива"}
 PRECISION_LABELS = {"exact": "День поля известен", "year": "Только год",
@@ -90,7 +94,7 @@ def _time(value):
     return f'<time datetime="{_esc(value)}">{_esc(label)}</time>'
 
 
-def _card(event, *, detail_url=None, related=None):
+def _card(event, *, detail_url=None, related=None, permalink=None):
     period = event["date"]
     if period["precision"] == "unknown":
         date_html = "Год неизвестен · месяц и день неизвестны"
@@ -109,6 +113,8 @@ def _card(event, *, detail_url=None, related=None):
                 '</article></li>')
     if related is None:
         related = lambda identity: "#" + identity
+    permanent = (f'<p><a rel="bookmark" href="{_esc(permalink)}">Постоянная ссылка на событие</a></p>'
+                 if permalink else "")
     coverage = event["coverage"]
     precisions = ", ".join(f"{key}: {value}" for key, value in coverage["precisions"].items()) or "нет строк"
     flags = "".join(f"<li>{_esc(flag)}</li>" for flag in event["flags"])
@@ -130,12 +136,12 @@ def _card(event, *, detail_url=None, related=None):
           Это число строк БД, не число уникальных встреч.</p>
         <p class="muted">date_precision: {_esc(precisions)}. Строк со связью duplicate_of:
           {coverage['duplicate_marked_rows']}; эта связь сама по себе их не скрывает.</p>
-        {observations}{parent}<ul class="uncertainty">{flags}</ul>
+        {permanent}{observations}{parent}<ul class="uncertainty">{flags}</ul>
         <details><summary>Источники и происхождение дат</summary>{_evidence(event)}</details>
       </article></li>'''
 
 
-def build_html(dataset, stylesheet="timeline.css", *, details=None):
+def build_html(dataset, stylesheet="timeline.css", *, details=None, index_name=OUTPUT_NAME):
     """Серверный HTML: всё видно без JS, пользовательские значения экранируются."""
     details = details or {}
     years, undated = defaultdict(list), []
@@ -159,6 +165,7 @@ def build_html(dataset, stylesheet="timeline.css", *, details=None):
     stats = dataset["stats"]
     exclusions = ", ".join(f"{key}: {value}" for key, value in stats["excluded_rows"].items()) or "нет"
     return render("timeline_page.html", {
+        "TIMELINE_CANONICAL": _esc(f"{PUBLIC_ORIGIN}/{index_name}"),
         "TIMELINE_CSS": _esc(stylesheet), "YEAR_NAV": nav, "TIMELINE_SECTIONS": "".join(sections),
         "UNDATED_EVENTS": undated_html, "TOURNAMENT_COUNT": group_thousands(stats["tournaments"]),
         "DOCUMENT_COUNT": stats["types"].get("document", 0),
@@ -170,8 +177,12 @@ def build_html(dataset, stylesheet="timeline.css", *, details=None):
     })
 
 
+def _year_prefix(index_name, year):
+    return YEAR_PREFIX + f"owner={index_name.encode().hex()} group={year} -->\n".encode("ascii")
+
+
 def _year_pages(events, index_name, stylesheet):
-    """Отдельные неизменяемые HTML-файлы. Старый фрагмент индекса ведёт к тому же событию."""
+    """Публичный адрес года не зависит от содержимого; адрес события не зависит даже от года."""
     groups = defaultdict(list)
     for event in events:
         groups[(event["date"]["start"] or "")[:4] or "undated"].append(event)
@@ -181,16 +192,19 @@ def _year_pages(events, index_name, stylesheet):
         def related(identity):
             return ("#" if identity in ids else "../" + index_name + "#") + identity
         label = "Без подтверждённой датировки" if year == "undated" else year
-        cards = "".join(_card(event, related=related) for event in group)
-        body = (f'<!doctype html><html lang="ru"><head><meta charset="utf-8">'
+        cards = "".join(_card(event, related=related, permalink=f"../{index_name}#{event['id']}")
+                        for event in group)
+        name = f"timeline-{year}.html"
+        canonical = f"{PUBLIC_ORIGIN}/site-data/{name}"
+        body = (f'<html lang="ru"><head><meta charset="utf-8">'
                 f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-                f'<title>Хронология · {_esc(label)} · NST</title><link rel="stylesheet" href="{_esc(stylesheet)}">'
+                f'<title>Хронология · {_esc(label)} · NST</title>'
+                f'<link rel="canonical" href="{_esc(canonical)}"><meta property="og:url" content="{_esc(canonical)}">'
+                f'<link rel="stylesheet" href="{_esc(stylesheet)}">'
                 f'</head><body><main class="timeline-wrap"><a href="../{_esc(index_name)}#'
                 f'{"undated" if year == "undated" else "year-" + year}">← Все годы</a><h1>{_esc(label)}</h1>'
                 f'<ol class="timeline-list">{cards}</ol></main></body></html>').encode("utf-8")
-        digest = hashlib.sha256(body).hexdigest()[:20]
-        name = f"timeline-{year}-{digest}.html"
-        pages[year] = (name, body)
+        pages[year] = (name, _year_prefix(index_name, year) + body)
     return pages
 
 
@@ -242,13 +256,15 @@ def _check_targets(output, assets, db_path):
     return output, assets, css
 
 
-def _publish_file(target, content, check):
+def _publish_file(target, content, check, mode=0o644):
     """Заменить файл целиком: не открывать существующий target для усечения."""
     check()
     descriptor, temporary = tempfile.mkstemp(prefix=".nst-timeline-", suffix=".tmp", dir=target.parent)
     try:
         with os.fdopen(descriptor, "wb") as handle:
             handle.write(content)
+            if os.name == "posix":
+                os.fchmod(handle.fileno(), mode)  # Только наш новый публичный файл, не прежний inode.
         check()
         os.replace(temporary, target)
     finally:
@@ -271,40 +287,78 @@ def build_page(db_path, output, assets=None):
 
     dataset = build_timeline(db_path)
     stylesheet = quote(os.path.relpath(css_path, output.parent).replace("\\", "/"), safe="/.-")
-    # Маленькую выборку удобнее читать целиком; для большой отделяем доказательства по годам.
-    detail_root = output.parent / "site-data"
-    pages = {}
-    if len(dataset["events"]) >= 32:
-        detail_css = quote(os.path.relpath(css_path, detail_root).replace(os.sep, "/"), safe="/.-")
-        pages = _year_pages(dataset["events"], quote(output.name, safe=""), detail_css)
+    # Если выборка уменьшилась, всё ещё существующий год не должен потерять свой URL.
+    detail_root = _checked_destination(output.parent / "site-data", directory=True)
+    index_name = quote(output.name, safe="")
+    detail_css = quote(os.path.relpath(css_path, detail_root).replace(os.sep, "/"), safe="/.-")
+    pages = _year_pages(dataset["events"], index_name, detail_css)
 
     def check_detail(target):
         _check_targets(target, assets, db_path)
         if _same_file(output, target):
             raise ValueError("Индекс и страница года должны иметь разные пути")
 
-    for name, body in pages.values():
-        target = detail_root / name
-        check_detail(target)
-        if target.exists() and target.read_bytes() != body:
-            raise ValueError("Содержимое сохранённой страницы года не соответствует её адресу")
+    desired = {detail_root / name: body for name, body in pages.values()}
+    stale = []
+    # Удаляем только собственные страницы: имя недостаточно. В старом формате
+    # проверяем содержание генератора, обратную ссылку и digest предыдущего адреса.
+    if detail_root.exists():
+        for target in sorted(detail_root.iterdir()):
+            match = YEAR_FILE.fullmatch(target.name)
+            if not match:
+                continue
+            check_detail(target)
+            year, digest = match.groups()
+            with target.open("rb") as file:
+                owner_prefix = _year_prefix(index_name, year)
+                prefix = file.read(max(160, len(owner_prefix)))
+                owned = prefix.startswith(owner_prefix) and digest is None
+                if digest and prefix.startswith(b'<!doctype html><html lang="ru"><head><meta charset="utf-8">'):
+                    body = prefix + file.read()
+                    back = f'<main class="timeline-wrap"><a href="../{_esc(index_name)}#'.encode()
+                    owned = back in body and hashlib.sha256(body).hexdigest().startswith(digest)
+            if target in desired and not owned:
+                raise ValueError(f"Страница года не принадлежит генератору: {target}")
+            if owned and target not in desired:
+                stale.append(target)
+
     html = build_html(dataset, stylesheet, details={year: "site-data/" + name
-                                                     for year, (name, _) in pages.items()})
+                                                     for year, (name, _) in pages.items()}, index_name=index_name)
     css = (ROOT / ASSETS[0]).read_bytes()
     check()
     output.parent.mkdir(parents=True, exist_ok=True)
     assets.mkdir(parents=True, exist_ok=True)
-    check()
-    if css_path != ROOT / ASSETS[0]:
-        _publish_file(css_path, css, check)
-    if pages:
+    if desired:
         detail_root.mkdir(exist_ok=True)
-        for name, body in pages.values():
-            target = detail_root / name
-            check_detail(target)
-            if not target.exists():
-                _publish_file(target, body, lambda: check_detail(target))
-    _publish_file(output, html.encode("utf-8"), check)
+    # В production весь набор меняет существующий stage/rollback релиза. При прямом
+    # вызове CLI откатываем свои замены при обычном отказе записи в середине сборки.
+    changes = []
+    if css_path != ROOT / ASSETS[0]:
+        changes.append((css_path, css, check))
+    changes.extend((path, body, lambda p=path: check_detail(p)) for path, body in desired.items())
+    changes.append((output, html.encode("utf-8"), check))
+    changes.extend((path, None, lambda p=path: check_detail(p)) for path in stale)
+    applied = []
+    try:
+        for target, content, verify in changes:
+            verify()
+            previous = target.read_bytes() if target.exists() else None
+            mode = stat.S_IMODE(target.stat().st_mode) if previous is not None else None
+            if previous == content and (os.name != "posix" or mode == 0o644):
+                continue
+            if content is None:
+                target.unlink()
+            else:
+                _publish_file(target, content, verify)
+            applied.append((target, previous, mode, verify))
+    except BaseException:
+        for target, previous, mode, verify in reversed(applied):
+            verify()
+            if previous is None:
+                target.unlink()
+            else:
+                _publish_file(target, previous, verify, mode=mode)
+        raise
     return {"output": output, "assets": [css_path], "stats": dataset["stats"]}
 
 

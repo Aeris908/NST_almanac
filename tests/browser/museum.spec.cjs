@@ -64,23 +64,39 @@ test('Постоянная страница игрока: карьера, ист
   await expect(page.locator('#modalBody .match-history-row').first()).toBeVisible();
 });
 
-test('Хронология: явные даты, неизвестные годы и раскрытие provenance', async ({ page }) => {
-  const response = await page.goto('/timeline.html');
-  expect(response.ok()).toBe(true);
-  await expect(page.locator('#timeline-title')).toHaveText('Хронология архива');
-  const first = page.locator('.dated-timeline .event-card').first();
-  await expect(first.locator('time').first()).toHaveAttribute('datetime', /^\d{4}(?:-\d{2}-\d{2})?$/);
-  const id = await first.getAttribute('id');
-  await first.locator('h3 a').click();
-  await expect(page).toHaveURL(new RegExp('/site-data/timeline-[0-9]{4}-[a-f0-9]{20}\\.html#' + id + '$'));
-  const detail = page.locator('#' + id);
-  await detail.locator('summary').click();
-  await expect(detail.locator('details[open]')).toContainText('Запись контейнера:');
-  await page.goBack();
-  await page.locator('.year-nav a[href="#undated"]').click();
-  await expect(page).toHaveURL(/#undated$/);
-  await expect(page.locator('.undated-section .event-card').first()).toContainText('Год неизвестен');
-  await expect(page.locator('.undated-section time')).toHaveCount(0);
+test.describe('Хронология без JavaScript', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+
+  test('Хронология: явные даты, неизвестные годы и раскрытие provenance', async ({ page }) => {
+    const response = await page.goto('/timeline.html');
+    expect(response.ok()).toBe(true);
+    await expect(page.locator('#timeline-title')).toHaveText('Хронология архива');
+    const first = page.locator('.dated-timeline .event-card').first();
+    await expect(first.locator('time').first()).toHaveAttribute('datetime', /^\d{4}(?:-\d{2}-\d{2})?$/);
+    const id = await first.getAttribute('id');
+    await page.goto('/timeline.html#' + id);
+    await expect(page.locator(':target')).toHaveAttribute('id', id);
+    await first.locator('h3 a').click();
+    await expect(page).toHaveURL(new RegExp('/site-data/timeline-[0-9]{4}\\.html#' + id + '$'));
+    const detail = page.locator('#' + id);
+    await detail.locator('summary').click();
+    await expect(detail.locator('details[open]')).toContainText('Запись контейнера:');
+    const canonical = 'https://almanac.nekketsu.site' + new URL(page.url()).pathname;
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical);
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical);
+    await detail.getByRole('link', { name: 'Постоянная ссылка на событие' }).click();
+    await expect(page.locator(':target')).toHaveAttribute('id', id);
+    await expect(page).toHaveURL(url => url.pathname === '/timeline.html' && url.hash === '#' + id);
+    await page.locator('.year-nav a[href="#undated"]').click();
+    await expect(page).toHaveURL(/#undated$/);
+    await expect(page.locator('.undated-section .event-card').first()).toContainText('Год неизвестен');
+    await expect(page.locator('.undated-section time')).toHaveCount(0);
+    const undated = page.locator('.undated-section .event-card').first();
+    const undatedId = await undated.getAttribute('id');
+    await undated.locator('h3 a').click();
+    await expect(page).toHaveURL(url => url.pathname === '/site-data/timeline-undated.html' && url.hash === '#' + undatedId);
+    await expect(page.locator(':target')).toHaveAttribute('id', undatedId);
+  });
 });
 
 for (const section of ['search', 'player', 'timeline']) {
