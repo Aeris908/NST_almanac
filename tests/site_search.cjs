@@ -152,7 +152,7 @@ test('Ранжирование и порядок стабильны при пе�
 });
 
 test('Белый список URL допускает только существующие локальные типы маршрутов', () => {
-  const allowed = ['quotes.html', 'acme-basketball.html', 'players.html?q=%D0%81%D0%B6%20%26%2F%3F&disc=all',
+  const allowed = ['acme-basketball.html#/tournament/t-cup-0123abcd', 'quotes.html', 'acme-basketball.html', 'players.html?q=%D0%81%D0%B6%20%26%2F%3F&disc=all',
     'wiki/good-slug.html', 'soccer.html#/season/9?view=matches', 'soccer.html#/special/club_1?view=about',
     'soccer.html#/team/public%2Fdoc%20%3Ca%3E%26%3F%23?view=about', 'soccer.html#/teams',
     'soccer.html#/special', 'soccer.html#/seasons'];

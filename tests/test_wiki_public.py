@@ -154,8 +154,8 @@ def test_article_page_has_canonical_metadata_content_hash_and_safe_title(build_w
 
     assert "<script>alert(1)</script>" not in page
     assert "A &lt;script&gt; &amp; &quot;кавычка&quot;" in page
-    assert '<link rel="canonical" href="https://nekketsu.site/wiki/escaping.html">' in page
-    assert '<meta property="og:url" content="https://nekketsu.site/wiki/escaping.html">' in page
+    assert '<link rel="canonical" href="https://almanac.nekketsu.site/wiki/escaping.html">' in page
+    assert '<meta property="og:url" content="https://almanac.nekketsu.site/wiki/escaping.html">' in page
     assert '<meta name="description" content="Безопасный текст">' in page
     assert f'<meta name="nst-content-hash" content="{expected_hash}">' in page
     assert f'data-content-hash="{expected_hash}"' in page
@@ -177,8 +177,8 @@ def test_search_index_and_sitemap_are_deterministic_and_literal(build_wiki, db_p
     assert "100%_guide" in search[0]["title"]
     assert "%" in search[0]["text"] and "_" in search[0]["text"]
     sitemap = (output / "sitemap.xml").read_text(encoding="utf-8")
-    assert "https://nekketsu.site/wiki/" in sitemap
-    assert "https://nekketsu.site/wiki/percent.html" in sitemap
+    assert "https://almanac.nekketsu.site/wiki/" in sitemap
+    assert "https://almanac.nekketsu.site/wiki/percent.html" in sitemap
     assert "draft-only" not in sitemap
 
 

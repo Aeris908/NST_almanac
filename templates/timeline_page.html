@@ -23,10 +23,8 @@
       <section class="timeline-hero" aria-labelledby="timeline-title">
         <p class="eyebrow">NST · Картотека времени</p>
         <h1 id="timeline-title">Хронология архива</h1>
-        <p class="lede">Что зафиксировано в базе — и чего мы пока не знаем.</p>
-        <p>Это хронология свидетельств, а не восстановленная история сообщества.
-          Год в документе и дата архивной строки показаны как разные факты.
-          Календарные отметки не определяют начало, завершение или основание турнира.</p>
+        <p class="lede">Годы турниров и даты архивных записей.</p>
+        <p>Дата записи может отличаться от времени проведения турнира.</p>
         <dl class="timeline-stats" aria-label="Состав локального среза">
           <div><dt>Турниры в БД</dt><dd>@@TOURNAMENT_COUNT@@</dd></div>
           <div><dt>Документы без матчей</dt><dd>@@DOCUMENT_COUNT@@</dd></div>
@@ -34,8 +32,7 @@
           <div><dt>Без датировки</dt><dd>@@UNDATED_COUNT@@</dd></div>
         </dl>
       </section>
-      <aside class="archive-key clean-card" aria-labelledby="archive-key-title">
-        <h2 id="archive-key-title">Как читать эту ленту</h2>
+      <details class="archive-key clean-card"><summary id="archive-key-title">Как читать эту ленту</summary>
         <ul>
           <li><strong>Турнир / документ:</strong> год только из явного поля датировки; месяц и день не дополняются.</li>
           <li><strong>Календарные отметки:</strong> строки с валидным <code>played_on</code> и <code>date_precision=exact</code>,
@@ -43,7 +40,7 @@
           <li><strong>Неизвестно:</strong> пустые и противоречивые периоды, без подстановки года из названия или номера сезона.</li>
         </ul>
         <p><a href="#methodology">Охват, ограничения и правила источников</a></p>
-      </aside>
+      </details>
       <nav class="year-nav" aria-label="Переход к году и недатированным записям">
         @@YEAR_NAV@@<a href="#undated">Без датировки</a>
       </nav>

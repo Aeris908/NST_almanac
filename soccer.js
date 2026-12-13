@@ -39,7 +39,14 @@
 
     function statisticsScope(key) {
       const text = DATA.statistics_policy?.scopes?.[key] || 'Правила охвата не загружены: нужна сборка актуального payload.';
-      return `<details class="statistics-scope" style="font-size:12px;color:#cbd5e1;margin:10px 0;line-height:1.5;"><summary>Какие матчи учитываются?</summary><p>${escapeHTML(text)}</p></details>`;
+      const labels = {
+        showcase: 'Что входит в сезонные результаты?', headline: 'Как считаем весь архив?',
+        career: 'Матчи за карьеру', goals: 'Как считаем голы?', rating: 'Какие встречи влияют на Elo?',
+        profile_h2h: 'Соперники в профиле', medals: 'Как определены призёры?',
+        season: 'Какие встречи входят в сезон?', master: 'Общая таблица сезона',
+        h2h: 'Какие личные встречи учтены?'
+      };
+      return `<details class="statistics-scope" style="font-size:12px;color:#cbd5e1;margin:10px 0;line-height:1.5;"><summary>${labels[key] || 'Какие матчи учитываются?'}</summary><p>${escapeHTML(text)}</p></details>`;
     }
 
     function statisticsURL(value) {
@@ -204,7 +211,7 @@
         ? (100 * m.total_ot_pk_matches / m.total_matches_analyzed).toFixed(1) : '0';
       strip.innerHTML = `
         <div class="hud-card">
-          <div class="hud-label">Результатов в сезонной витрине</div>
+          <div class="hud-label">Результаты сезонов</div>
           <div class="hud-val" style="color: var(--nes-gold);">${m.total_matches_analyzed}</div>
           <div class="hud-sub">Все ${DATA.seasons.length} сезонов (${yearSpan} гг.)${statisticsScope('showcase')}${statisticsScope('headline')}</div>
         </div>
@@ -214,22 +221,27 @@
           <div class="hud-sub">В среднем ${m.avg_goals_per_match} гола · ${m.scored_matches ?? '—'} матчей со счётом голов</div>
         </div>
         <div class="hud-card">
-          <div class="hud-label">Овертаймы и пенальти</div>
+          <div class="hud-label">ОТ и пенальти</div>
           <div class="hud-val" style="color: var(--nes-cyan);">${m.total_ot_pk_matches}</div>
           <div class="hud-sub">${clutchShare}% сезонных строк с отметкой ОТ/ПЕН</div>
         </div>
         <div class="hud-card">
-          <div class="hud-label">Активных / Всего игроков</div>
+          <div class="hud-label">Активные игроки</div>
           <div class="hud-val" style="color: var(--nes-green);">${m.active_players_count} из ${m.total_players_tracked}</div>
           <div class="hud-sub">${DATA.profiles.filter(p => p.is_hall_of_fame).length} легенд в Зале славы</div>
         </div>
       `;
 
-      const hofCount = DATA.profiles.filter(p => p.is_hall_of_fame).length;
-      const btnAct = document.getElementById('btnActiveFilter');
-      const btnInact = document.getElementById('btnInactiveFilter');
-      if (btnAct) btnAct.innerText = `▶ Все активные игроки (${m.active_players_count})`;
-      if (btnInact) btnInact.innerText = `⭐ Зал славы (${hofCount})`;
+      const groups = {
+        active: p => p.is_active, all_inactive: p => !p.is_active,
+        inactive: p => p.is_hall_of_fame, hof: p => p.is_hall_of_fame,
+        calibration: p => p.rated && p.provisional, all: () => true
+      };
+      for (const button of document.querySelectorAll('#tab-leaderboard [data-group], #tab-players [data-group]')) {
+        const group = button.dataset.group;
+        const matches = groups[group] || (p => p.is_active && p.league === group);
+        button.textContent = button.dataset.label + ' (' + DATA.profiles.filter(matches).length + ')';
+      }
     }
 
     // Leaderboard
@@ -288,6 +300,10 @@
       });
 
       const tbody = document.getElementById('tableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="11" role="status">Никого не нашли. Измените запрос или сбросьте фильтр.</td></tr>';
+        return;
+      }
       tbody.innerHTML = list.map((p, idx) => {
         const gdStr = p.goal_diff > 0 ? `+${p.goal_diff}` : `${p.goal_diff}`;
         const gdColor = p.goal_diff > 0 ? 'var(--nes-green)' : (p.goal_diff < 0 ? 'var(--nes-red)' : '#fff');
@@ -6025,8 +6041,14 @@ function initPortal() {
         for(const [id,filter] of [['tab-leaderboard',currentDivisionFilter],['tab-players',playerCardFilter]])document.querySelectorAll('#'+id+' .filter-tabs .filter-btn').forEach(el=>el.classList.toggle('active',!!el.getAttribute('onclick')?.includes("('"+filter+"',")));
       }catch(_){}
       try { renderHud(); } catch(e) { console.error('renderHud:', e); }
-      try { renderTable(); } catch(e) { console.error('renderTable:', e); }
-      try { renderCards(); } catch(e) { console.error('renderCards:', e); }
+      // При прямом адресе досье за ним должна оставаться таблица.
+      if (initialRoute.startsWith('#/player/')) renderTable();
+      const summary = document.querySelector('.season-summary');
+      if (summary) summary.open = window.matchMedia?.('(min-width: 1000px)').matches ?? false;
+      document.getElementById('fullRating')?.addEventListener('change', event => {
+        document.getElementById('ratingBox').classList.toggle('expanded', event.target.checked);
+      });
+      // Карточки создаёт роутер при открытии вкладки, включая прямую ссылку.
       try { renderSeasonsBar(); } catch(e) { console.error('renderSeasonsBar:', e); }
       try { renderClutch(); } catch(e) { console.error('renderClutch:', e); }
       if(initialRoute.startsWith("#/"))history.replaceState(null,"",initialRoute);

@@ -1,4 +1,6 @@
 """Статические части данных с адресами по содержимому; расчёты API остаются полными."""
+from portal.avatars import fallback_avatar
+
 import copy
 import hashlib
 import json
@@ -45,8 +47,15 @@ def soccer_summary(payload, directory):
 
 
 def catalog_summary(payload):
+    """Только поля карточки и досье. Полный набор остаётся для страниц игроков."""
     result = copy.deepcopy(payload)
     for player in result.get('players', []):
+        player["tournament_count"] = len(player.pop("tournaments", []) or [])
+        player.pop("all_quotes", None)
+        player["top_rivals"] = (player.get("top_rivals") or [])[:1]
+        if player.get("nick") and player.get("avatar") == fallback_avatar(player["nick"]):
+            # Сохраняем реальные фото. Пиксельный аватар восстановит avatars.js.
+            player["avatar"] = None
         # Каталог использует только пять последних исходов; подробная история доступна в дисциплине.
         player['matches'] = [{'res_type':m.get('res_type')} for m in player.get('matches', [])[:5]]
     return result

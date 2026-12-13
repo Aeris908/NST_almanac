@@ -14,7 +14,7 @@
 
   function safeHref(value) {
     if (typeof value !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(value)) return null;
-    const allowed = /^(?:quotes\.html|acme-basketball\.html|players\.html\?q=[a-zA-Z0-9_.~%-]+&disc=all|wiki\/[a-z0-9]+(?:-[a-z0-9]+)*\.html|soccer\.html#\/(?:season\/[1-9]\?view=matches|(?:team|special)\/[a-zA-Z0-9_.~%-]+\?view=about|seasons|teams|special))$/;
+    const allowed = /^(?:quotes\.html|acme-basketball\.html(?:#\/tournament\/t-[a-zA-Z0-9_%~-]+-[a-f0-9]{8})?|players\.html\?q=[a-zA-Z0-9_.~%-]+&disc=all|wiki\/[a-z0-9]+(?:-[a-z0-9]+)*\.html|soccer\.html#\/(?:season\/[1-9]\?view=matches|(?:team|special)\/[a-zA-Z0-9_.~%-]+\?view=about|seasons|teams|special))$/;
     if (!allowed.test(value) || value === 'wiki/index.html') return null;
     try { decodeURIComponent(value); } catch (_) { return null; }
     return value;
@@ -109,7 +109,8 @@
       const title = node('h3');
       const href = safeHref(item.url);
       if (href) {
-        const link = node('a', '', item.title); link.href = href; title.append(link);
+        const link = node('a', '', item.title); link.href = item.kind === 'quote' ? href + '?id=' + item.id.split(':')[1] : href;
+        title.append(link);
       } else { title.textContent = item.title; title.tabIndex = -1; }
       card.append(title, node('p', 'result-meta', item.meta));
       if (item.kind === 'player' && item.aliases.length) {

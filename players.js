@@ -6,6 +6,9 @@
 
   const data = typeof PLAYERS !== 'undefined' ? PLAYERS : { stats: {}, disciplines: [], players: [] };
   const players = data.players || [];
+  for (const player of players) {
+    if (!player.avatar && window.NSTAvatar) player.avatar = window.NSTAvatar.of(player.nick);
+  }
 
   // Страницы дисциплин, куда ведёт deep-link из досье. Остальные появятся,
   // когда у дисциплины будет своя страница и реальные матчи.
@@ -149,7 +152,7 @@
       : `<span class="league">${esc(p.soccer_league || 'без рейтинга')}</span>`;
 
     const vkLine = p.vk_name && p.vk_name !== p.nick ? esc(p.vk_name) : '';
-    const tournaments = (p.tournaments || []).length;
+    const tournaments = p.tournament_count ?? (p.tournaments || []).length;
     const enterClass = animate ? ' enter' : '';
     const delay = animate ? ` style="--edge:${edge};animation-delay:${Math.min(index, 11) * 45}ms"` : ` style="--edge:${edge}"`;
 

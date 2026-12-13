@@ -20,7 +20,7 @@ from portal.templates import render
 ROOT = Path(__file__).resolve().parent
 DB_PATH = edit.DB_PATH
 OUTPUT_DIR = ROOT / "wiki"
-SITE_URL = "https://nekketsu.site"
+SITE_URL = "https://almanac.nekketsu.site"
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 HEADING = re.compile(r"<h([2-6])(\s[^>]*)?>(.*?)</h\1>", re.S)
 MANIFEST_NAME = ".nst-wiki-manifest.json"

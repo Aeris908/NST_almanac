@@ -1890,7 +1890,7 @@
 
     @media (max-width: 900px) {
 
-      nav { justify-content: center; }
+      .nav-bar { justify-content: flex-start; }
 
       .controls-row { flex-direction: column; align-items: stretch; }
 
@@ -3413,3 +3413,80 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .rating-scope {display:block;font:11px var(--font-body);color:#94a3b8;white-space:nowrap;margin-top:5px;}
 
 :where(a,button,input,select,textarea):focus-visible {outline:3px solid #38bdf8;outline-offset:3px;}
+
+/* Рейтинг. Компактный режим оставляет полную таблицу доступной по переключателю. */
+.nav-bar {justify-content:flex-start; scrollbar-width:thin}
+.nav-bar .nav-btn {background:transparent; color:#bcd0e5; border-color:transparent; padding:9px 13px}
+.nav-bar .nav-btn.active {color:#ffda4c; background:#ffcb0510; border-color:#ffcb0555}
+.nav-bar .nav-btn:hover {background:#193149; color:white}
+.container {padding-top:12px}
+.view-tools {float:right; margin:0; gap:10px}
+.view-tools .filter-btn {padding:6px 10px; font-size:12px}
+.container > .stats-explainer {background:none; border:none; margin:0 0 10px; padding:5px 0}
+.container > .stats-explainer[open] p {clear:both}
+.view-content {clear:both}
+.season-summary {margin:0 0 14px}
+.season-summary > summary {cursor:pointer; font-size:14px; color:#bfcee2; padding:4px 0}
+.hud-metrics {grid-template-columns:repeat(4,minmax(0,1fr)); margin:8px 0 0; gap:10px}
+.hud-metrics .hud-card:nth-child(n) {box-shadow:none; border:1px solid #253e59; padding:12px 16px}
+.hud-label {font-size:12px; text-transform:none; letter-spacing:0}
+.hud-val {font-size:24px; line-height:1.35}
+.hud-sub {font-size:12px; color:#abbeda}
+.hud-sub .statistics-scope {margin:4px 0 0!important;cursor:pointer}
+.controls-row {gap:10px; justify-content:flex-start; margin-bottom:12px}
+.controls-row .filter-tabs {flex-basis:100%; gap:6px}
+.controls-row .filter-btn {font-size:13px; padding:9px 12px}
+.controls-row .filter-btn.inactive-tab:not(.active) {background:#10233a;color:#cddced;border-color:#294a69}
+.controls-row .clean-search {flex:1; min-width:0; max-width:440px; height:40px}
+.rating-options {display:none; color:#c2d3e6; font-size:13px}
+.rating-options label {display:inline-flex; gap:8px; align-items:center; padding:6px 0; cursor:pointer}
+.rating-options input {accent-color:#ffcb05; width:17px; height:17px}
+#ratingBox td,#ratingBox th {padding:10px 8px; font-variant-numeric:tabular-nums}
+#ratingBox .p-cell {min-width:0; gap:9px}
+#ratingBox .p-cell > div {min-width:0}
+#ratingBox .p-name, #ratingBox .p-sub {overflow-wrap:anywhere; white-space:normal}
+#ratingBox .p-sub {max-width:180px}
+#ratingBox .avatar-clean {width:34px; height:34px}
+@media(max-width:1350px) {
+  .rating-options {display:block}
+  #ratingBox:not(.expanded) tr > :is(:nth-child(5),:nth-child(9),:nth-child(10)) {display:none}
+}
+@media(max-width:999px) {
+  .hud-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .controls-row {flex-direction:row; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-bottom:4px}
+  .controls-row .filter-tabs {grid-column:1/-1; overflow-x:auto; flex-wrap:nowrap; padding-bottom:5px; scrollbar-width:thin}
+  .controls-row .clean-search, .controls-row .clean-search:focus {width:100%;max-width:none; font-size:16px; padding:8px 10px}
+  .controls-row .filter-btn {min-height:38px; padding:8px 10px}
+  #ratingBox:not(.expanded) tr > :is(:nth-child(7),:nth-child(11)) {display:none}
+  .nav-bar-container {padding:4px 12px}
+  .nav-bar {gap:2px}
+  .nav-bar .nav-btn {font-size:13px; padding:10px}
+}
+@media(max-width:760px) {
+  .container {width:calc(100% - 24px); padding-top:8px}
+  .container > .stats-explainer, .season-summary {margin:0 0 5px}
+  .container > .stats-explainer {font-size:13px}
+  .season-summary>summary {font-size:13px}
+  .view-tools a {display:none}
+  .view-tools .filter-btn {font-size:12px; padding:7px}
+  #ratingBox:not(.expanded) tr > :is(:nth-child(3),:nth-child(6)) {display:none}
+  #ratingBox:not(.expanded) table {table-layout:fixed}
+  #ratingBox:not(.expanded) th:first-child {width:38px; text-align:center}
+  #ratingBox:not(.expanded) th:nth-child(4) {width:66px}
+  #ratingBox:not(.expanded) th:nth-child(8) {width:74px}
+  #ratingBox:not(.expanded) :is(td,th) {padding:11px 5px; font-size:12px}
+  #ratingBox:not(.expanded) .p-name {font-size:14px}
+  #ratingBox:not(.expanded) .p-sub {font-size:11px}
+  #ratingBox:not(.expanded) .rating-provisional {white-space:normal;overflow-wrap:anywhere}
+  #ratingBox:not(.expanded) .p-cell {min-height:40px}
+}
+@media(max-width:480px) {
+  .hud-metrics {grid-template-columns:1fr}
+  .view-tools {float:none;justify-content:space-between;margin-bottom:4px}
+  .view-tools a {display:inline}
+  .container > .stats-explainer {margin-bottom:0}
+  .season-summary {margin-bottom:8px}
+}
+@media(max-width:370px) {
+  #ratingBox:not(.expanded) .avatar-clean {display:none}
+}

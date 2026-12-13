@@ -427,3 +427,41 @@ footer a:hover { color: var(--orange-soft); }
 @media (max-width: 640px) {
   #fullArchive, #compactArchive { min-height: 44px; justify-content: center; }
 }
+
+.acme-hero {min-height:0; gap:4%; padding:34px 4%; margin-top:18px}
+.hero-lede {margin:16px 0}
+.hero-copy,.hero-scoreboard {min-width:0}
+.hero-copy h1 {font-size:clamp(35px,5vw,70px)}
+.hero-actions {gap:14px; font-size:14px}
+.hero-actions .primary-action {padding:10px 14px}
+.archive-section {padding-top:38px}
+.hub-filters label {min-width:0}
+@media (max-width:800px) {
+  .acme-hero {padding:16px; gap:18px; margin-top:12px}
+  .hero-copy h1 {font-size:clamp(22px,6.6vw,42px); letter-spacing:-.02em}
+  .hero-copy h1 br {display:none}
+  .hero-copy h1 em:before {content:" "}
+  .hero-lede, .hero-copy .eyebrow, .ball-mark {display:none}
+  .hero-actions {gap:8px; margin-top:14px; font-size:12px}
+  .hero-actions .primary-action {padding:10px}
+  #fullArchive {min-height:38px; padding:6px 9px}
+  .hero-scoreboard {padding:12px; box-shadow:none; max-width:none}
+  .scoreboard-label,.scoreboard-meta {margin:0 0 6px}
+  .scoreboard {grid-template-columns:1fr auto 1fr; gap:8px; text-align:left}
+  .scoreboard > div:last-child {text-align:right}
+  .scoreboard strong {font-size:15px}
+  .scoreboard .score {font-size:23px; gap:4px; order:0}
+  .scoreboard span {display:none}
+  .scoreboard-meta {margin:8px 0 0}
+  .protocol-link {margin-top:5px}
+  .archive-stats {margin-top:10px}
+  .archive-stats div {display:flex; align-items:center; padding:8px; gap:7px}
+  .archive-stats strong {font-size:18px}
+  .archive-stats span {font-size:11px}
+  .archive-section {padding-top:22px}
+  #tournamentHub .section-heading {margin-bottom:12px}
+  #tournamentHub .section-heading p {display:none}
+  .hub-filters {grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px}
+  .hub-filters input,.hub-filters select {height:40px; padding:0 6px}
+  .feed-toolbar {gap:8px; margin:10px 0}
+}
